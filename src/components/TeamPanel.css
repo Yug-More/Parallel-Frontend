@@ -1,0 +1,54 @@
+.team-panel {
+  padding: 14px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-glass);
+  backdrop-filter: var(--backdrop);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 14px;
+  max-height: 160px;          /* scroll once it gets long */
+  overflow-y: auto;
+}
+
+.team-member {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.team-member-text {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.team-member-name {
+  font-weight: 600;
+}
+
+.team-member-role {
+  opacity: 0.75;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* scoped status colors */
+.status-dot.active {
+  background: #22c55e;
+}
+.status-dot.idle {
+  background: #facc15;
+}
+.status-dot.offline {
+  background: #d1d5db;
+}

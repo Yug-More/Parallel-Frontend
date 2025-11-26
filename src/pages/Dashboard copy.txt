@@ -1,0 +1,337 @@
+import { useEffect, useState } from "react";
+import "./Dashboard.css";
+import Sidebar from "../components/Sidebar";
+import ChatPanel from "../components/ChatPanel";
+import SummaryPanel from "../components/SummaryPanel";
+import TeamPanel from "../components/TeamPanel";
+import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
+import Manager from "./Manager";
+import NotificationsPanel from "../components/NotificationsPanel";
+// 👇 reuse the same helper Manager uses
+import { fetchTeam } from "../lib/tasksApi";
+
+function TeamView({ user, statuses }) {
+  return (
+    <div className="chat-wrapper glass">
+      <div className="panel-head">
+        <div>
+          <p className="eyebrow">Live work</p>
+          <h2>Team activity</h2>
+        </div>
+      </div>
+      <TeamPanel user={user} statuses={statuses} />
+      <p className="subhead">Updates stream here when Team is selected.</p>
+    </div>
+  );
+}
+
+function InboxView({ inbox }) {
+  return (
+    <div className="chat-wrapper glass">
+      <div className="panel-head">
+        <div>
+          <p className="eyebrow">Inbox</p>
+          <h2>Captured tasks</h2>
+        </div>
+      </div>
+      {inbox.length === 0 && <p className="subhead">No tasks yet.</p>}
+      <div className="inbox-list">
+        {inbox.map((task) => (
+          <div className="inbox-item" key={task.id}>
+            <div className="inbox-title">{task.content}</div>
+            <div className="inbox-meta">
+              <span>{task.status}</span>
+              {task.priority && <span>{task.priority}</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function IdeView() {
+  return <GitTextEditorPanel />;
+}
+
+export default function Dashboard() {
+  const [user, setUser] = useState(null);
+  const [loadingUser, setLoadingUser] = useState(true);
+  const [userError, setUserError] = useState("");
+
+  const [roomId, setRoomId] = useState(null);
+  const [roomData, setRoomData] = useState(null);
+  const [roomError, setRoomError] = useState("");
+
+  const [activeTool, setActiveTool] = useState("Team");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  const [activityLog, setActivityLog] = useState([]);
+  const [teamMembers, setTeamMembers] = useState([]);   // 👈 NEW: raw users in org
+  const [teamStatuses, setTeamStatuses] = useState([]); // 👈 what TeamPanel consumes
+
+  const [inbox, setInbox] = useState([]);
+
+  const apiBase = import.meta.env.VITE_API_BASE || "http://localhost:8000";
+
+  // --- Fetch current user ---
+  useEffect(() => {
+    const fetchMe = async () => {
+      try {
+        setLoadingUser(true);
+        const res = await fetch(`${apiBase}/me`, { credentials: "include" });
+        if (res.ok) {
+          const data = await res.json();
+          setUser({ id: data.id, name: data.name || data.email || "You" });
+          setUserError("");
+        } else {
+          const text = await res.text();
+          console.error("Failed /me", res.status, text);
+          setUser(null);
+          setUserError("Not logged in.");
+        }
+      } catch (err) {
+        console.error("Error fetching /me", err);
+        setUserError("Failed to reach server.");
+      } finally {
+        setLoadingUser(false);
+      }
+    };
+    fetchMe();
+  }, [apiBase]);
+
+  // --- Resolve canonical team room once user is known ---
+  useEffect(() => {
+    if (!user || !user.id || roomId) return;
+
+    const resolveRoom = async () => {
+      try {
+        const res = await fetch(`${apiBase}/rooms/team/team`, {
+          credentials: "include",
+        });
+        if (!res.ok) {
+          const text = await res.text();
+          console.error("Failed to resolve team room", res.status, text);
+          setRoomError("Could not resolve team room.");
+          return;
+        }
+        const data = await res.json();
+        setRoomId(data.id);  // adjust if your RoomResponse uses a different field
+        setRoomData(data);
+        setRoomError("");
+      } catch (err) {
+        console.error("Error resolving team room", err);
+        setRoomError("Could not resolve team room.");
+      }
+    };
+
+    resolveRoom();
+  }, [user, roomId, apiBase]);
+
+  // --- Load team members (all users in org) ---
+  useEffect(() => {
+    if (!user) return;
+
+    const loadTeam = async () => {
+      try {
+        const members = (await fetchTeam()) || [];
+        setTeamMembers(members);
+      } catch (err) {
+        console.error("Failed to load team for activity view", err);
+      }
+    };
+
+    loadTeam();
+    const id = setInterval(loadTeam, 10000); // simple polling; can swap to SSE later
+    return () => clearInterval(id);
+  }, [user]);
+
+  // --- Activity / status log + per-user statuses ---
+  useEffect(() => {
+    if (!user) return;
+
+    const label =
+      activeTool === "IDE"
+        ? "Development"
+        : activeTool === "Inbox"
+        ? "Inbox review"
+        : activeTool === "Team"
+        ? "Team activity"
+        : "In chat";
+
+    // Activity log entry (local user only)
+    const entry = {
+      id: `${Date.now()}`,
+      state: label,
+      detail: `Switched to ${activeTool}`,
+      at: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      name: user.name || "You",
+    };
+    setActivityLog((prev) => [entry, ...prev].slice(0, 6));
+
+    // Build statuses for ALL teammates in org
+    const baseMembers = teamMembers.length ? teamMembers : [user];
+
+    const statuses = baseMembers.map((m) => {
+      const isSelf = m.id === user.id;
+      const displayName = m.name || m.email || "Teammate";
+      const primaryRole =
+        (Array.isArray(m.roles) && m.roles[0]) || m.role || "Teammate";
+
+      return {
+        name: displayName,
+        role: isSelf ? label : primaryRole,
+        state: isSelf ? "active" : "online",
+      };
+    });
+
+    setTeamStatuses(statuses);
+  }, [activeTool, user, teamMembers]);
+
+  // --- Fetch room details (poll) ---
+  useEffect(() => {
+    if (!roomId) return;
+
+    const fetchRoom = async () => {
+      try {
+        const res = await fetch(`${apiBase}/rooms/${roomId}`, {
+          credentials: "include",
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setRoomData(data);
+        }
+      } catch (err) {
+        // ignore transient errors
+      }
+    };
+    fetchRoom();
+    const id = setInterval(fetchRoom, 5000);
+    return () => clearInterval(id);
+  }, [roomId, apiBase]);
+
+  // --- Inbox polling ---
+  useEffect(() => {
+    if (!user || !user.id) return;
+
+    const fetchInbox = async () => {
+      try {
+        const res = await fetch(`${apiBase}/users/${user.id}/inbox`, {
+          credentials: "include",
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setInbox(Array.isArray(data) ? data : []);
+        } else {
+          const text = await res.text();
+          console.error("Inbox fetch failed", res.status, text);
+        }
+      } catch (err) {
+        console.error("Inbox fetch failed", err);
+      }
+    };
+
+    fetchInbox();
+    const id = setInterval(fetchInbox, 7000);
+    return () => clearInterval(id);
+  }, [user, apiBase]);
+
+  const handleLogout = async () => {
+    try {
+      await fetch(`${apiBase}/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      // ignore
+    } finally {
+      window.location.reload();
+    }
+  };
+
+  const renderRight = () => {
+    if (activeTool === "Manager") return <Manager currentUser={user} />;
+
+    if (activeTool === "Team")
+      return (
+        <>
+          <TeamView user={user} statuses={teamStatuses} />
+          <NotificationsPanel user={user} />
+        </>
+      );
+
+    if (activeTool === "Inbox") return <InboxView inbox={inbox} />;
+
+    if (activeTool === "IDE") return <IdeView />;
+
+    return (
+      <SummaryPanel
+        user={user}
+        activeTool={activeTool}
+        activityLog={activityLog}
+        roomData={roomData}
+      />
+    );
+  };
+
+  const containerClass = sidebarOpen
+    ? "dashboard-container"
+    : "dashboard-container collapsed";
+
+  if (loadingUser) {
+    return <div className="dashboard-loading">Loading your workspace…</div>;
+  }
+
+  if (!user) {
+    return (
+      <div className="dashboard-loading">
+        {userError || "You’re not logged in."}
+      </div>
+    );
+  }
+
+  if (roomError || !roomId) {
+    return (
+      <div className="dashboard-loading">
+        {roomError || "Could not load your team room."}
+      </div>
+    );
+  }
+
+  return (
+    <div className={containerClass}>
+      {sidebarOpen ? (
+        <Sidebar
+          active={activeTool}
+          onSelect={setActiveTool}
+          onToggle={() => setSidebarOpen(false)}
+          onLogout={handleLogout}
+        />
+      ) : (
+        <div className="sidebar-toggle-shell">
+          <button
+            className="sidebar-toggle"
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Expand sidebar"
+          >
+            ‹›
+          </button>
+        </div>
+      )}
+
+      {activeTool === "Manager" ? (
+        <div style={{ gridColumn: "span 2", width: "100%" }}>
+          <Manager currentUser={user} />
+        </div>
+      ) : (
+        <>
+          <ChatPanel user={user} roomId={roomId} />
+          {renderRight()}
+        </>
+      )}
+    </div>
+  );
+}
