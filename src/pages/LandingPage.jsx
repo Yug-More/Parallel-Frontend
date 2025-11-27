@@ -144,7 +144,7 @@ export default function LandingPage() {
           <div className="team-card">
             <img src={yugImg} className="team-img" alt="Yug" />
             <h3>Yug</h3>
-            <p>Frontend Lead · Backend Systems · Product Vision</p>
+            <p>Full-Stack Engineer · AI Workflow Lead · Product Vision</p>
             <a
               href="https://www.linkedin.com/in/yugmore13/"
               target="_blank"
@@ -174,7 +174,7 @@ export default function LandingPage() {
           <div className="team-card">
             <img src={severinImg} className="team-img" alt="Severin" />
             <h3>Severin</h3>
-            <p>Data Flow · Infrastructure</p>
+            <p> Backend Developer · Data Flow · Infrastructure</p>
             <a
               href="https://www.linkedin.com/in/severin-spagnola-698a39396/"
               target="_blank"
@@ -189,7 +189,7 @@ export default function LandingPage() {
           <div className="team-card">
             <img src={nayabImg} className="team-img" alt="Nayab" />
             <h3>Nayab</h3>
-            <p>Coordinator · AI Integrations</p>
+            <p>Backend Developer ·Coordinator · AI Integrations</p>
             <a
               href="https://www.linkedin.com/in/nayabhossain/"
               target="_blank"
