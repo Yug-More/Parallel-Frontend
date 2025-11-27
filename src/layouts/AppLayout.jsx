@@ -7,7 +7,7 @@ import Login from "../pages/Login";
 import Signup from "../pages/Signup";
 import ForgotPassword from "../pages/ForgotPassword";
 
-const apiBase = import.meta.env.VITE_API_BASE || "http://localhost:8000";
+const apiBase = import.meta.env.VITE_API_BASE || "/api";
 
 export default function AppLayout() {
   const [page, setPage] = useState("loading");

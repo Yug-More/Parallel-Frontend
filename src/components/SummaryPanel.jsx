@@ -15,7 +15,7 @@ export default function SummaryPanel({
 }) {
   const [activityLog, setActivityLog] = useState([]);
 
-  const apiBase = import.meta.env.VITE_API_BASE || "http://localhost:8000";
+  const apiBase = import.meta.env.VITE_API_BASE || "/api";
   const status = statusMap[activeTool] || statusMap.Chat;
 
   // ----------------------------------------

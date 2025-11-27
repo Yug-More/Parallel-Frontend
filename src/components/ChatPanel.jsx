@@ -11,7 +11,7 @@ export default function ChatPanel({ user, roomId }) {
   const [status, setStatus] = useState("");
   const [roomError, setRoomError] = useState("");
 
-  const apiBase = import.meta.env.VITE_API_BASE || "http://localhost:8000";
+  const apiBase = import.meta.env.VITE_API_BASE || "/api";
 
   // 🔥 New: update greeting when the user changes
   useEffect(() => {

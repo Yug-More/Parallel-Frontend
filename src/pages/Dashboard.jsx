@@ -96,7 +96,7 @@ function IdeView() {
 export default function Dashboard() {
   const [liveLog, setLiveLog] = useState([]);
 
-  const apiBase = import.meta.env.VITE_API_BASE || "http://localhost:8000";
+  const apiBase = import.meta.env.VITE_API_BASE || "/api";
 
   // User / auth
   const [user, setUser] = useState(null);

@@ -9,7 +9,7 @@ export default function Login({ goSignup, goForgot, goDashboard }) {
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const apiBase = import.meta.env.VITE_API_BASE || "http://localhost:8000";
+  const apiBase = import.meta.env.VITE_API_BASE || "/api";
 
   const submit = async () => {
     if (!email || !password) {
