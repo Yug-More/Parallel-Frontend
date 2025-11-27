@@ -40,7 +40,7 @@ export default function LandingPage() {
       {/* NAVBAR */}
       <header className="navbar">
         <div className="logo">
-          Parallel <span>AI</span>
+          <img src="/parallel-logo.png" alt="Parallel Logo" />
         </div>
         <nav className="nav-links">
           <button type="button" onClick={() => scrollToSection("mission")}>
@@ -53,7 +53,6 @@ export default function LandingPage() {
             Team
           </button>
 
-          {/* Launch app for existing users */}
           <a href="/app/" className="nav-cta">
             Launch App
           </a>
@@ -141,28 +140,64 @@ export default function LandingPage() {
         <h2>Meet the Team</h2>
 
         <div className="team-grid">
+          {/* YUG */}
           <div className="team-card">
             <img src={yugImg} className="team-img" alt="Yug" />
             <h3>Yug</h3>
-            <p>Frontend Lead · Product Vision</p>
+            <p>Frontend Lead · Backend Systems · Product Vision</p>
+            <a
+              href="https://www.linkedin.com/in/yugmore13/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="linkedin-link"
+            >
+              LinkedIn →
+            </a>
           </div>
 
+          {/* SEAN */}
           <div className="team-card">
             <img src={seanImg} className="team-img" alt="Sean" />
             <h3>Sean</h3>
             <p>Backend Systems · Architecture</p>
+            <a
+              href="https://www.linkedin.com/in/sean-aminov/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="linkedin-link"
+            >
+              LinkedIn →
+            </a>
           </div>
 
+          {/* SEVERIN */}
           <div className="team-card">
             <img src={severinImg} className="team-img" alt="Severin" />
             <h3>Severin</h3>
             <p>Data Flow · Infrastructure</p>
+            <a
+              href="https://www.linkedin.com/in/severin-spagnola-698a39396/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="linkedin-link"
+            >
+              LinkedIn →
+            </a>
           </div>
 
+          {/* NAYAB */}
           <div className="team-card">
             <img src={nayabImg} className="team-img" alt="Nayab" />
             <h3>Nayab</h3>
             <p>Coordinator · AI Integrations</p>
+            <a
+              href="https://www.linkedin.com/in/nayabhossain/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="linkedin-link"
+            >
+              LinkedIn →
+            </a>
           </div>
         </div>
       </section>
@@ -218,7 +253,7 @@ export default function LandingPage() {
         </p>
       </section>
 
-      {/* CTA STRIP */}
+      {/* CTA */}
       <section className="section">
         <h2>We&apos;re Just Getting Started</h2>
         <p>

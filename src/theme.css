@@ -1,65 +1,89 @@
-/* ================================
-   PARALLEL OS — GLOBAL THEME
-   Mother-of-Pearl VisionOS aesthetic
-==================================*/
+/* ============================================
+   PARALLEL OS — CLEAN THEME (NO RINGS)
+============================================ */
 
+/* LIGHT THEME */
 :root {
   --bg: #f6f6f7;
-  --bg-pearl: radial-gradient(
-      circle at 20% 0%,
-      #ffffff 0%,
-      #f7f7f9 40%,
-      #f3f3f5 78%,
-      #ececef 100%
-  );
+  --bg-secondary: #ffffff;
+  --text: #0c0c0f;
+  --text-secondary: #5a5a5e;
+  --border: #e3e3e6;
+  --accent: #0066ff;
+  --accent-glow: rgba(0, 102, 255, 0.45);
 
-  --sidebar-glass: rgba(255, 255, 255, 0.55);
-  --panel-glass: rgba(255, 255, 255, 0.6);
+  --glass-bg: rgba(255,255,255,0.6);
+  --glass-border: rgba(0,0,0,0.06);
 
-  --text: #1c1c1e;
-  --text-secondary: rgba(0,0,0,0.55);
+  --code-bg: #f1f1f4;
 
-  --border: rgba(0,0,0,0.12);
-  --code-bg: rgba(255,255,255,0.8);
-
-  --accent: #00c4ff;
-  --accent-soft: rgba(0,196,255,0.1);
-
-  --radius: 20px;
-  --radius-sm: 14px;
-
-  --shadow: 0 4px 22px rgba(0,0,0,0.08);
-  --shadow-strong: 0 8px 32px rgba(0,0,0,0.12);
-
-  --backdrop: blur(26px);
+  --glow-blue: 0 0 40px rgba(0, 125, 255, 0.35);
 }
 
-/* DARK MODE */
+/* DARK THEME */
 [data-theme="dark"] {
-  --bg: #0d0f12;
-  --bg-pearl: radial-gradient(
-      circle at 20% 0%,
-      #1b1d22 0%,
-      #0d0f12 100%
-  );
+  --bg: #0d0f14;
+  --bg-secondary: #151820;
+  --text: #f6f6f6;
+  --text-secondary: #bfc4cc;
+  --border: #262a33;
+  --accent: #00eaff;
+  --accent-glow: rgba(0, 234, 255, 0.4);
 
-  --sidebar-glass: rgba(255,255,255,0.06);
-  --panel-glass: rgba(255,255,255,0.07);
+  --glass-bg: rgba(255,255,255,0.04);
+  --glass-border: rgba(255,255,255,0.14);
 
-  --text: #f7f7f7;
-  --text-secondary: rgba(255,255,255,0.6);
+  --code-bg: #1e222c;
 
-  --border: rgba(255,255,255,0.12);
-  --code-bg: rgba(255,255,255,0.06);
-
-  --shadow: 0 4px 22px rgba(0,0,0,0.45);
-  --shadow-strong: 0 8px 32px rgba(0,0,0,0.5);
+  --glow-blue: 0 0 50px rgba(0, 234, 255, 0.45);
 }
 
-:root {
-  --logo-filter: none;
+/* GLOBALS */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
-[data-theme="dark"] {
-  --logo-filter: invert(1);
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Inter", sans-serif;
+  overflow-x: hidden;
+}
+
+/* ============================
+   GLASS PANELS + CARDS
+============================ */
+.glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  box-shadow: 0 0 24px rgba(0,0,0,0.04);
+}
+
+.card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 22px;
+  transition: 0.3s ease;
+}
+
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--glow-blue);
+}
+
+/* ============================
+   FADE-IN
+============================ */
+.fade {
+  animation: fadeIn 0.45s ease-out;
+}
+
+@keyframes fadeIn {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
