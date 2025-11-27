@@ -338,3 +338,29 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+.nav-cta {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  font-weight: 500;
+  margin-left: 16px;
+  background: white;
+}
+
+.nav-cta:hover {
+  background: #f3f4f6;
+}
+
+.btn-outline {
+  padding: 0.9rem 1.8rem;
+  border-radius: 999px;
+  border: 1px solid #1d4ed8;
+  background: transparent;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.btn-outline:hover {
+  background: rgba(37, 99, 235, 0.04);
+}

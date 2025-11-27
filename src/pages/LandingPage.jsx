@@ -1,5 +1,4 @@
 // src/pages/LandingPage.jsx
-import { useNavigate } from "react-router-dom";
 import "./LandingPage.css";
 
 import yugImg from "../assets/yug-parallel.png";
@@ -13,31 +12,30 @@ function scrollToSection(id) {
 }
 
 export default function LandingPage() {
-  const navigate = useNavigate();
-
-  const goToApp = () => {
-    navigate("/app");
+  const handleRequestAccess = () => {
+    window.location.href =
+      "mailto:founders@parallelos.ai?subject=Parallel%20AI%20demo%20request&body=Hi%20Parallel%20team%2C%0D%0A%0D%0AWe%27d%20love%20to%20see%20a%20demo%20of%20Parallel%20AI.%0D%0A%0D%0A-%20";
   };
 
   return (
     <>
       {/* NAVBAR */}
       <header className="navbar">
-        <div className="logo" onClick={() => scrollToSection("top")}>
+        <div className="logo">
           Parallel <span>AI</span>
         </div>
         <nav className="nav-links">
           <a href="#mission">Mission</a>
           <a href="#product">Product</a>
           <a href="#team">Team</a>
-          <button className="nav-cta" onClick={goToApp}>
-            Open App
-          </button>
+          <a href="/app" className="nav-cta">
+            Launch App
+          </a>
         </nav>
       </header>
 
       {/* HERO */}
-      <section className="hero" id="top">
+      <section className="hero">
         <h1>
           The Future of Team Intelligence
           <br />
@@ -62,8 +60,8 @@ export default function LandingPage() {
           >
             See Features
           </button>
-          <button className="btn-ghost" onClick={goToApp}>
-            Enter App
+          <button className="btn-outline" onClick={handleRequestAccess}>
+            Request Access
           </button>
         </div>
       </section>
@@ -147,12 +145,12 @@ export default function LandingPage() {
       {/* CTA */}
       <section className="cta-section">
         <h2>We&apos;re Just Getting Started</h2>
-        <p>
-          Parallel AI is evolving fast — and we&apos;re building the future
-          together.
-        </p>
-        <button className="btn-primary" onClick={goToApp}>
-          Open Parallel
+        <p>Parallel AI is evolving fast — and we're building the future together.</p>
+        <button
+          className="btn-primary"
+          onClick={() => scrollToSection("mission")}
+        >
+          Explore More
         </button>
       </section>
 

@@ -1,3 +1,4 @@
+// src/pages/Login.jsx
 import { useState } from "react";
 import { motion } from "framer-motion";
 import "./Auth.css";
@@ -63,6 +64,11 @@ export default function Login({ goSignup, goForgot, goDashboard }) {
     if (e.key === "Enter") submit();
   };
 
+  const handleGoogleLogin = () => {
+    // This hits your FastAPI /auth/google/login route
+    window.location.href = `${apiBase}/auth/google/login`;
+  };
+
   return (
     <div className="auth-container">
       <motion.div
@@ -94,6 +100,18 @@ export default function Login({ goSignup, goForgot, goDashboard }) {
 
         <button className="auth-button" onClick={submit} disabled={loading}>
           {loading ? "Signing in..." : "Sign In"}
+        </button>
+
+        {/* Divider */}
+        <div className="auth-or">or</div>
+
+        {/* Google button */}
+        <button
+          className="auth-button auth-button-google"
+          type="button"
+          onClick={handleGoogleLogin}
+        >
+          Continue with Google
         </button>
 
         <p className="auth-link" onClick={goForgot}>
