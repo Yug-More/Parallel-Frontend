@@ -32,7 +32,7 @@ body {
 }
 
 .logo img {
-  height: 42px;
+  height: 36px;         /* Smaller clean startup logo */
   width: auto;
   display: block;
   object-fit: contain;
@@ -113,6 +113,32 @@ body {
 }
 
 /* =======================
+   HERO TYPING ANIMATION
+======================= */
+
+.hero-typing {
+  margin-top: 16px;        /* clean spacing under H1 */
+  margin-bottom: 26px;     /* spacing above subtitle */
+  font-size: 20px;
+  font-weight: 600;
+  color: #2563eb;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.hero-typing .cursor {
+  margin-left: 3px;
+  color: #2563eb;
+  animation: blink 0.9s infinite;
+}
+
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+/* =======================
    BUTTONS
 ======================= */
 
@@ -188,12 +214,8 @@ body {
 }
 
 @keyframes slow-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* =======================
@@ -238,6 +260,7 @@ body {
   border-radius: 24px;
   box-shadow: 0 16px 45px rgba(15, 23, 42, 0.06);
   padding: 18px 18px 22px;
+  text-align: center;
 }
 
 .team-img {
@@ -247,8 +270,10 @@ body {
 }
 
 /* =======================
-   LINKEDIN LINKS
+   LINKEDIN LINK
 ======================= */
+
+.team-link,
 .linkedin-link {
   display: inline-block;
   margin-top: 6px;
@@ -256,14 +281,13 @@ body {
   font-weight: 600;
   color: #2563eb;
   text-decoration: none;
-  transition: 0.2s ease;
 }
 
+.team-link:hover,
 .linkedin-link:hover {
-  color: #1747b9;
   text-decoration: underline;
+  color: #1747b9;
 }
-
 
 /* =======================
    REQUEST ACCESS

@@ -1,5 +1,5 @@
 // src/pages/LandingPage.jsx
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./LandingPage.css";
 
 import yugImg from "../assets/yug-parallel.png";
@@ -18,6 +18,62 @@ export default function LandingPage() {
   const [cCompany, setCCompany] = useState("");
   const [cMessage, setCMessage] = useState("");
 
+  /* ======================================================
+     🔥 ADVANCED TYPING ANIMATION — LONG PHRASE LIST
+  ====================================================== */
+  const phrases = [
+    "AI boosts clarity",
+    "AI accelerates teamwork",
+    "Parallel simplifies work",
+    "Parallel enhances focus",
+    "Parallel unifies workflow",
+    "AI removes friction",
+    "Teams move faster",
+    "Parallel amplifies output",
+    "AI sharpens execution",
+    "Clarity powers progress",
+    "Parallel aligns teams",
+    "AI automates context",
+    "Work becomes effortless",
+    "Everything stays in sync",
+    "Parallel boosts momentum",
+    "AI strengthens decisions",
+    "Parallel reduces meetings",
+    "Parallel brings awareness",
+    "Alignment drives speed",
+    "Parallel powers productivity"
+  ];
+
+  const [text, setText] = useState("");
+  const [index, setIndex] = useState(0);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    const current = phrases[index % phrases.length];
+    const speed = isDeleting ? 50 : 90;
+
+    const t = setTimeout(() => {
+      setText((prev) =>
+        isDeleting
+          ? current.substring(0, prev.length - 1)
+          : current.substring(0, prev.length + 1)
+      );
+
+      if (!isDeleting && text === current) {
+        setTimeout(() => setIsDeleting(true), 1000);
+      }
+      if (isDeleting && text === "") {
+        setIsDeleting(false);
+        setIndex((prev) => prev + 1);
+      }
+    }, speed);
+
+    return () => clearTimeout(t);
+  }, [text, isDeleting, index]);
+
+  /* ======================================================
+     EMAIL HANDLER
+  ====================================================== */
   const handleRequestAccessSubmit = (e) => {
     e.preventDefault();
 
@@ -40,22 +96,14 @@ export default function LandingPage() {
       {/* NAVBAR */}
       <header className="navbar">
         <div className="logo">
-          <img src="/parallel-logo.png" alt="Parallel Logo" />
+          <img src="/parallel-logo.png" className="nav-logo" alt="Parallel Logo" />
         </div>
-        <nav className="nav-links">
-          <button type="button" onClick={() => scrollToSection("mission")}>
-            Mission
-          </button>
-          <button type="button" onClick={() => scrollToSection("product")}>
-            Product
-          </button>
-          <button type="button" onClick={() => scrollToSection("team")}>
-            Team
-          </button>
 
-          <a href="/app/" className="nav-cta">
-            Launch App
-          </a>
+        <nav className="nav-links">
+          <button type="button" onClick={() => scrollToSection("mission")}>Mission</button>
+          <button type="button" onClick={() => scrollToSection("product")}>Product</button>
+          <button type="button" onClick={() => scrollToSection("team")}>Team</button>
+          <a href="/app/" className="nav-cta">Launch App</a>
         </nav>
       </header>
 
@@ -67,22 +115,24 @@ export default function LandingPage() {
             <br />
             Built for Real-Time Collaboration
           </h1>
+
+          {/* ⭐ NEW TYPING ANIMATION */}
+          <p className="hero-typing">
+            {text}
+            <span className="cursor">|</span>
+          </p>
+
           <p className="hero-subtitle">
             Parallel AI gives teams a shared awareness layer by streaming each
             teammate’s AI workflow in real time — enabling unmatched speed and
             alignment.
           </p>
+
           <div className="hero-actions">
-            <button
-              className="btn-primary"
-              onClick={() => scrollToSection("request-access")}
-            >
+            <button className="btn-primary" onClick={() => scrollToSection("request-access")}>
               Request Access
             </button>
-            <button
-              className="btn-secondary"
-              onClick={() => scrollToSection("product")}
-            >
+            <button className="btn-secondary" onClick={() => scrollToSection("product")}>
               See Features
             </button>
           </div>
@@ -93,8 +143,8 @@ export default function LandingPage() {
       <section className="section" id="mission">
         <h2>Our Mission</h2>
         <p>
-          To redefine teamwork by giving every person instant visibility into
-          what the entire team is doing. When awareness becomes automatic —
+          To redefine teamwork by giving every person instant visibility into what
+          the entire team is doing. When awareness becomes automatic —
           productivity skyrockets.
         </p>
 
@@ -109,28 +159,19 @@ export default function LandingPage() {
         <div className="product-grid">
           <div className="product-card">
             <h3>One Agent Per Teammate</h3>
-            <p>
-              Each person gets a representative agent that tracks their work,
-              context, and priorities.
-            </p>
+            <p>Each person gets a representative agent that tracks their work.</p>
           </div>
           <div className="product-card">
             <h3>Live Awareness Layer</h3>
-            <p>
-              See what’s happening across Slack, Calendar, GitHub and more —
-              all in one place.
-            </p>
+            <p>See real-time updates across tools in one unified place.</p>
           </div>
           <div className="product-card">
             <h3>Manager-Ready Briefings</h3>
-            <p>
-              Automatic daily briefs and status summaries so leaders stay
-              aligned without more meetings.
-            </p>
+            <p>AI-generated briefs so leaders stay aligned effortlessly.</p>
           </div>
           <div className="product-card">
             <h3>Unified Awareness</h3>
-            <p>Teams know everything happening — instantly.</p>
+            <p>Your entire team stays in sync — instantly.</p>
           </div>
         </div>
       </section>
@@ -140,74 +181,53 @@ export default function LandingPage() {
         <h2>Meet the Team</h2>
 
         <div className="team-grid">
-          {/* YUG */}
           <div className="team-card">
             <img src={yugImg} className="team-img" alt="Yug" />
             <h3>Yug</h3>
-            <p>Full-Stack Engineer · AI Workflow Lead · Product Vision</p>
-            <a
-              href="https://www.linkedin.com/in/yugmore13/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="linkedin-link"
-            >
-              LinkedIn →
-            </a>
+            <p>Full Stack · Product Vision</p>
+            <a href="https://www.linkedin.com/in/yugmore13/" target="_blank" className="team-link">LinkedIn ↗</a>
           </div>
 
-          {/* SEAN */}
           <div className="team-card">
             <img src={seanImg} className="team-img" alt="Sean" />
             <h3>Sean</h3>
             <p>Backend Systems · Architecture</p>
-            <a
-              href="https://www.linkedin.com/in/sean-aminov/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="linkedin-link"
-            >
-              LinkedIn →
-            </a>
+            <a href="https://www.linkedin.com/in/sean-aminov/" target="_blank" className="team-link">LinkedIn ↗</a>
           </div>
 
-          {/* SEVERIN */}
           <div className="team-card">
             <img src={severinImg} className="team-img" alt="Severin" />
             <h3>Severin</h3>
-            <p> Backend Developer · Data Flow · Infrastructure</p>
+            <p>Data Flow · Infrastructure</p>
             <a
               href="https://www.linkedin.com/in/severin-spagnola-698a39396/"
               target="_blank"
-              rel="noopener noreferrer"
-              className="linkedin-link"
+              className="team-link"
             >
-              LinkedIn →
+              LinkedIn ↗
             </a>
           </div>
 
-          {/* NAYAB */}
           <div className="team-card">
             <img src={nayabImg} className="team-img" alt="Nayab" />
             <h3>Nayab</h3>
-            <p>Backend Developer ·Coordinator · AI Integrations</p>
+            <p>Coordinator · AI Integrations</p>
             <a
               href="https://www.linkedin.com/in/nayabhossain/"
               target="_blank"
-              rel="noopener noreferrer"
-              className="linkedin-link"
+              className="team-link"
             >
-              LinkedIn →
+              LinkedIn ↗
             </a>
           </div>
         </div>
       </section>
 
-      {/* REQUEST ACCESS FORM */}
+      {/* REQUEST ACCESS */}
       <section className="section request-access" id="request-access">
         <h2>Request Early Access</h2>
         <p className="request-access-subtitle">
-          Tell us a bit about your team and we’ll reach out personally to set
-          up a pilot.
+          Tell us a bit about your team and we’ll reach out.
         </p>
 
         <form className="request-form" onSubmit={handleRequestAccessSubmit}>
@@ -229,6 +249,7 @@ export default function LandingPage() {
               required
             />
           </div>
+
           <input
             className="auth-input"
             type="text"
@@ -236,41 +257,28 @@ export default function LandingPage() {
             value={cCompany}
             onChange={(e) => setCCompany(e.target.value)}
           />
+
           <textarea
             className="auth-input request-message"
-            placeholder="What problems do you want Parallel to solve for your team?"
+            placeholder="What problems do you want Parallel to solve?"
             value={cMessage}
             onChange={(e) => setCMessage(e.target.value)}
           />
+
           <button type="submit" className="btn-primary">
             Email Founder
           </button>
         </form>
 
         <p className="request-note">
-          Prefer to email us directly? Reach us at{" "}
-          <a href="mailto:founder@parallelos.ai">founder@parallelos.ai</a>.
+          Prefer direct email?{" "}
+          <a href="mailto:founder@parallelos.ai">founder@parallelos.ai</a>
         </p>
-      </section>
-
-      {/* CTA */}
-      <section className="section">
-        <h2>We&apos;re Just Getting Started</h2>
-        <p>
-          Parallel AI is evolving fast — and we&apos;re building the future
-          together.
-        </p>
-        <button
-          className="btn-primary"
-          onClick={() => scrollToSection("request-access")}
-        >
-          Explore More
-        </button>
       </section>
 
       {/* FOOTER */}
       <footer>
-        <p>© 2025 Parallel AI • Built with clarity &amp; purpose.</p>
+        <p>© 2025 Parallel AI • Built with clarity & purpose.</p>
       </footer>
     </>
   );
