@@ -1,4 +1,5 @@
 // src/pages/LandingPage.jsx
+import { useState } from "react";
 import "./LandingPage.css";
 
 import yugImg from "../assets/yug-parallel.png";
@@ -12,9 +13,26 @@ function scrollToSection(id) {
 }
 
 export default function LandingPage() {
-  const handleRequestAccess = () => {
-    window.location.href =
-      "mailto:founders@parallelos.ai?subject=Parallel%20AI%20demo%20request&body=Hi%20Parallel%20team%2C%0D%0A%0D%0AWe%27d%20love%20to%20see%20a%20demo%20of%20Parallel%20AI.%0D%0A%0D%0A-%20";
+  const [cName, setCName] = useState("");
+  const [cEmail, setCEmail] = useState("");
+  const [cCompany, setCCompany] = useState("");
+  const [cMessage, setCMessage] = useState("");
+
+  const handleRequestAccessSubmit = (e) => {
+    e.preventDefault();
+
+    const subject = encodeURIComponent("Parallel AI – Early access request");
+    const bodyLines = [
+      `Name: ${cName}`,
+      `Email: ${cEmail}`,
+      `Company / Team: ${cCompany}`,
+      "",
+      "What are you hoping Parallel helps with?",
+      cMessage || "(not provided)",
+    ];
+    const body = encodeURIComponent(bodyLines.join("\n"));
+
+    window.location.href = `mailto:founder@parallelos.ai?subject=${subject}&body=${body}`;
   };
 
   return (
@@ -25,44 +43,52 @@ export default function LandingPage() {
           Parallel <span>AI</span>
         </div>
         <nav className="nav-links">
-          <a href="#mission">Mission</a>
-          <a href="#product">Product</a>
-          <a href="#team">Team</a>
-          <a href="/app" className="nav-cta">
-            Launch App
-          </a>
+          <button type="button" onClick={() => scrollToSection("mission")}>
+            Mission
+          </button>
+          <button type="button" onClick={() => scrollToSection("product")}>
+            Product
+          </button>
+          <button type="button" onClick={() => scrollToSection("team")}>
+            Team
+          </button>
+          <button
+            type="button"
+            className="nav-cta"
+            onClick={() => scrollToSection("request-access")}
+          >
+            Request Access
+          </button>
         </nav>
       </header>
 
       {/* HERO */}
       <section className="hero">
-        <h1>
-          The Future of Team Intelligence
-          <br />
-          Built for Real-Time Collaboration
-        </h1>
-        <p>
-          Parallel AI gives teams a shared awareness layer by streaming each
-          teammate’s AI workflow in real time — enabling unmatched speed and
-          alignment.
-        </p>
-
-        <div className="hero-buttons">
-          <button
-            className="btn-primary"
-            onClick={() => scrollToSection("mission")}
-          >
-            Learn More
-          </button>
-          <button
-            className="btn-secondary"
-            onClick={() => scrollToSection("product")}
-          >
-            See Features
-          </button>
-          <button className="btn-outline" onClick={handleRequestAccess}>
-            Request Access
-          </button>
+        <div className="hero-inner">
+          <h1>
+            The Future of Team Intelligence
+            <br />
+            Built for Real-Time Collaboration
+          </h1>
+          <p className="hero-subtitle">
+            Parallel AI gives teams a shared awareness layer by streaming each
+            teammate’s AI workflow in real time — enabling unmatched speed and
+            alignment.
+          </p>
+          <div className="hero-actions">
+            <button
+              className="btn-primary"
+              onClick={() => scrollToSection("request-access")}
+            >
+              Request Access
+            </button>
+            <button
+              className="btn-secondary"
+              onClick={() => scrollToSection("product")}
+            >
+              See Features
+            </button>
+          </div>
         </div>
       </section>
 
@@ -83,27 +109,28 @@ export default function LandingPage() {
       {/* PRODUCT */}
       <section className="section" id="product">
         <h2>What We Built</h2>
-        <p>
-          Parallel AI connects multiple AI sessions into a unified, synchronized
-          dashboard — enabling real-time collaboration.
-        </p>
-
         <div className="product-grid">
           <div className="product-card">
-            <h3>Live AI Streams</h3>
-            <p>See each teammate’s AI screen as it updates.</p>
+            <h3>One Agent Per Teammate</h3>
+            <p>
+              Each person gets a representative agent that tracks their work,
+              context, and priorities.
+            </p>
           </div>
-
           <div className="product-card">
-            <h3>Instant Sync</h3>
-            <p>Everyone sees the same info at the same moment.</p>
+            <h3>Live Awareness Layer</h3>
+            <p>
+              See what’s happening across Slack, Calendar, GitHub and more —
+              all in one place.
+            </p>
           </div>
-
           <div className="product-card">
-            <h3>Team Summary Engine</h3>
-            <p>Ask: “What did Severin last generate?”</p>
+            <h3>Manager-Ready Briefings</h3>
+            <p>
+              Automatic daily briefs and status summaries so leaders stay
+              aligned without more meetings.
+            </p>
           </div>
-
           <div className="product-card">
             <h3>Unified Awareness</h3>
             <p>Teams know everything happening — instantly.</p>
@@ -142,13 +169,67 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="cta-section">
+      {/* REQUEST ACCESS FORM */}
+      <section className="section request-access" id="request-access">
+        <h2>Request Early Access</h2>
+        <p className="request-access-subtitle">
+          Tell us a bit about your team and we’ll reach out personally to set
+          up a pilot.
+        </p>
+
+        <form className="request-form" onSubmit={handleRequestAccessSubmit}>
+          <div className="request-row">
+            <input
+              className="auth-input"
+              type="text"
+              placeholder="Your name"
+              value={cName}
+              onChange={(e) => setCName(e.target.value)}
+              required
+            />
+            <input
+              className="auth-input"
+              type="email"
+              placeholder="Work email"
+              value={cEmail}
+              onChange={(e) => setCEmail(e.target.value)}
+              required
+            />
+          </div>
+          <input
+            className="auth-input"
+            type="text"
+            placeholder="Company / team (optional)"
+            value={cCompany}
+            onChange={(e) => setCCompany(e.target.value)}
+          />
+          <textarea
+            className="auth-input request-message"
+            placeholder="What problems do you want Parallel to solve for your team?"
+            value={cMessage}
+            onChange={(e) => setCMessage(e.target.value)}
+          />
+          <button type="submit" className="btn-primary">
+            Email Founder
+          </button>
+        </form>
+
+        <p className="request-note">
+          Prefer your own client? Email us directly at{" "}
+          <a href="mailto:founder@parallelos.ai">founder@parallelos.ai</a>.
+        </p>
+      </section>
+
+      {/* CTA STRIP */}
+      <section className="section">
         <h2>We&apos;re Just Getting Started</h2>
-        <p>Parallel AI is evolving fast — and we're building the future together.</p>
+        <p>
+          Parallel AI is evolving fast — and we&apos;re building the future
+          together.
+        </p>
         <button
           className="btn-primary"
-          onClick={() => scrollToSection("mission")}
+          onClick={() => scrollToSection("request-access")}
         >
           Explore More
         </button>
