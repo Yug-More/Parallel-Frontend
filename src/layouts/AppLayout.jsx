@@ -1,17 +1,55 @@
-import { useState } from "react";
+// src/layouts/AppLayout.jsx
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
-import Landing from "../pages/Landing";
 import Dashboard from "../pages/Dashboard";
 import Login from "../pages/Login";
 import Signup from "../pages/Signup";
 import ForgotPassword from "../pages/ForgotPassword";
 
-export default function AppLayout() {
-  const [page, setPage] = useState("landing");
+const apiBase = import.meta.env.VITE_API_BASE || "http://localhost:8000";
 
-  function go(to) {
+export default function AppLayout() {
+  const [page, setPage] = useState("loading");
+
+  // On mount, check if we already have a valid session cookie
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const res = await fetch(`${apiBase}/me`, {
+          credentials: "include",
+        });
+        if (res.ok) {
+          setPage("dashboard");
+        } else {
+          setPage("login");
+        }
+      } catch (err) {
+        console.warn("Auth check failed", err);
+        setPage("login");
+      }
+    };
+
+    checkAuth();
+  }, []);
+
+  const go = (to) => {
     setPage(to);
+  };
+
+  if (page === "loading") {
+    return (
+      <div
+        style={{
+          display: "flex",
+          height: "100vh",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <span>Loading workspace…</span>
+      </div>
+    );
   }
 
   return (
@@ -24,9 +62,6 @@ export default function AppLayout() {
         transition={{ duration: 0.28 }}
         style={{ height: "100%" }}
       >
-        {page === "landing" && (
-          <Landing goLogin={() => go("login")} />
-        )}
         {page === "login" && (
           <Login
             goSignup={() => go("signup")}
@@ -35,11 +70,12 @@ export default function AppLayout() {
           />
         )}
         {page === "signup" && (
-          <Signup goLogin={() => go("login")} goDashboard={() => go("dashboard")} />
+          <Signup
+            goLogin={() => go("login")}
+            goDashboard={() => go("dashboard")}
+          />
         )}
-        {page === "forgot" && (
-          <ForgotPassword goLogin={() => go("login")} />
-        )}
+        {page === "forgot" && <ForgotPassword goLogin={() => go("login")} />}
         {page === "dashboard" && <Dashboard />}
       </motion.div>
     </AnimatePresence>
