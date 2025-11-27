@@ -54,7 +54,7 @@ export default function LandingPage() {
           </button>
 
           {/* Launch app for existing users */}
-          <a href="/app" className="nav-cta">
+          <a href="/app/" className="nav-cta">
             Launch App
           </a>
         </nav>
