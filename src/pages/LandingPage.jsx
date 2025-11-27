@@ -52,13 +52,11 @@ export default function LandingPage() {
           <button type="button" onClick={() => scrollToSection("team")}>
             Team
           </button>
-          <button
-            type="button"
-            className="nav-cta"
-            onClick={() => scrollToSection("request-access")}
-          >
-            Request Access
-          </button>
+
+          {/* Launch app for existing users */}
+          <a href="/app" className="nav-cta">
+            Launch App
+          </a>
         </nav>
       </header>
 
@@ -215,7 +213,7 @@ export default function LandingPage() {
         </form>
 
         <p className="request-note">
-          Prefer your own client? Email us directly at{" "}
+          Prefer to email us directly? Reach us at{" "}
           <a href="mailto:founder@parallelos.ai">founder@parallelos.ai</a>.
         </p>
       </section>
