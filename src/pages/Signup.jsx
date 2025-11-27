@@ -1,3 +1,4 @@
+// src/pages/Signup.jsx
 import { useState } from "react";
 import { motion } from "framer-motion";
 import "./Auth.css";
@@ -25,7 +26,6 @@ export default function Signup({ goLogin, goDashboard }) {
       setStatus("Fill name, email, and password.");
       return;
     }
-    // if you want invite to be required in prod, keep this:
     if (!inviteCode) {
       setStatus("Enter your invite code.");
       return;
@@ -40,7 +40,6 @@ export default function Signup({ goLogin, goDashboard }) {
         email,
         password,
         name,
-        // role is optional – only send if provided
         role: role || null,
         invite_code: inviteCode,
       };
@@ -72,6 +71,11 @@ export default function Signup({ goLogin, goDashboard }) {
     if (e.key === "Enter") submit();
   };
 
+  const handleGoogleSignup = () => {
+    // Same endpoint as login – backend will create user if needed
+    window.location.href = `${apiBase}/auth/google/login`;
+  };
+
   return (
     <div className="auth-container">
       <motion.div
@@ -90,7 +94,6 @@ export default function Signup({ goLogin, goDashboard }) {
           onKeyDown={onKey}
         />
 
-        {/* Role is optional now */}
         <select
           className="auth-input"
           value={role}
@@ -121,7 +124,6 @@ export default function Signup({ goLogin, goDashboard }) {
           onKeyDown={onKey}
         />
 
-        {/* Invite code for beta gate */}
         <input
           className="auth-input"
           placeholder="Invite code"
@@ -134,6 +136,16 @@ export default function Signup({ goLogin, goDashboard }) {
 
         <button className="auth-button" onClick={submit} disabled={loading}>
           {loading ? "Signing up..." : "Sign Up"}
+        </button>
+
+        <div className="auth-or">or</div>
+
+        <button
+          className="auth-button auth-button-google"
+          type="button"
+          onClick={handleGoogleSignup}
+        >
+          Continue with Google
         </button>
 
         <p className="auth-footer">
