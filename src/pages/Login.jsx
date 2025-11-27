@@ -34,7 +34,7 @@ export default function Login({ goSignup, goForgot, goDashboard }) {
         return;
       }
 
-      // Immediately confirm cookie works by hitting /me
+      // optional debug hit to /me
       try {
         const meRes = await fetch(`${apiBase}/me`, {
           credentials: "include",
@@ -42,15 +42,16 @@ export default function Login({ goSignup, goForgot, goDashboard }) {
         if (meRes.ok) {
           const me = await meRes.json();
           console.log("Logged in as", me);
-          setStatus(`Signed in as ${me.name || me.email}.`);
+          setStatus(`Signed in as ${me.name || me.email}. Redirecting…`);
         } else {
           console.warn("Login succeeded but /me failed", meRes.status);
-          setStatus("Signed in, but failed to load your profile.");
+          setStatus("Signed in, but failed to load your profile. Redirecting…");
         }
       } catch (err) {
         console.warn("Error fetching /me after login", err);
       }
 
+      // Let AppLayout re-run the /me + invite gate logic
       goDashboard();
     } catch (err) {
       console.error("Login error", err);

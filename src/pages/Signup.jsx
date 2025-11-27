@@ -56,7 +56,8 @@ export default function Signup({ goLogin, goDashboard }) {
         console.error("Signup failed", res.status, text);
         setStatus(`Signup failed (${res.status}).`);
       } else {
-        setStatus("Account created.");
+        setStatus("Account created. Redirecting…");
+        // Let AppLayout /me check handle where they land (invite vs dashboard)
         goDashboard();
       }
     } catch (err) {
