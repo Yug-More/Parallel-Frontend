@@ -1,10 +1,9 @@
 // src/pages/InviteGate.jsx
 import { useState } from "react";
 import "./Auth.css";
+import { API_BASE_URL } from "../config";
 
 export default function InviteGate({ user, onDone }) {
-  const apiBase = import.meta.env.VITE_API_BASE_URL || "/api";
-
   const [inviteCode, setInviteCode] = useState("");
   const [role, setRole] = useState(user?.role || "");
   const [status, setStatus] = useState("");
@@ -23,7 +22,7 @@ export default function InviteGate({ user, onDone }) {
     setLoading(true);
 
     try {
-      const res = await fetch(`${apiBase}/activate`, {
+      const res = await fetch(`${API_BASE_URL}/api/activate`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },

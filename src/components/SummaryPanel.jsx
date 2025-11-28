@@ -1,6 +1,7 @@
 // src/components/SummaryPanel.jsx
 import { useEffect, useState, useMemo } from "react";
 import "./SummaryPanel.css";
+import { API_BASE_URL } from "../config";
 
 const statusMap = {
   Chat: { label: "In chat", detail: "Responding to workspace asks." },
@@ -15,7 +16,6 @@ export default function SummaryPanel({
 }) {
   const [activityLog, setActivityLog] = useState([]);
 
-  const apiBase = import.meta.env.VITE_API_BASE_URL || "/api";
   const status = statusMap[activeTool] || statusMap.Chat;
 
   // ----------------------------------------
@@ -26,7 +26,7 @@ export default function SummaryPanel({
 
     const fetchActivity = async () => {
       try {
-        const res = await fetch(`${apiBase}/team/activity`, {
+        const res = await fetch(`${API_BASE_URL}/api/team/activity`, {
           credentials: "include",
         });
         if (!res.ok) {
@@ -76,7 +76,7 @@ export default function SummaryPanel({
       cancelled = true;
       clearInterval(id);
     };
-  }, [apiBase]);
+  }, []);
 
   // ----------------------------------------
   // Fallback activity if nothing from backend

@@ -1,9 +1,9 @@
 // Simple API adapter for tasks + team info
-const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+import { API_BASE_URL } from "../config";
 
 // Always use backend (manager features)
 async function j(path, opts = {}) {
-  const res = await fetch(`${API}${path}`, {
+  const res = await fetch(`${API_BASE_URL}/api${path}`, {
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     ...opts,

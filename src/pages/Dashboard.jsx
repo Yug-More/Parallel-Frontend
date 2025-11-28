@@ -8,6 +8,7 @@ import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
 import NotificationsPanel from "../components/NotificationsPanel";
 import { fetchTeam } from "../lib/tasksApi";
+import { API_BASE_URL } from "../config";
 
 // ----- Small helper views -----
 
@@ -96,8 +97,6 @@ function IdeView() {
 export default function Dashboard() {
   const [liveLog, setLiveLog] = useState([]);
 
-  const apiBase = import.meta.env.VITE_API_BASE_URL || "/api";
-
   // User / auth
   const [user, setUser] = useState(null);
   const [loadingUser, setLoadingUser] = useState(true);
@@ -157,7 +156,9 @@ export default function Dashboard() {
     const fetchMe = async () => {
       try {
         setLoadingUser(true);
-        const res = await fetch(`${apiBase}/me`, { credentials: "include" });
+        const res = await fetch(`${API_BASE_URL}/api/me`, {
+          credentials: "include",
+        });
         if (res.ok) {
           const data = await res.json();
           setUser({
@@ -182,7 +183,7 @@ export default function Dashboard() {
     };
 
     fetchMe();
-  }, [apiBase]);
+  }, []);
 
   // --- Resolve canonical Team room once user is known ---
   useEffect(() => {
@@ -191,7 +192,7 @@ export default function Dashboard() {
     const resolveRoom = async () => {
       try {
         setLoadingRoom(true);
-        const res = await fetch(`${apiBase}/rooms/team/team`, {
+        const res = await fetch(`${API_BASE_URL}/api/rooms/team/team`, {
           credentials: "include",
         });
         if (!res.ok) {
@@ -214,7 +215,7 @@ export default function Dashboard() {
     };
 
     resolveRoom();
-  }, [user, roomId, apiBase]);
+  }, [user, roomId]);
 
   // --- Load team members (all users in org) for Manager + activity view ---
   useEffect(() => {
@@ -285,7 +286,7 @@ export default function Dashboard() {
 
     const fetchRoom = async () => {
       try {
-        const res = await fetch(`${apiBase}/rooms/${roomId}`, {
+        const res = await fetch(`${API_BASE_URL}/api/rooms/${roomId}`, {
           credentials: "include",
         });
         if (res.ok) {
@@ -300,7 +301,7 @@ export default function Dashboard() {
     fetchRoom();
     const id = setInterval(fetchRoom, 5000);
     return () => clearInterval(id);
-  }, [roomId, apiBase]);
+  }, [roomId]);
 
   // --- Inbox polling ---
   useEffect(() => {
@@ -308,7 +309,7 @@ export default function Dashboard() {
 
     const fetchInbox = async () => {
       try {
-        const res = await fetch(`${apiBase}/users/${user.id}/inbox`, {
+        const res = await fetch(`${API_BASE_URL}/api/users/${user.id}/inbox`, {
           credentials: "include",
         });
         if (res.ok) {
@@ -326,12 +327,12 @@ export default function Dashboard() {
     fetchInbox();
     const id = setInterval(fetchInbox, 7000);
     return () => clearInterval(id);
-  }, [user, apiBase]);
+  }, [user]);
 
   // --- Logout ---
   const handleLogout = async () => {
     try {
-      await fetch(`${apiBase}/auth/logout`, {
+      await fetch(`${API_BASE_URL}/api/auth/logout`, {
         method: "POST",
         credentials: "include",
       });

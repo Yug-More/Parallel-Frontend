@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import "./ChatPanel.css";
 import ChatBubble from "./ChatBubble";
+import { API_BASE_URL } from "../config";
 
 export default function ChatPanel({ user, roomId }) {
   const [messages, setMessages] = useState([
@@ -10,8 +11,6 @@ export default function ChatPanel({ user, roomId }) {
   const [typing, setTyping] = useState(false);
   const [status, setStatus] = useState("");
   const [roomError, setRoomError] = useState("");
-
-  const apiBase = import.meta.env.VITE_API_BASE_URL || "/api";
 
   // 🔥 New: update greeting when the user changes
   useEffect(() => {
@@ -58,7 +57,7 @@ export default function ChatPanel({ user, roomId }) {
 
     try {
       setStatus("Sending to backend...");
-      const res = await fetch(`${apiBase}/rooms/${roomId}/ask`, {
+      const res = await fetch(`${API_BASE_URL}/api/rooms/${roomId}/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -123,8 +122,7 @@ export default function ChatPanel({ user, roomId }) {
   useEffect(() => {
     if (!roomId || !user?.id) return;
 
-    const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
-    const url = `${base}/events?room_id=${encodeURIComponent(
+    const url = `${API_BASE_URL}/api/events?room_id=${encodeURIComponent(
       roomId
     )}&user_id=${encodeURIComponent(user.id)}`;
 
