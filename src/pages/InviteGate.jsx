@@ -50,7 +50,7 @@ export default function InviteGate({ user, onDone }) {
         onDone();
       } else {
         // fallback if onDone isn’t provided
-        window.location.reload();
+        window.location.href = '/app';
       }
     } catch (err) {
       console.error("InviteGate activate error", err);
