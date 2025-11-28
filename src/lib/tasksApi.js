@@ -109,3 +109,48 @@ export async function pushTaskNotification({ assignee_id, task }) {
     // no-op if backend not ready
   }
 }
+
+export async function listRooms() {
+  try {
+    const data = await j(`/rooms`);
+    return data || [];
+  } catch (err) {
+    console.error("Failed to list rooms:", err);
+    return [];
+  }
+}
+
+export async function createRoom(roomName) {
+  try {
+    const data = await j(`/rooms`, {
+      method: "POST",
+      body: JSON.stringify({ room_name: roomName }),
+    });
+    return data;
+  } catch (err) {
+    console.error("Failed to create room:", err);
+    throw err;
+  }
+}
+
+export async function deleteRoom(roomId) {
+  try {
+    await j(`/rooms/${roomId}`, {
+      method: "DELETE",
+    });
+    return true;
+  } catch (err) {
+    console.error("Failed to delete room:", err);
+    throw err;
+  }
+}
+
+export async function getRoomDetails(roomId) {
+  try {
+    const data = await j(`/rooms/${roomId}`);
+    return data;
+  } catch (err) {
+    console.error("Failed to get room details:", err);
+    throw err;
+  }
+}

@@ -4,13 +4,16 @@ import LandingPage from "./pages/LandingPage";
 import AppLayout from "./layouts/AppLayout";
 import { ThemeProvider } from "./context/ThemeContext";
 import { TaskProvider } from "./context/TaskContext";
+import { RoomProvider } from "./context/RoomContext"; // NEW IMPORT
 
 function DashboardApp() {
   return (
     <ThemeProvider>
-      <TaskProvider>
-        <AppLayout />
-      </TaskProvider>
+      <RoomProvider> {/* NEW: Wrap with RoomProvider */}
+        <TaskProvider>
+          <AppLayout />
+        </TaskProvider>
+      </RoomProvider>
     </ThemeProvider>
   );
 }

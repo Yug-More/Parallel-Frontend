@@ -13,9 +13,7 @@ import {
 
 import { useTasks } from "../context/TaskContext";
 
-export default function Manager({
-  currentUser = { id: "demo-user", name: "You" },
-}) {
+export default function Manager({ currentUser }) {
   const [team, setTeam] = useState([]);
   const { tasks, setTasks } = useTasks();
   const [loading, setLoading] = useState(true);
@@ -28,8 +26,10 @@ export default function Manager({
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
   const [assignee, setAssignee] = useState("");
+
   const roleOptions =
-    (import.meta.env.VITE_ROLE_OPTIONS || "Product,Engineering,Design,Data,Ops,Other")
+    (import.meta.env.VITE_ROLE_OPTIONS ||
+      "Product,Engineering,Design,Data,Ops,Other")
       .split(",")
       .map((r) => r.trim())
       .filter(Boolean);
@@ -48,6 +48,7 @@ export default function Manager({
           fetchTeam(),
           listTasks(),
         ]);
+
         const members = membersRes || [];
         setTeam(members);
         setTasks(tasksRes || []);
@@ -61,10 +62,13 @@ export default function Manager({
           }
           return next;
         });
+      } catch (err) {
+        console.error("Failed to load team/tasks", err);
       } finally {
         setLoading(false);
       }
     };
+
     load();
   }, [setTasks]);
 
@@ -78,7 +82,11 @@ export default function Manager({
   const changeRole = async (userId, role) => {
     try {
       const updated = await updateUserRole(userId, role);
-      setTeam((prev) => prev.map((m) => (m.id === userId ? { ...m, roles: [updated.role] } : m)));
+      setTeam((prev) =>
+        prev.map((m) =>
+          m.id === userId ? { ...m, roles: [updated.role] } : m
+        )
+      );
     } catch (err) {
       console.error("Failed to update role", err);
     }
@@ -86,31 +94,55 @@ export default function Manager({
 
   const create = async () => {
     if (!title.trim() || !assignee) return;
-    const task = await createTask({
-      title,
-      description: desc,
-      assignee_id: assignee,
-    });
-    setTasks((prev) => [task, ...prev]);
-    setTitle("");
-    setDesc("");
     try {
-      await pushTaskNotification({ assignee_id: assignee, task });
-    } catch {
-      /* best-effort */
+      const task = await createTask({
+        title,
+        description: desc,
+        assignee_id: assignee,
+      });
+      setTasks((prev) => [task, ...prev]);
+      setTitle("");
+      setDesc("");
+
+      try {
+        await pushTaskNotification({ assignee_id: assignee, task });
+      } catch {
+        // best-effort; ignore notification errors
+      }
+    } catch (err) {
+      console.error("Failed to create task", err);
     }
   };
 
   const setStatus = async (taskId, status) => {
-    const updated = await updateTaskStatus(taskId, status);
-    setTasks((prev) =>
-      status === "complete"
-        ? prev.filter((t) => t.id !== taskId) // hide immediately
-        : prev.map((t) =>
-            t.id === taskId ? { ...t, status: updated.status } : t
-          )
-    );
+    try {
+      const updated = await updateTaskStatus(taskId, status);
+      setTasks((prev) =>
+        status === "complete"
+          ? prev.filter((t) => t.id !== taskId) // hide immediately
+          : prev.map((t) =>
+              t.id === taskId ? { ...t, status: updated.status } : t
+            )
+      );
+    } catch (err) {
+      console.error("Failed to update task status", err);
+    }
   };
+
+  // If user is not loaded yet, show a simple placeholder
+  if (!currentUser) {
+    return (
+      <div className="manager-wrap">
+        <div className="manager-card">
+          <div className="manager-heading">
+            <div className="manager-title">Project Manager</div>
+          </div>
+          <div className="manager-list">Loading user…</div>
+        </div>
+        <div className="manager-pane" />
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -131,31 +163,31 @@ export default function Manager({
       {/* Left: Team + Roles + Permissions (placeholder UI) */}
       <div className="manager-card">
         <div className="manager-heading">
-            <div className="manager-title">Team</div>
-          </div>
+          <div className="manager-title">Team</div>
+        </div>
 
-          <div className="manager-list">
-            {team.length === 0 && <div>No teammates yet.</div>}
-            {team.map((m) => (
-              <div key={m.id} className="member">
-                <div style={{ width: "100%" }}>
-                  <div style={{ fontWeight: 700 }}>{m.name}</div>
-                  <div className="roles">
-                    {(m.roles || ["—"]).join(", ")}
-                  </div>
-                  <div style={{ marginTop: 8 }}>
-                    <select
-                      value={m.roles?.[0] || ""}
-                      onChange={(e) => changeRole(m.id, e.target.value)}
-                    >
-                      <option value="">Select role</option>
-                      {roleOptions.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+        <div className="manager-list">
+          {team.length === 0 && <div>No teammates yet.</div>}
+          {team.map((m) => (
+            <div key={m.id} className="member">
+              <div style={{ width: "100%" }}>
+                <div style={{ fontWeight: 700 }}>{m.name}</div>
+                <div className="roles">
+                  {(m.roles || ["—"]).join(", ")}
+                </div>
+                <div style={{ marginTop: 8 }}>
+                  <select
+                    value={m.roles?.[0] || ""}
+                    onChange={(e) => changeRole(m.id, e.target.value)}
+                  >
+                    <option value="">Select role</option>
+                    {roleOptions.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
                 {/* Permissions placeholder (not persisted) */}
                 <div
@@ -167,7 +199,9 @@ export default function Manager({
                     fontSize: 13,
                   }}
                 >
-                  <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <label
+                    style={{ display: "flex", gap: 6, alignItems: "center" }}
+                  >
                     <input
                       type="checkbox"
                       checked={permissions[m.id]?.frontend ?? true}
@@ -175,7 +209,9 @@ export default function Manager({
                     />
                     Frontend
                   </label>
-                  <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <label
+                    style={{ display: "flex", gap: 6, alignItems: "center" }}
+                  >
                     <input
                       type="checkbox"
                       checked={permissions[m.id]?.backend ?? true}

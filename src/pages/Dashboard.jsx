@@ -118,6 +118,8 @@ export default function Dashboard() {
   const [teamStatuses, setTeamStatuses] = useState([]); // what TeamPanel consumes
   const [inbox, setInbox] = useState([]);
 
+  const [selectedRoomId, setSelectedRoomId] = useState(null);
+
   useEffect(() => {
     if (!roomData || !Array.isArray(roomData.messages)) {
       setLiveLog([]);
@@ -303,33 +305,53 @@ export default function Dashboard() {
     return () => clearInterval(id);
   }, [roomId]);
 
-  // --- Inbox polling ---
   useEffect(() => {
     if (!user || !user.id) return;
-
-    const fetchInbox = async () => {
+  
+    const resolveRoom = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/users/${user.id}/inbox`, {
+        setLoadingRoom(true);
+        
+        // If we have a selected room, use it
+        if (selectedRoomId) {
+          const res = await fetch(`${API_BASE_URL}/api/rooms/${selectedRoomId}`, {
+            credentials: "include",
+          });
+          if (res.ok) {
+            const data = await res.json();
+            setRoomId(selectedRoomId);
+            setRoomData(data);
+            setRoomError("");
+          }
+          return;
+        }
+        
+        // Otherwise, resolve team room as default
+        const res = await fetch(`${API_BASE_URL}/api/rooms/team/team`, {
           credentials: "include",
         });
-        if (res.ok) {
-          const data = await res.json();
-          setInbox(Array.isArray(data) ? data : []);
-        } else {
+        if (!res.ok) {
           const text = await res.text();
-          console.error("Inbox fetch failed", res.status, text);
+          console.error("Failed to resolve team room", res.status, text);
+          setRoomError("Could not resolve team room.");
+          return;
         }
+        const data = await res.json();
+        setRoomId(data.room_id);
+        setRoomData(data);
+        setSelectedRoomId(data.room_id); // Set as selected
+        setRoomError("");
       } catch (err) {
-        console.error("Inbox fetch failed", err);
+        console.error("Error resolving room", err);
+        setRoomError("Could not resolve room.");
+      } finally {
+        setLoadingRoom(false);
       }
     };
+  
+    resolveRoom();
+  }, [user, selectedRoomId]); // Note: added selectedRoomId to dependencies
 
-    fetchInbox();
-    const id = setInterval(fetchInbox, 7000);
-    return () => clearInterval(id);
-  }, [user]);
-
-  // --- Logout ---
   const handleLogout = async () => {
     try {
       await fetch(`${API_BASE_URL}/api/auth/logout`, {
@@ -413,6 +435,8 @@ export default function Dashboard() {
           onSelect={setActiveTool}
           onToggle={() => setSidebarOpen(false)}
           onLogout={handleLogout}
+          currentRoomId={roomId}
+          onRoomSelect={setSelectedRoomId}
         />
       ) : (
         <div className="sidebar-toggle-shell">

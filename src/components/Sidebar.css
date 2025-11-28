@@ -162,3 +162,12 @@
   background: var(--text);
   color: var(--bg);
 }
+
+.chat-item.active {
+  background: var(--color-primary);
+  color: white;
+}
+
+.chat-item.active .chat-title {
+  font-weight: 600;
+}
