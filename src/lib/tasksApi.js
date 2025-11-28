@@ -1,5 +1,5 @@
 // Simple API adapter for tasks + team info
-const API = import.meta.env.VITE_API_BASE || "http://localhost:8000";
+const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
 // Always use backend (manager features)
 async function j(path, opts = {}) {

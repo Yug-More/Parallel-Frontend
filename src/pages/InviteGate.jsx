@@ -3,7 +3,7 @@ import { useState } from "react";
 import "./Auth.css";
 
 export default function InviteGate({ user, onDone }) {
-  const apiBase = import.meta.env.VITE_API_BASE || "/api";
+  const apiBase = import.meta.env.VITE_API_BASE_URL || "/api";
 
   const [inviteCode, setInviteCode] = useState("");
   const [role, setRole] = useState(user?.role || "");

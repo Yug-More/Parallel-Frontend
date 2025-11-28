@@ -1,14 +1,13 @@
 // src/layouts/AppLayout.jsx
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { API_BASE_URL } from '../config';
 
 import Dashboard from "../pages/Dashboard";
 import Login from "../pages/Login";
 import Signup from "../pages/Signup";
 import ForgotPassword from "../pages/ForgotPassword";
-import InviteGate from "../pages/InviteGate"; // you'll create this file
-
-const apiBase = import.meta.env.VITE_API_BASE || "/api";
+import InviteGate from "../pages/InviteGate";
 
 export default function AppLayout() {
   // authState: "checking" | "unauth" | "needsInvite" | "ready"
@@ -23,7 +22,7 @@ export default function AppLayout() {
 
     const checkAuth = async () => {
       try {
-        const res = await fetch(`${apiBase}/me`, {
+        const res = await fetch(`${API_BASE_URL}/api/me`, {
           credentials: "include",
         });
 

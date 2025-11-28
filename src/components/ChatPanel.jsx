@@ -11,7 +11,7 @@ export default function ChatPanel({ user, roomId }) {
   const [status, setStatus] = useState("");
   const [roomError, setRoomError] = useState("");
 
-  const apiBase = import.meta.env.VITE_API_BASE || "/api";
+  const apiBase = import.meta.env.VITE_API_BASE_URL || "/api";
 
   // 🔥 New: update greeting when the user changes
   useEffect(() => {
@@ -123,7 +123,7 @@ export default function ChatPanel({ user, roomId }) {
   useEffect(() => {
     if (!roomId || !user?.id) return;
 
-    const base = import.meta.env.VITE_API_BASE || "http://localhost:8000";
+    const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
     const url = `${base}/events?room_id=${encodeURIComponent(
       roomId
     )}&user_id=${encodeURIComponent(user.id)}`;

@@ -1,7 +1,7 @@
 // GitHub API client with graceful mocks
 // Replace these with real FastAPI endpoints when backend is ready
 
-const apiBase = import.meta.env.VITE_API_BASE || "/api";
+const apiBase = import.meta.env.VITE_API_BASE_URL || "/api";
 
 export interface GitHubStatus {
   connected: boolean;
