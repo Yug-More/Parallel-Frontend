@@ -82,7 +82,7 @@ export default function InviteGate({ user, onDone }) {
             value={role}
             onChange={(e) => setRole(e.target.value)}
           >
-            <option value="">Role (optional)</option>
+            <option value="">Role (optional - defaults to Member)</option>
             {roleOptions.map((opt) => (
               <option key={opt} value={opt}>
                 {opt}
