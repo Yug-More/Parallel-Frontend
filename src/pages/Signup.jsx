@@ -1,6 +1,7 @@
 // src/pages/Signup.jsx
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { API_BASE_URL } from '../config';
 import "./Auth.css";
 
 export default function Signup({ goLogin, goDashboard }) {
@@ -11,8 +12,6 @@ export default function Signup({ goLogin, goDashboard }) {
   const [inviteCode, setInviteCode] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
-
-  const apiBase = import.meta.env.VITE_API_BASE || "/api";
 
   const roleOptions =
     (import.meta.env.VITE_ROLE_OPTIONS ||
@@ -34,7 +33,7 @@ export default function Signup({ goLogin, goDashboard }) {
     setLoading(true);
     setStatus("");
     try {
-      console.log("Signup: sending request", { apiBase, email });
+      console.log("Signup: sending request", { apiBase: API_BASE_URL, email });
 
       const payload = {
         email,
@@ -44,7 +43,7 @@ export default function Signup({ goLogin, goDashboard }) {
         invite_code: inviteCode,
       };
 
-      const res = await fetch(`${apiBase}/auth/register`, {
+      const res = await fetch(`${API_BASE_URL}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -74,7 +73,7 @@ export default function Signup({ goLogin, goDashboard }) {
 
   const handleGoogleSignup = () => {
     // Same endpoint as login – backend will create user if needed
-    window.location.href = `${apiBase}/auth/google/login`;
+    window.location.href = `${API_BASE_URL}/api/auth/google/login`;
   };
 
   return (

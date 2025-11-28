@@ -1,6 +1,7 @@
 // src/pages/Login.jsx
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { API_BASE_URL } from '../config';
 import "./Auth.css";
 
 export default function Login({ goSignup, goForgot, goDashboard }) {
@@ -8,8 +9,6 @@ export default function Login({ goSignup, goForgot, goDashboard }) {
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
-
-  const apiBase = import.meta.env.VITE_API_BASE || "/api";
 
   const submit = async () => {
     if (!email || !password) {
@@ -19,8 +18,8 @@ export default function Login({ goSignup, goForgot, goDashboard }) {
     setLoading(true);
     setStatus("");
     try {
-      console.log("Login: sending request", { apiBase, email });
-      const res = await fetch(`${apiBase}/auth/login`, {
+      console.log("Login: sending request", { apiBase: API_BASE_URL, email });
+      const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -36,7 +35,7 @@ export default function Login({ goSignup, goForgot, goDashboard }) {
 
       // optional debug hit to /me
       try {
-        const meRes = await fetch(`${apiBase}/me`, {
+        const meRes = await fetch(`${API_BASE_URL}/api/me`, {
           credentials: "include",
         });
         if (meRes.ok) {
@@ -66,7 +65,7 @@ export default function Login({ goSignup, goForgot, goDashboard }) {
   };
 
   const handleGoogleLogin = () => {
-    window.location.href = `${apiBase}/auth/google/login`;
+    window.location.href = `${API_BASE_URL}/api/auth/google/login`;
   };
 
   return (
