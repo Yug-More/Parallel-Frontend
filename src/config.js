@@ -3,15 +3,7 @@
  * Reads from Vite environment variables
  */
 
-export interface AppConfig {
-    apiBaseUrl: string;
-    mode: 'cloud' | 'self-hosted' | 'development';
-    features: {
-      googleAuth: boolean;
-    };
-  }
-  
-  const getConfig = (): AppConfig => {
+const getConfig = () => {
     // API Base URL - where to call the backend
     const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
     
@@ -23,7 +15,7 @@ export interface AppConfig {
     
     return {
       apiBaseUrl,
-      mode: mode as 'cloud' | 'self-hosted' | 'development',
+      mode,
       features: {
         googleAuth,
       },
