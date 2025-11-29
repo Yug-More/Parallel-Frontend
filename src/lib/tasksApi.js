@@ -1,4 +1,4 @@
-// Simple API adapter for tasks + team info
+// Simple API adapter for tasks + team info + rooms + memberships
 import { API_BASE_URL } from "../config";
 
 // Always use backend (manager features)
@@ -14,11 +14,7 @@ async function j(path, opts = {}) {
 
 // ---- Team ----
 export async function fetchTeam() {
-  // Try backend; fall back to mock list
   try {
-    // Example backend ideas:
-    // - GET /team  -> [{id, name, roles: ['Coordinator'], status:'active'}]
-    // - or GET /users
     const data = await j(`/team`);
     return data?.members || [];
   } catch {
@@ -34,7 +30,6 @@ export async function fetchTeam() {
 // ---- Tasks ----
 export async function listTasks() {
   try {
-    // Example: GET /tasks -> [{id, title, description, assignee_id, status}]
     const data = await j(`/tasks`);
     return data || [];
   } catch {
@@ -42,18 +37,8 @@ export async function listTasks() {
   }
 }
 
-export async function listRooms() {
-  try {
-    return await j(`/rooms`);
-  } catch {
-    return [];
-  }
-}
-
 export async function createTask({ title, description, assignee_id }) {
   try {
-    // Example: POST /tasks
-    // body: {title, description, assignee_id}
     return await j(`/tasks`, {
       method: "POST",
       body: JSON.stringify({ title, description, assignee_id }),
@@ -73,7 +58,6 @@ export async function createTask({ title, description, assignee_id }) {
 
 export async function updateTaskStatus(taskId, status) {
   try {
-    // Example: PATCH /tasks/{id} body:{status}
     return await j(`/tasks/${taskId}`, {
       method: "PATCH",
       body: JSON.stringify({ status }),
@@ -93,7 +77,6 @@ export async function updateUserRole(userId, role) {
 // ---- Notifications (assignee inbox) ----
 export async function listMyNotifications(userId) {
   try {
-    // Example: GET /users/{id}/notifications
     const data = await j(`/users/${userId}/notifications`);
     return data || [];
   } catch {
@@ -103,7 +86,6 @@ export async function listMyNotifications(userId) {
 
 export async function pushTaskNotification({ assignee_id, task }) {
   try {
-    // Example: POST /users/{id}/notifications
     await j(`/users/${assignee_id}/notifications`, {
       method: "POST",
       body: JSON.stringify({
@@ -118,61 +100,7 @@ export async function pushTaskNotification({ assignee_id, task }) {
   }
 }
 
-// ---- Room membership + permissions helpers ----
-
-export async function getUserRooms(userId) {
-  const res = await fetch(`${API_BASE_URL}/api/users/${userId}/rooms`, {
-    credentials: "include",
-  });
-  if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
-  return res.json();
-}
-
-export async function updateUserRooms(userId, roomIds) {
-  const res = await fetch(`${API_BASE_URL}/api/users/${userId}/rooms`, {
-    method: "PUT",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(roomIds),
-  });
-  if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
-  return res.json();
-}
-
-export async function addRoomMember(roomId, userId, roleInRoom = null) {
-  const res = await fetch(`${API_BASE_URL}/api/rooms/${roomId}/members`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      room_id: roomId,
-      user_id: userId,
-      role_in_room: roleInRoom,
-    }),
-  });
-  if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
-  return res.json();
-}
-
-export async function removeRoomMember(roomId, userId) {
-  const res = await fetch(
-    `${API_BASE_URL}/api/rooms/${roomId}/members/${userId}`,
-    {
-      method: "DELETE",
-      credentials: "include",
-    }
-  );
-  if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
-}
-
-export async function getRoomMembers(roomId) {
-  const res = await fetch(`${API_BASE_URL}/api/rooms/${roomId}/members`, {
-    credentials: "include",
-  });
-  if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
-  return res.json();
-}
-
+// ---- Rooms ----
 export async function listRooms() {
   try {
     const data = await j(`/rooms`);
@@ -215,5 +143,64 @@ export async function getRoomDetails(roomId) {
   } catch (err) {
     console.error("Failed to get room details:", err);
     throw err;
+  }
+}
+
+// ---- Room Membership ----
+export async function getUserRooms(userId) {
+  try {
+    return await j(`/users/${userId}/rooms`);
+  } catch (err) {
+    console.error("Failed to get user rooms:", err);
+    return [];
+  }
+}
+
+export async function updateUserRooms(userId, roomIds) {
+  try {
+    return await j(`/users/${userId}/rooms`, {
+      method: "PUT",
+      body: JSON.stringify(roomIds),
+    });
+  } catch (err) {
+    console.error("Failed to update user rooms:", err);
+    throw err;
+  }
+}
+
+export async function addRoomMember(roomId, userId, roleInRoom = null) {
+  try {
+    return await j(`/rooms/${roomId}/members`, {
+      method: "POST",
+      body: JSON.stringify({
+        room_id: roomId,
+        user_id: userId,
+        role_in_room: roleInRoom,
+      }),
+    });
+  } catch (err) {
+    console.error("Failed to add room member:", err);
+    throw err;
+  }
+}
+
+export async function removeRoomMember(roomId, userId) {
+  try {
+    await j(`/rooms/${roomId}/members/${userId}`, {
+      method: "DELETE",
+    });
+    return true;
+  } catch (err) {
+    console.error("Failed to remove room member:", err);
+    throw err;
+  }
+}
+
+export async function getRoomMembers(roomId) {
+  try {
+    return await j(`/rooms/${roomId}/members`);
+  } catch (err) {
+    console.error("Failed to get room members:", err);
+    return [];
   }
 }
