@@ -160,7 +160,7 @@ export async function updateUserRooms(userId, roomIds) {
   try {
     return await j(`/users/${userId}/rooms`, {
       method: "PUT",
-      body: JSON.stringify(roomIds),
+      body: JSON.stringify({ room_ids: roomIds }),
     });
   } catch (err) {
     console.error("Failed to update user rooms:", err);
@@ -202,5 +202,18 @@ export async function getRoomMembers(roomId) {
   } catch (err) {
     console.error("Failed to get room members:", err);
     return [];
+  }
+}
+
+// ---- Org invites ----
+export async function generateInviteCode(email = null, role = null) {
+  try {
+    return await j(`/org/invites/generate`, {
+      method: "POST",
+      body: JSON.stringify({ email, role }),
+    });
+  } catch (err) {
+    console.error("Failed to generate invite code:", err);
+    throw err;
   }
 }

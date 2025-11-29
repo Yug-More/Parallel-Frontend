@@ -7,8 +7,7 @@ import {
   listRooms,
   updateUserRole,
   getUserRooms,
-  addRoomMember,
-  removeRoomMember,
+  generateInviteCode,
 } from "../lib/tasksApi";
 
 const tabs = [
@@ -24,12 +23,15 @@ export default function Manager({ currentUser }) {
   const [permissions, setPermissions] = useState({}); // UI-only toggles
 
   const [loading, setLoading] = useState(true);
-  const [loadingUserRooms, setLoadingUserRooms] = useState(false);
   const [status, setStatus] = useState("");
   const [membershipStatus, setMembershipStatus] = useState("");
-  const [savingRoomIds, setSavingRoomIds] = useState({});
+  const [savingUser, setSavingUser] = useState({});
   const [activeTab, setActiveTab] = useState("team");
-  const [selectedUserId, setSelectedUserId] = useState(null);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  const [inviteStatus, setInviteStatus] = useState("");
+  const [inviteLoading, setInviteLoading] = useState(false);
 
   const roleOptions =
     (import.meta.env.VITE_ROLE_OPTIONS ||
@@ -51,9 +53,6 @@ export default function Manager({ currentUser }) {
         const members = membersRes || [];
         setTeam(members);
         setRooms(roomsRes || []);
-        if (!selectedUserId && members.length) {
-          setSelectedUserId(members[0].id);
-        }
 
         // seed permissions toggle UI defaults
         setPermissions((prev) => {
@@ -67,7 +66,6 @@ export default function Manager({ currentUser }) {
         });
 
         // fetch memberships per user
-        setLoadingUserRooms(true);
         const pairs = await Promise.all(
           members.map(async (m) => {
             try {
@@ -85,7 +83,6 @@ export default function Manager({ currentUser }) {
         setStatus("Failed to load team or rooms.");
       } finally {
         setLoading(false);
-        setLoadingUserRooms(false);
       }
     };
 
@@ -116,44 +113,69 @@ export default function Manager({ currentUser }) {
   };
 
   const selectedUser = useMemo(
-    () => team.find((u) => u.id === selectedUserId),
-    [team, selectedUserId]
+    () => team.find((u) => u.id === currentUser?.id),
+    [team, currentUser]
   );
 
-  const selectedUserRooms = useMemo(
-    () => memberships[selectedUserId] || [],
-    [memberships, selectedUserId]
-  );
-
-  const toggleRoomMembership = async (roomId, checked) => {
-    if (!selectedUserId) return;
+  const toggleRoomMembership = async (userId, roomId, checked) => {
     setMembershipStatus("");
-    setSavingRoomIds((prev) => ({ ...prev, [roomId]: true }));
+    const prevRooms = memberships[userId] || [];
+    const nextRooms = checked
+      ? Array.from(new Set([...prevRooms, roomId]))
+      : prevRooms.filter((id) => id !== roomId);
+
+    if (nextRooms.length === 0) {
+      setMembershipStatus("Each user must belong to at least one room.");
+      return;
+    }
+
+    setMemberships((prev) => ({ ...prev, [userId]: nextRooms }));
+    setSavingUser((prev) => ({ ...prev, [userId]: true }));
 
     try {
-      if (checked) {
-        await addRoomMember(roomId, selectedUserId);
-      } else {
-        await removeRoomMember(roomId, selectedUserId);
-      }
-
-      setMemberships((prev) => {
-        const current = new Set(prev[selectedUserId] || []);
-        if (checked) current.add(roomId);
-        else current.delete(roomId);
-        return { ...prev, [selectedUserId]: Array.from(current) };
-      });
+      await updateUserRooms(userId, nextRooms);
     } catch (err) {
       console.error("Room membership update failed", err);
       setMembershipStatus(
         err?.message || "Could not update room membership right now."
       );
+      // revert
+      setMemberships((prev) => ({ ...prev, [userId]: prevRooms }));
     } finally {
-      setSavingRoomIds((prev) => {
+      setSavingUser((prev) => {
         const next = { ...prev };
-        delete next[roomId];
+        delete next[userId];
         return next;
       });
+    }
+  };
+
+  const handleGenerateInvite = async () => {
+    setInviteStatus("");
+    setInviteLoading(true);
+    setInviteCode("");
+    try {
+      const data = await generateInviteCode(
+        inviteEmail || null,
+        inviteRole || null
+      );
+      setInviteCode(data?.invite_code || "");
+      setInviteStatus("Invite generated.");
+    } catch (err) {
+      console.error("Generate invite failed", err);
+      setInviteStatus(err?.message || "Could not generate invite.");
+    } finally {
+      setInviteLoading(false);
+    }
+  };
+
+  const copyInvite = async () => {
+    if (!inviteCode) return;
+    try {
+      await navigator.clipboard.writeText(inviteCode);
+      setInviteStatus("Copied invite code to clipboard.");
+    } catch {
+      setInviteStatus("Copy failed. Please copy manually.");
     }
   };
 
@@ -273,7 +295,7 @@ export default function Manager({ currentUser }) {
               <div>
                 <h3>Rooms</h3>
                 <p className="subhead">
-                  Add or remove people from rooms (user-centric view).
+                  Add or remove people from rooms (matrix view).
                 </p>
               </div>
               {membershipStatus && (
@@ -281,68 +303,60 @@ export default function Manager({ currentUser }) {
               )}
             </div>
 
-            <div className="rooms-grid">
-              <div className="rooms-users">
-                <p className="eyebrow">Users</p>
-                {team.map((user) => (
-                  <button
-                    key={user.id}
-                    onClick={() => setSelectedUserId(user.id)}
-                    className={
-                      selectedUserId === user.id ? "user-chip active" : "user-chip"
-                    }
-                  >
-                    <span>{user.name || user.email}</span>
-                    <span className="roles">{user.email}</span>
-                  </button>
-                ))}
+            <div className="rooms-matrix">
+              <div className="matrix-header">
+                <div className="matrix-user-col">User</div>
+                <div className="matrix-rooms">
+                  {rooms.map((room) => (
+                    <div key={room.id} className="matrix-room">
+                      <div className="room-name">{room.name}</div>
+                      <div className="roles">
+                        {room.member_count
+                          ? `${room.member_count} members`
+                          : "Room"}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              <div className="rooms-membership">
-                <div className="panel-header tight">
-                  <div>
-                    <p className="eyebrow">Memberships</p>
-                    <h4>{selectedUser?.name || "Select a user"}</h4>
-                  </div>
-                  {loadingUserRooms && (
-                    <div className="status-pill subtle">Refreshing…</div>
-                  )}
-                </div>
-
-                {!selectedUser && (
-                  <div className="subhead">Pick a user to manage rooms.</div>
-                )}
-
-                {selectedUser && (
-                  <div className="rooms-list">
-                    {rooms.length === 0 && <div>No rooms found.</div>}
-                    {rooms.map((room) => {
-                      const checked = selectedUserRooms.includes(room.id);
-                      const saving = !!savingRoomIds[room.id];
-                      return (
-                        <label key={room.id} className="room-row">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            disabled={saving}
-                            onChange={(e) =>
-                              toggleRoomMembership(room.id, e.target.checked)
-                            }
-                          />
-                          <div className="room-meta">
-                            <div className="room-name">{room.name}</div>
-                            <div className="roles">
-                              {room.member_count
-                                ? `${room.member_count} members`
-                                : "Room"}
-                            </div>
-                          </div>
-                          {saving && <span className="roles">Saving…</span>}
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
+              <div className="matrix-body">
+                {team.map((user) => {
+                  const userRoomIds = memberships[user.id] || [];
+                  const saving = !!savingUser[user.id];
+                  return (
+                    <div key={user.id} className="matrix-row">
+                      <div className="matrix-user">
+                        <div className="member-title">
+                          {user.name || user.email}
+                        </div>
+                        <div className="roles">{user.email}</div>
+                      </div>
+                      <div className="matrix-rooms">
+                        {rooms.map((room) => {
+                          const checked = userRoomIds.includes(room.id);
+                          return (
+                            <label key={room.id} className="matrix-check">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={saving}
+                                onChange={(e) =>
+                                  toggleRoomMembership(
+                                    user.id,
+                                    room.id,
+                                    e.target.checked
+                                  )
+                                }
+                              />
+                            </label>
+                          );
+                        })}
+                      </div>
+                      {saving && <span className="roles saving">Saving…</span>}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </motion.div>
@@ -360,13 +374,58 @@ export default function Manager({ currentUser }) {
               <div>
                 <h3>Settings</h3>
                 <p className="subhead">
-                  Org-level settings coming soon (billing, auth providers).
+                  Generate invites for your organization.
                 </p>
               </div>
             </div>
-            <div className="subhead">
-              Keep using the Team and Rooms tabs for access control. Settings
-              will house org defaults once backend endpoints are ready.
+            <div className="settings-grid">
+              <div className="settings-card">
+                <div className="eyebrow">Invite</div>
+                <div className="subhead">Generate an invite code for a user.</div>
+                <div className="settings-form">
+                  <input
+                    className="auth-input"
+                    placeholder="Email (optional)"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                  />
+                  <select
+                    className="auth-input"
+                    value={inviteRole}
+                    onChange={(e) => setInviteRole(e.target.value)}
+                  >
+                    <option value="">Role (optional)</option>
+                    {roleOptions.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    className="auth-button"
+                    onClick={handleGenerateInvite}
+                    disabled={inviteLoading}
+                  >
+                    {inviteLoading ? "Generating…" : "Generate Code"}
+                  </button>
+                  {inviteStatus && (
+                    <div className="auth-status" style={{ marginTop: 6 }}>
+                      {inviteStatus}
+                    </div>
+                  )}
+                  {inviteCode && (
+                    <div className="invite-code-box">
+                      <div>
+                        <div className="eyebrow">Invite code</div>
+                        <div className="code-value">{inviteCode}</div>
+                      </div>
+                      <button className="btn" onClick={copyInvite}>
+                        Copy
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </motion.div>
         )}

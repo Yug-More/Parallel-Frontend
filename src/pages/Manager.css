@@ -155,7 +155,7 @@
   color: #000;
 }
 
-.rooms-membership {
+.rooms-matrix {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--code-bg);
@@ -166,17 +166,43 @@
   overflow: auto;
 }
 
-.rooms-list {
+.matrix-header {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 10px;
+  align-items: end;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+
+.matrix-user-col {
+  font-weight: 700;
+}
+
+.matrix-rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.matrix-room {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  background: var(--panel-glass);
+}
+
+.matrix-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  overflow-y: auto;
-  padding-right: 4px;
+  max-height: 60vh;
+  overflow: auto;
 }
 
-.room-row {
+.matrix-row {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: 200px 1fr auto;
   gap: 10px;
   align-items: center;
   border: 1px solid var(--border);
@@ -185,14 +211,16 @@
   background: var(--panel-glass);
 }
 
-.room-meta {
+.matrix-user {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.room-name {
-  font-weight: 600;
+.matrix-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .status-pill {
@@ -210,4 +238,42 @@
 
 .status-pill.subtle {
   color: var(--text-secondary);
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.settings-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  background: var(--code-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.invite-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel-glass);
+}
+
+.code-value {
+  font-family: var(--font-mono, monospace);
+  font-size: 14px;
 }

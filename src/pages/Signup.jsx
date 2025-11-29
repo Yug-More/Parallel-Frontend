@@ -53,7 +53,14 @@ export default function Signup({ goLogin, goDashboard }) {
       if (!res.ok) {
         const text = await res.text();
         console.error("Signup failed", res.status, text);
-        setStatus(`Signup failed (${res.status}).`);
+        let message = `Signup failed (${res.status}).`;
+        try {
+          const data = JSON.parse(text);
+          if (data?.detail) message = data.detail;
+        } catch (_) {
+          // ignore parse errors, keep default
+        }
+        setStatus(message);
       } else {
         setStatus("Account created. Redirecting…");
         // Let AppLayout /me check handle where they land (invite vs dashboard)
