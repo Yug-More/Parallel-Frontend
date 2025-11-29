@@ -1,95 +1,213 @@
-.manager-wrap {
-  display: grid;
-  grid-template-columns: minmax(260px, 380px) 1fr;
-  gap: 16px;
-  height: calc(100vh - 40px); /* fits nicely under header */
-  padding: 10px 16px;
+.manager-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: calc(100vh - 40px);
+  padding: 12px 16px;
   background: var(--bg-pearl);
-  overflow: hidden; /* prevents scrollbars */
-  align-items: stretch;
+  overflow: hidden;
 }
 
+.manager-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 
-.manager-card, .manager-pane {
+.manager-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+}
+
+.manager-tab {
+  border: 1px solid var(--border);
   background: var(--panel-glass);
   backdrop-filter: var(--backdrop);
+  color: var(--text);
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.manager-tab.active {
+  background: linear-gradient(135deg, #00c4ff, #62e7ff);
+  color: #000;
+  border-color: transparent;
+}
+
+.manager-panel {
+  background: var(--panel-glass);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  padding: 12px;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.manager-card {
-  resize: horizontal;
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+
+.panel-header.tight {
+  padding-bottom: 4px;
+}
+
+.manager-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   overflow: auto;
-  min-width: 260px;
-  max-width: 480px;
+  padding-right: 4px;
 }
-
-
-.manager-heading {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 16px; border-bottom: 1px solid var(--border);
-}
-
-.manager-title { font-weight: 700; }
-
-.manager-list { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 
 .member {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
-}
-
-.member .roles { color: var(--text-secondary); font-size: 12px; }
-
-.task-form { padding: 16px; display: grid; gap: 10px; }
-.task-form input, .task-form textarea, .task-form select {
-  padding: 10px 12px; border-radius: var(--radius-sm);
-  border: 1px solid var(--border); background: var(--code-bg); color: var(--text);
-  outline: none;
-}
-.task-form textarea { min-height: 100px; resize: vertical; }
-
-.btn {
-  padding: 10px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border);
-  background: var(--panel-glass); cursor: pointer; font-weight: 600; color: var(--text);
-}
-.btn.primary { background: linear-gradient(135deg, #00c4ff, #62e7ff); border: none; color: #000; }
-
-.task-row {
-  display: grid; grid-template-columns: 1fr 160px 160px; gap: 8px;
-  padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
-}
-
-.task-col-title { font-weight: 600; }
-.task-col-status { font-size: 12px; color: var(--text-secondary); }
-.task-actions { display: flex; gap: 8px; justify-content: flex-end; }
-
-/* === Manager right-side panel (Tasks) === */
-.manager-pane {
-  background: var(--panel-glass);
-  backdrop-filter: var(--backdrop);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  min-width: 600px;      /* wider default width */
-  max-width: 100%;
-  overflow: auto;
-  resize: horizontal;    /* allows dragging to resize */
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  background: var(--code-bg);
 }
 
-/* permissions UI (placeholder) */
+.member-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.member-title {
+  font-weight: 700;
+}
+
+.member-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.member select {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--panel-glass);
+  color: var(--text);
+}
+
 .perm-row {
   display: flex;
-  gap: 14px;
+  gap: 12px;
   font-size: 13px;
   color: var(--text-secondary);
-  margin-top: 8px;
 }
 
 .perm-row input {
   margin-right: 6px;
 }
 
+.rooms-grid {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 14px;
+  height: 100%;
+  min-height: 320px;
+}
 
+.rooms-users {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  overflow-y: auto;
+}
 
+.user-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  background: var(--panel-glass);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.user-chip.active {
+  border-color: transparent;
+  background: linear-gradient(135deg, #00c4ff, #62e7ff);
+  color: #000;
+}
+
+.rooms-membership {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--code-bg);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+}
+
+.rooms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.room-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  background: var(--panel-glass);
+}
+
+.room-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.room-name {
+  font-weight: 600;
+}
+
+.status-pill {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel-glass);
+  font-size: 13px;
+}
+
+.status-pill.error {
+  color: #d92f2f;
+  border-color: #d92f2f;
+}
+
+.status-pill.subtle {
+  color: var(--text-secondary);
+}

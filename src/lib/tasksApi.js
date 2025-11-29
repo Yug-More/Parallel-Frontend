@@ -42,6 +42,14 @@ export async function listTasks() {
   }
 }
 
+export async function listRooms() {
+  try {
+    return await j(`/rooms`);
+  } catch {
+    return [];
+  }
+}
+
 export async function createTask({ title, description, assignee_id }) {
   try {
     // Example: POST /tasks
@@ -108,6 +116,61 @@ export async function pushTaskNotification({ assignee_id, task }) {
   } catch {
     // no-op if backend not ready
   }
+}
+
+// ---- Room membership + permissions helpers ----
+
+export async function getUserRooms(userId) {
+  const res = await fetch(`${API_BASE_URL}/api/users/${userId}/rooms`, {
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
+  return res.json();
+}
+
+export async function updateUserRooms(userId, roomIds) {
+  const res = await fetch(`${API_BASE_URL}/api/users/${userId}/rooms`, {
+    method: "PUT",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(roomIds),
+  });
+  if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
+  return res.json();
+}
+
+export async function addRoomMember(roomId, userId, roleInRoom = null) {
+  const res = await fetch(`${API_BASE_URL}/api/rooms/${roomId}/members`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      room_id: roomId,
+      user_id: userId,
+      role_in_room: roleInRoom,
+    }),
+  });
+  if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
+  return res.json();
+}
+
+export async function removeRoomMember(roomId, userId) {
+  const res = await fetch(
+    `${API_BASE_URL}/api/rooms/${roomId}/members/${userId}`,
+    {
+      method: "DELETE",
+      credentials: "include",
+    }
+  );
+  if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
+}
+
+export async function getRoomMembers(roomId) {
+  const res = await fetch(`${API_BASE_URL}/api/rooms/${roomId}/members`, {
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
+  return res.json();
 }
 
 export async function listRooms() {
