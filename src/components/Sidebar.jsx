@@ -13,7 +13,7 @@ export default function Sidebar({
   onRoomSelect = () => {},
   currentUser = null,
 }) {
-  const isPlatformAdmin = !!currentUser?.is_platform_admin;
+  const isPlatformAdmin = currentUser?.is_platform_admin === true;
   const navItems = [
     { label: "Manager" },
     { label: "Team" },
