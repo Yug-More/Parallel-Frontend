@@ -143,7 +143,7 @@ export async function getRoomDetails(roomId) {
   } catch (err) {
     console.error("Failed to get room details:", err);
     throw err;
-  }
+  } // adasa
 }
 
 // ---- Room Membership ----
