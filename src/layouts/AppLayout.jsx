@@ -7,10 +7,10 @@ import Dashboard from "../pages/Dashboard";
 import Login from "../pages/Login";
 import Signup from "../pages/Signup";
 import ForgotPassword from "../pages/ForgotPassword";
-import InviteGate from "../pages/InviteGate";
+import JoinWorkspace from "../pages/JoinWorkspace";
 
 export default function AppLayout() {
-  // authState: "checking" | "unauth" | "needsInvite" | "ready"
+  // authState: "checking" | "unauth" | "needsOrg" | "ready"
   const [authState, setAuthState] = useState("checking");
   const [user, setUser] = useState(null);
 
@@ -38,8 +38,8 @@ export default function AppLayout() {
 
         setUser(data);
 
-        if (data.needs_invite) {
-          setAuthState("needsInvite");
+        if (!data.org_id) {
+          setAuthState("needsOrg");
         } else {
           setAuthState("ready");
         }
@@ -97,9 +97,9 @@ export default function AppLayout() {
         />
       );
     }
-  } else if (authState === "needsInvite") {
-    // logged in, but needs invite activation
-    content = <InviteGate user={user} />;
+  } else if (authState === "needsOrg") {
+    // logged in, but not yet in an organization
+    content = <JoinWorkspace user={user} onJoined={goDashboard} />;
   } else if (authState === "ready") {
     // fully authenticated and activated
     content = <Dashboard user={user} />;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import "./Manager.css";
 
@@ -7,13 +7,12 @@ import {
   listRooms,
   updateUserRole,
   getUserRooms,
-  generateInviteCode,
+  updateUserRooms,
 } from "../lib/tasksApi";
 
 const tabs = [
   { id: "team", label: "Team" },
   { id: "rooms", label: "Rooms" },
-  { id: "settings", label: "Settings" },
 ];
 
 export default function Manager({ currentUser }) {
@@ -27,11 +26,6 @@ export default function Manager({ currentUser }) {
   const [membershipStatus, setMembershipStatus] = useState("");
   const [savingUser, setSavingUser] = useState({});
   const [activeTab, setActiveTab] = useState("team");
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
-  const [inviteStatus, setInviteStatus] = useState("");
-  const [inviteLoading, setInviteLoading] = useState(false);
 
   const roleOptions =
     (import.meta.env.VITE_ROLE_OPTIONS ||
@@ -112,11 +106,6 @@ export default function Manager({ currentUser }) {
     }));
   };
 
-  const selectedUser = useMemo(
-    () => team.find((u) => u.id === currentUser?.id),
-    [team, currentUser]
-  );
-
   const toggleRoomMembership = async (userId, roomId, checked) => {
     setMembershipStatus("");
     const prevRooms = memberships[userId] || [];
@@ -147,35 +136,6 @@ export default function Manager({ currentUser }) {
         delete next[userId];
         return next;
       });
-    }
-  };
-
-  const handleGenerateInvite = async () => {
-    setInviteStatus("");
-    setInviteLoading(true);
-    setInviteCode("");
-    try {
-      const data = await generateInviteCode(
-        inviteEmail || null,
-        inviteRole || null
-      );
-      setInviteCode(data?.invite_code || "");
-      setInviteStatus("Invite generated.");
-    } catch (err) {
-      console.error("Generate invite failed", err);
-      setInviteStatus(err?.message || "Could not generate invite.");
-    } finally {
-      setInviteLoading(false);
-    }
-  };
-
-  const copyInvite = async () => {
-    if (!inviteCode) return;
-    try {
-      await navigator.clipboard.writeText(inviteCode);
-      setInviteStatus("Copied invite code to clipboard.");
-    } catch {
-      setInviteStatus("Copy failed. Please copy manually.");
     }
   };
 
@@ -362,73 +322,6 @@ export default function Manager({ currentUser }) {
           </motion.div>
         )}
 
-        {activeTab === "settings" && (
-          <motion.div
-            key="settings"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="manager-panel"
-          >
-            <div className="panel-header">
-              <div>
-                <h3>Settings</h3>
-                <p className="subhead">
-                  Generate invites for your organization.
-                </p>
-              </div>
-            </div>
-            <div className="settings-grid">
-              <div className="settings-card">
-                <div className="eyebrow">Invite</div>
-                <div className="subhead">Generate an invite code for a user.</div>
-                <div className="settings-form">
-                  <input
-                    className="auth-input"
-                    placeholder="Email (optional)"
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                  />
-                  <select
-                    className="auth-input"
-                    value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value)}
-                  >
-                    <option value="">Role (optional)</option>
-                    {roleOptions.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    className="auth-button"
-                    onClick={handleGenerateInvite}
-                    disabled={inviteLoading}
-                  >
-                    {inviteLoading ? "Generating…" : "Generate Code"}
-                  </button>
-                  {inviteStatus && (
-                    <div className="auth-status" style={{ marginTop: 6 }}>
-                      {inviteStatus}
-                    </div>
-                  )}
-                  {inviteCode && (
-                    <div className="invite-code-box">
-                      <div>
-                        <div className="eyebrow">Invite code</div>
-                        <div className="code-value">{inviteCode}</div>
-                      </div>
-                      <button className="btn" onClick={copyInvite}>
-                        Copy
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
       </AnimatePresence>
     </div>
   );

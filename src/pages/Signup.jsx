@@ -9,7 +9,6 @@ export default function Signup({ goLogin, goDashboard }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -25,10 +24,6 @@ export default function Signup({ goLogin, goDashboard }) {
       setStatus("Fill name, email, and password.");
       return;
     }
-    if (!inviteCode) {
-      setStatus("Enter your invite code.");
-      return;
-    }
 
     setLoading(true);
     setStatus("");
@@ -40,7 +35,6 @@ export default function Signup({ goLogin, goDashboard }) {
         password,
         name,
         role: role || null,
-        invite_code: inviteCode,
       };
 
       const res = await fetch(`${API_BASE_URL}/api/auth/register`, {
@@ -128,14 +122,6 @@ export default function Signup({ goLogin, goDashboard }) {
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          onKeyDown={onKey}
-        />
-
-        <input
-          className="auth-input"
-          placeholder="Invite code"
-          value={inviteCode}
-          onChange={(e) => setInviteCode(e.target.value)}
           onKeyDown={onKey}
         />
 

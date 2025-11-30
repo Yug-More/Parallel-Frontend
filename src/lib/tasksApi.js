@@ -146,6 +146,10 @@ export async function getRoomDetails(roomId) {
   }
 }
 
+export async function listOrganizations() {
+  return await j(`/admin/orgs`);
+}
+
 // ---- Room Membership ----
 export async function getUserRooms(userId) {
   try {
@@ -205,15 +209,36 @@ export async function getRoomMembers(roomId) {
   }
 }
 
-// ---- Org invites ----
-export async function generateInviteCode(email = null, role = null) {
+// ---- Org + admin helpers ----
+export async function joinOrganization(inviteCode) {
   try {
-    return await j(`/org/invites/generate`, {
+    return await j(`/org/join`, {
       method: "POST",
-      body: JSON.stringify({ email, role }),
+      body: JSON.stringify({ invite_code: inviteCode }),
     });
   } catch (err) {
-    console.error("Failed to generate invite code:", err);
+    console.error("Failed to join organization:", err);
     throw err;
+  }
+}
+
+export async function createOrganization(name) {
+  try {
+    return await j(`/admin/orgs/create`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    });
+  } catch (err) {
+    console.error("Failed to create organization:", err);
+    throw err;
+  }
+}
+
+export async function listOrganizations() {
+  try {
+    return await j(`/admin/orgs`);
+  } catch (err) {
+    console.error("Failed to list organizations:", err);
+    return [];
   }
 }
