@@ -112,7 +112,10 @@ export default function AppLayout() {
       // logged in, but not yet in an organization
       content = <JoinWorkspace user={user} onJoined={goDashboard} />;
     } else if (!user?.org_id && isAdmin) {
-      // admin with no org yet — wait for backend auto-create
+      // admin with no org yet — give backend a moment then reload to pick up org
+      setTimeout(() => {
+        window.location.reload();
+      }, 500);
       content = (
         <div
           style={{
