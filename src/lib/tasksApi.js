@@ -238,3 +238,40 @@ export async function listOrganizations() {
     return [];
   }
 }
+
+// ---- Integrations ----
+export async function getIntegrationsStatus() {
+  try {
+    return await j(`/integrations/status`);
+  } catch (err) {
+    console.error("Failed to load integrations status:", err);
+    throw err;
+  }
+}
+
+export async function disconnectIntegration(provider) {
+  const map = {
+    gmail: "/integrations/google_gmail",
+    calendar: "/integrations/google_calendar",
+  };
+  const path = map[provider];
+  if (!path) throw new Error("Unknown provider");
+
+  try {
+    return await j(path, { method: "DELETE" });
+  } catch (err) {
+    console.error(`Failed to disconnect ${provider}:`, err);
+    throw err;
+  }
+}
+
+// ---- Daily brief ----
+export async function fetchDailyBrief(force = false) {
+  const qs = force ? "?force=true" : "";
+  try {
+    return await j(`/brief/today${qs}`);
+  } catch (err) {
+    console.error("Failed to fetch daily brief:", err);
+    throw err;
+  }
+}

@@ -7,6 +7,8 @@ import { TaskProvider } from "./context/TaskContext";
 import { RoomProvider } from "./context/RoomContext"; // NEW IMPORT
 import JoinWorkspace from "./pages/JoinWorkspace";
 import AdminPanel from "./pages/AdminPanel";
+import SettingsPage from "./pages/SettingsPage";
+import DailyBrief from "./pages/DailyBrief";
 
 function DashboardApp() {
   return (
@@ -40,6 +42,26 @@ function AdminApp() {
   );
 }
 
+function SettingsApp() {
+  return (
+    <ThemeProvider>
+      <TaskProvider>
+        <SettingsPage />
+      </TaskProvider>
+    </ThemeProvider>
+  );
+}
+
+function DailyBriefApp() {
+  return (
+    <ThemeProvider>
+      <TaskProvider>
+        <DailyBrief />
+      </TaskProvider>
+    </ThemeProvider>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -55,6 +77,12 @@ export default function App() {
 
         {/* Admin org management */}
         <Route path="/admin" element={<AdminApp />} />
+
+        {/* Settings / Integrations */}
+        <Route path="/settings" element={<SettingsApp />} />
+
+        {/* Daily Brief */}
+        <Route path="/brief" element={<DailyBriefApp />} />
 
         {/* Entire app under /app */}
         <Route path="/app/*" element={<DashboardApp />} />

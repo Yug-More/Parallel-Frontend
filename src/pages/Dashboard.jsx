@@ -437,6 +437,7 @@ export default function Dashboard() {
           onLogout={handleLogout}
           currentRoomId={roomId}
           onRoomSelect={setSelectedRoomId}
+          currentUser={user}
         />
       ) : (
         <div className="sidebar-toggle-shell">

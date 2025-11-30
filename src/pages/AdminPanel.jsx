@@ -1,18 +1,41 @@
 import { useEffect, useState } from "react";
 import "./Auth.css";
-import {
-  createOrganization,
-  listOrganizations,
-} from "../lib/tasksApi";
+import { createOrganization, listOrganizations } from "../lib/tasksApi";
+import { API_BASE_URL } from "../config";
 
 export default function AdminPanel() {
-  const [orgName, setOrgName] = useState("");
+  const [me, setMe] = useState(null);
+  const [loadingMe, setLoadingMe] = useState(true);
   const [orgs, setOrgs] = useState([]);
   const [status, setStatus] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createName, setCreateName] = useState("");
+  const [copiedOrgId, setCopiedOrgId] = useState(null);
+
+  const isAdmin = !!me?.is_platform_admin;
 
   useEffect(() => {
-    const load = async () => {
+    const loadMe = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/me`, {
+          credentials: "include",
+        });
+        if (!res.ok) throw new Error("Not authenticated");
+        const data = await res.json();
+        setMe(data);
+      } catch (err) {
+        console.error("Failed to load user", err);
+        setStatus("Not authenticated.");
+      } finally {
+        setLoadingMe(false);
+      }
+    };
+    loadMe();
+  }, []);
+
+  useEffect(() => {
+    const loadOrgs = async () => {
+      if (!isAdmin) return;
       try {
         const data = await listOrganizations();
         setOrgs(data || []);
@@ -21,107 +44,142 @@ export default function AdminPanel() {
         setStatus("Could not load organizations.");
       }
     };
-    load();
-  }, []);
+    loadOrgs();
+  }, [isAdmin]);
 
   const handleCreate = async () => {
-    if (!orgName.trim()) {
+    if (!createName.trim()) {
       setStatus("Enter an organization name.");
       return;
     }
-    setLoading(true);
+    setCreating(true);
     setStatus("");
     try {
-      const created = await createOrganization(orgName.trim());
-      setStatus("Organization created.");
+      const created = await createOrganization(createName.trim());
       setOrgs((prev) => [created, ...prev]);
-      setOrgName("");
+      setCreateName("");
+      setStatus("Organization created.");
     } catch (err) {
       console.error("Create org failed", err);
       setStatus(err?.message || "Could not create organization.");
     } finally {
-      setLoading(false);
+      setCreating(false);
     }
   };
 
-  const copyCode = async (code) => {
+  const copyCode = async (orgId, code) => {
+    if (!code) return;
     try {
       await navigator.clipboard.writeText(code);
-      setStatus("Invite code copied.");
-    } catch {
-      setStatus("Copy failed. Copy manually.");
+      setCopiedOrgId(orgId);
+      setTimeout(() => setCopiedOrgId(null), 1500);
+    } catch (err) {
+      console.error("Copy failed", err);
+      setStatus("Copy failed. Please copy manually.");
     }
   };
+
+  if (loadingMe) {
+    return (
+      <div className="auth-container">
+        <div className="auth-card glass">Loading admin panel…</div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="auth-container">
+        <div className="auth-card glass">
+          <h3>Access denied</h3>
+          <p className="subhead">This area is for platform admins only.</p>
+          <button
+            className="auth-button"
+            onClick={() => (window.location.href = "/app")}
+          >
+            Go to app
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="auth-container">
-      <div className="auth-card glass" style={{ width: "100%", maxWidth: 720 }}>
-        <h2 className="auth-title">Admin Panel</h2>
-        <p className="auth-subtitle">
-          Platform admin: create organizations and share invite codes.
-        </p>
-
-        <div className="auth-status" style={{ display: status ? "block" : "none" }}>
-          {status}
+      <div className="auth-card glass" style={{ width: "100%", maxWidth: 920 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <h2 className="auth-title">Admin</h2>
+            <p className="auth-subtitle">
+              Manage organizations and invite codes.
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              className="auth-input"
+              placeholder="Organization name"
+              value={createName}
+              onChange={(e) => setCreateName(e.target.value)}
+              style={{ minWidth: 220 }}
+            />
+            <button
+              className="auth-button"
+              onClick={handleCreate}
+              disabled={creating}
+            >
+              {creating ? "Creating…" : "Create Organization"}
+            </button>
+          </div>
         </div>
 
-        <div className="auth-input-group">
-          <input
-            className="auth-input"
-            placeholder="Organization name"
-            value={orgName}
-            onChange={(e) => setOrgName(e.target.value)}
-          />
-          <button className="auth-button" onClick={handleCreate} disabled={loading}>
-            {loading ? "Creating..." : "Create Organization"}
-          </button>
-        </div>
+        {status && <div className="auth-status" style={{ marginTop: 8 }}>{status}</div>}
 
         <div style={{ marginTop: 16 }}>
           <div className="eyebrow">Organizations</div>
           {orgs.length === 0 && <div className="subhead">No organizations yet.</div>}
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
-            {orgs.map((org) => (
-              <div
-                key={org.org_id || org.id}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  padding: 10,
-                  border: "1px dashed var(--border)",
-                  borderRadius: "var(--radius-sm)",
-                  background: "var(--panel-glass)",
-                }}
-              >
-                <div>
-                  <div className="eyebrow">{org.name}</div>
-                  <div
-                    style={{
-                      fontFamily: "var(--font-mono, monospace)",
-                      fontSize: 14,
-                    }}
-                  >
-                    {org.invite_code || org.code || "—"}
-                  </div>
-                </div>
-                {org.invite_code && (
-                  <button
-                    style={{
-                      padding: "8px 12px",
-                      borderRadius: "var(--radius-sm)",
-                      border: "1px solid var(--border)",
-                      background: "var(--panel-glass)",
-                      cursor: "pointer",
-                    }}
-                    onClick={() => copyCode(org.invite_code)}
-                  >
-                    Copy
-                  </button>
-                )}
-              </div>
-            ))}
+          <div style={{ marginTop: 8, overflowX: "auto" }}>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Owner Email</th>
+                  <th>Invite Code</th>
+                  <th>Created</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orgs.map((org) => {
+                  const code = org.invite_code || org.code || "";
+                  const created =
+                    org.created_at &&
+                    new Date(org.created_at).toLocaleString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    });
+                  return (
+                    <tr key={org.org_id || org.id}>
+                      <td>{org.name || "—"}</td>
+                      <td>{org.owner_email || "—"}</td>
+                      <td className="mono">{code || "—"}</td>
+                      <td>{created || "—"}</td>
+                      <td>
+                        <button
+                          className="auth-button"
+                          style={{ padding: "6px 10px" }}
+                          onClick={() => copyCode(org.org_id || org.id, code)}
+                        >
+                          {copiedOrgId === (org.org_id || org.id) ? "Copied!" : "Copy code"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

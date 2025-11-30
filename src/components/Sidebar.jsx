@@ -4,19 +4,24 @@ import logo from "../assets/parallel-logo.svg";
 import "./Sidebar.css";
 import { listRooms, createRoom } from "../lib/tasksApi";
 
-export default function Sidebar({ 
-  active = "Team", 
-  onSelect = () => {}, 
-  onToggle = () => {}, 
+export default function Sidebar({
+  active = "Team",
+  onSelect = () => {},
+  onToggle = () => {},
   onLogout = () => {},
   currentRoomId = null,
   onRoomSelect = () => {},
+  currentUser = null,
 }) {
+  const isPlatformAdmin = !!currentUser?.is_platform_admin;
   const navItems = [
     { label: "Manager" },
     { label: "Team" },
     { label: "Inbox" },
     { label: "IDE" },
+    { label: "Brief", route: "/brief" },
+    { label: "Settings", route: "/settings" },
+    ...(isPlatformAdmin ? [{ label: "Admin", route: "/admin" }] : []),
   ];
 
   const [rooms, setRooms] = useState([]);
@@ -78,7 +83,13 @@ export default function Sidebar({
             <button
               key={item.label}
               className={`sidebar-btn ghost ${active === item.label ? "active" : ""}`}
-              onClick={() => onSelect(item.label)}
+              onClick={() => {
+                if (item.route) {
+                  window.location.href = item.route;
+                } else {
+                  onSelect(item.label);
+                }
+              }}
             >
               {item.label}
             </button>
