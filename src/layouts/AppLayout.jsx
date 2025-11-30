@@ -9,6 +9,12 @@ import Signup from "../pages/Signup";
 import ForgotPassword from "../pages/ForgotPassword";
 import JoinWorkspace from "../pages/JoinWorkspace";
 
+const ADMIN_EMAILS = [
+  "sev777spag3@yahoo.com",
+  "severin.spagnola@sjsu.edu",
+  "minecraftseverin@gmail.com",
+];
+
 export default function AppLayout() {
   // authState: "checking" | "unauth" | "needsOrg" | "ready"
   const [authState, setAuthState] = useState("checking");
@@ -98,8 +104,28 @@ export default function AppLayout() {
       );
     }
   } else if (authState === "needsOrg") {
-    // logged in, but not yet in an organization
-    content = <JoinWorkspace user={user} onJoined={goDashboard} />;
+    const isAdmin = ADMIN_EMAILS.includes(
+      (user?.email || "").toLowerCase()
+    );
+
+    if (!user?.org_id && !isAdmin) {
+      // logged in, but not yet in an organization
+      content = <JoinWorkspace user={user} onJoined={goDashboard} />;
+    } else if (!user?.org_id && isAdmin) {
+      // admin with no org yet — wait for backend auto-create
+      content = (
+        <div
+          style={{
+            display: "flex",
+            height: "100vh",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <span>Setting up your workspace…</span>
+        </div>
+      );
+    }
   } else if (authState === "ready") {
     // fully authenticated and activated
     content = <Dashboard user={user} />;
