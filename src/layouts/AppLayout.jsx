@@ -19,6 +19,7 @@ export default function AppLayout() {
   // authState: "checking" | "unauth" | "needsOrg" | "ready"
   const [authState, setAuthState] = useState("checking");
   const [user, setUser] = useState(null);
+  const isAdmin = ADMIN_EMAILS.includes((user?.email || "").toLowerCase());
 
   // which auth screen to show when unauth
   const [page, setPage] = useState("login"); // "login" | "signup" | "forgot"
@@ -71,6 +72,34 @@ export default function AppLayout() {
     window.location.reload();
   };
 
+  // If an admin has no org yet, poll /api/me until backend creates it
+  useEffect(() => {
+    if (!isAdmin || user?.org_id || authState !== "needsOrg") return;
+
+    const pollForOrg = setInterval(async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/me`, {
+          credentials: "include",
+        });
+        if (!res.ok) return;
+        const updatedUser = await res.json();
+        if (updatedUser?.org_id) {
+          setUser(updatedUser);
+          clearInterval(pollForOrg);
+          window.location.reload();
+        }
+      } catch (err) {
+        console.error("Error polling for org:", err);
+      }
+    }, 1000);
+
+    const timeout = setTimeout(() => clearInterval(pollForOrg), 10000);
+    return () => {
+      clearInterval(pollForOrg);
+      clearTimeout(timeout);
+    };
+  }, [authState, isAdmin, user?.org_id]);
+
   if (authState === "checking") {
     return (
       <div
@@ -104,18 +133,11 @@ export default function AppLayout() {
       );
     }
   } else if (authState === "needsOrg") {
-    const isAdmin = ADMIN_EMAILS.includes(
-      (user?.email || "").toLowerCase()
-    );
-
     if (!user?.org_id && !isAdmin) {
       // logged in, but not yet in an organization
       content = <JoinWorkspace user={user} onJoined={goDashboard} />;
     } else if (!user?.org_id && isAdmin) {
-      // admin with no org yet — give backend a moment then reload to pick up org
-      setTimeout(() => {
-        window.location.reload();
-      }, 500);
+      // admin with no org yet — backend should auto-create; keep polling
       content = (
         <div
           style={{
