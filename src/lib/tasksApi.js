@@ -146,10 +146,6 @@ export async function getRoomDetails(roomId) {
   }
 }
 
-export async function listOrganizations() {
-  return await j(`/admin/orgs`);
-}
-
 // ---- Room Membership ----
 export async function getUserRooms(userId) {
   try {
