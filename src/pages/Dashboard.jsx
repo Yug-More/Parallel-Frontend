@@ -163,11 +163,13 @@ export default function Dashboard() {
         });
         if (res.ok) {
           const data = await res.json();
+          console.log("🔍 /api/me response:", data); // DEBUG - you can remove this later
           setUser({
             id: data.id,
             name: data.name || data.email || "You",
             email: data.email,
             role: data.role,
+            is_platform_admin: data.is_platform_admin,  // ✅ ADD THIS
           });
           setUserError("");
         } else {
