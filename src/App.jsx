@@ -9,6 +9,8 @@ import JoinWorkspace from "./pages/JoinWorkspace";
 import AdminPanel from "./pages/AdminPanel";
 import SettingsPage from "./pages/SettingsPage";
 import DailyBrief from "./pages/DailyBrief";
+import OrgMap from "./pages/OrgMap";
+import Outbound from "./pages/Outbound";
 
 function DashboardApp() {
   return (
@@ -62,6 +64,26 @@ function DailyBriefApp() {
   );
 }
 
+function OrgMapApp() {
+  return (
+    <ThemeProvider>
+      <TaskProvider>
+        <OrgMap />
+      </TaskProvider>
+    </ThemeProvider>
+  );
+}
+
+function OutboundApp() {
+  return (
+    <ThemeProvider>
+      <TaskProvider>
+        <Outbound />
+      </TaskProvider>
+    </ThemeProvider>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -83,6 +105,12 @@ export default function App() {
 
         {/* Daily Brief */}
         <Route path="/brief" element={<DailyBriefApp />} />
+
+        {/* Organization graph */}
+        <Route path="/org" element={<OrgMapApp />} />
+
+        {/* Outbound */}
+        <Route path="/outbound" element={<OutboundApp />} />
 
         {/* Entire app under /app */}
         <Route path="/app/*" element={<DashboardApp />} />

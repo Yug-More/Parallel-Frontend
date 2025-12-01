@@ -21,6 +21,8 @@ export default function Sidebar({
     { label: "Inbox" },
     { label: "IDE" }, // NEW
     { label: "Brief", route: "/brief" },
+    { label: "Outbound", route: "/outbound" },
+    { label: "Organization", route: "/org" },
     { label: "Settings", route: "/settings" },
   ];
 

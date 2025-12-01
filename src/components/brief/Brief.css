@@ -45,3 +45,35 @@
   font-size: 13px;
   color: var(--text-secondary);
 }
+
+.brief-skeleton {
+  margin-top: 12px;
+}
+
+.skeleton-bar {
+  height: 12px;
+  width: 120px;
+  background: var(--code-bg);
+  border-radius: 6px;
+  margin-bottom: 8px;
+  animation: pulse 1s infinite ease-in-out;
+}
+
+.skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.skeleton-card {
+  height: 120px;
+  background: var(--code-bg);
+  border-radius: 8px;
+  animation: pulse 1s infinite ease-in-out;
+}
+
+@keyframes pulse {
+  0% { opacity: 0.5; }
+  50% { opacity: 1; }
+  100% { opacity: 0.5; }
+}

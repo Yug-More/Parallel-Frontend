@@ -136,7 +136,16 @@ export default function DailyBrief() {
         </div>
 
         {error && <div className="auth-status">{error}</div>}
-        {loadingStatus && <div className="subhead">Loading integrations…</div>}
+        {loadingStatus && (
+          <div className="brief-skeleton">
+            <div className="skeleton-bar" />
+            <div className="skeleton-grid">
+              <div className="skeleton-card" />
+              <div className="skeleton-card" />
+              <div className="skeleton-card" />
+            </div>
+          </div>
+        )}
 
         {missing.length > 0 && (
           <div
