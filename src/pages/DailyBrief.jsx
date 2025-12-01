@@ -51,23 +51,25 @@ export default function DailyBrief() {
     }
   };
 
-  const loadBrief = async (opts = {}) => {
-    setLoadingBrief(true);
+  const loadBrief = async (forceRefresh = false) => {
+    setLoading(true);
     setError("");
-    setMissing([]);
     try {
-      const data = await fetchDailyBrief(opts.force);
-      if (data?.error === "missing_integrations") {
-        setMissing(data.missing || []);
+      const data = await fetchDailyBrief(forceRefresh);
+      
+      // ✅ Check for integration errors
+      if (data.error === "no_integrations" || data.error === "partial_integrations") {
+        setError(data.message);
         setBrief(null);
-      } else {
-        setBrief(data);
+        return;
       }
+      
+      setBrief(data);
     } catch (err) {
       console.error("Brief fetch failed", err);
-      setError("Couldn’t refresh right now.");
+      setError("Could not load your daily brief. Make sure Gmail and Calendar are connected in Settings.");
     } finally {
-      setLoadingBrief(false);
+      setLoading(false);
     }
   };
 
