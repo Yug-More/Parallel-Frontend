@@ -11,14 +11,14 @@ const providers = [
     id: "gmail",
     title: "Gmail",
     description: "Connect Gmail to surface important emails in your Daily Brief.",
-    connectPath: "/api/integrations/google/gmail/start",
+    connectPath: `${API_BASE_URL}/api/integrations/google/gmail/start`,
     disconnectKey: "gmail",
   },
   {
     id: "calendar",
     title: "Google Calendar",
     description: "Sync Calendar so upcoming meetings are summarized for you.",
-    connectPath: "/api/integrations/google/calendar/start",
+    connectPath: `${API_BASE_URL}/api/integrations/google/calendar/start`,
     disconnectKey: "calendar",
   },
 ];
