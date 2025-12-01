@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom"; // ✅ ADD THIS IMPORT
 import "./Auth.css";
 import { createOrganization, listOrganizations } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
 
 export default function AdminPanel() {
+  const navigate = useNavigate(); // ✅ ADD THIS HOOK
   const [me, setMe] = useState(null);
   const [loadingMe, setLoadingMe] = useState(true);
   const [orgs, setOrgs] = useState([]);
@@ -95,7 +97,7 @@ export default function AdminPanel() {
           <p className="subhead">This area is for platform admins only.</p>
           <button
             className="auth-button"
-            onClick={() => (window.location.href = "/app")}
+            onClick={() => navigate("/app")} {/* ✅ CHANGED FROM window.location.href */}
           >
             Go to app
           </button>
@@ -106,8 +108,26 @@ export default function AdminPanel() {
 
   return (
     <div className="auth-container">
-      <div className="auth-card glass" style={{ width: "100%", maxWidth: 920 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div className="auth-card glass" style={{ width: "100%", maxWidth: 920, position: "relative" }}>
+        {/* ✅ BACK BUTTON ADDED HERE */}
+        <button
+          className="auth-button"
+          onClick={() => navigate("/app")}
+          style={{
+            position: "absolute",
+            top: "20px",
+            left: "20px",
+            width: "auto",
+            padding: "8px 16px",
+            fontSize: "14px",
+            background: "var(--color-surface)",
+            border: "1px solid var(--border)",
+          }}
+        >
+          ← Back to App
+        </button>
+
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "40px" }}>
           <div>
             <h2 className="auth-title">Admin</h2>
             <p className="auth-subtitle">
