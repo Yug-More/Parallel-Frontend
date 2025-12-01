@@ -18,7 +18,7 @@ export default function Sidebar({
     { label: "Manager" },
     { label: "Team" },
     { label: "Inbox" },
-    { label: "IDE" },
+    { label: "IDE" }, // NEW
     { label: "Brief", route: "/brief" },
     { label: "Settings", route: "/settings" },
     ...(isPlatformAdmin ? [{ label: "Admin", route: "/admin" }] : []),
