@@ -1,0 +1,47 @@
+.brief-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.brief-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+  background: var(--code-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brief-card-title {
+  font-weight: 700;
+}
+
+.brief-item {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  background: var(--panel-glass);
+}
+
+.brief-item-title {
+  font-weight: 600;
+}
+
+.brief-item-sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+.brief-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--accent);
+}
+
+.brief-empty {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
