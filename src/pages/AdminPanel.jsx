@@ -97,7 +97,7 @@ export default function AdminPanel() {
           <p className="subhead">This area is for platform admins only.</p>
           <button
             className="auth-button"
-            onClick={() => navigate("/app")} {/* ✅ CHANGED FROM window.location.href */}
+            onClick={() => navigate("/app")}
           >
             Go to app
           </button>
