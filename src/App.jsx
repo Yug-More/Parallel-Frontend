@@ -10,7 +10,7 @@ import AdminPanel from "./pages/AdminPanel";
 import SettingsPage from "./pages/SettingsPage";
 import DailyBrief from "./pages/DailyBrief";
 import OrgMap from "./pages/OrgMap";
-import Outbound from "./pages/Outbound";
+// import Outbound from "./pages/Outbound";
 
 function DashboardApp() {
   return (
