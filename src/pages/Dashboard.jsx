@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import "./Dashboard.css";
 import Sidebar from "../components/Sidebar";
 import ChatPanel from "../components/ChatPanel";
@@ -9,6 +10,7 @@ import Manager from "./Manager";
 import NotificationsPanel from "../components/NotificationsPanel";
 import { fetchTeam } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
+import Intelligence from "./Intelligence";
 
 // ----- Small helper views -----
 
@@ -110,7 +112,9 @@ export default function Dashboard() {
 
   // UI state
   const [activeTool, setActiveTool] = useState("Team");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
+  );
 
   // Activity / team / inbox
   const [activityLog, setActivityLog] = useState([]);
@@ -393,9 +397,16 @@ export default function Dashboard() {
     );
   };
 
-  const containerClass = sidebarOpen
-    ? "dashboard-container"
-    : "dashboard-container collapsed";
+  useEffect(() => {
+    localStorage.setItem("sidebarCollapsed", JSON.stringify(sidebarCollapsed));
+  }, [sidebarCollapsed]);
+
+  const location = useLocation();
+  const isIntelligence = location.pathname.startsWith("/app/intelligence");
+
+  const containerClass = sidebarCollapsed
+    ? "dashboard-container collapsed"
+    : "dashboard-container";
 
   // ----- Top-level loading / error guards -----
 
@@ -431,36 +442,30 @@ export default function Dashboard() {
 
   return (
     <div className={containerClass}>
-      {sidebarOpen ? (
-        <Sidebar
-          active={activeTool}
-          onSelect={setActiveTool}
-          onToggle={() => setSidebarOpen(false)}
-          onLogout={handleLogout}
-          currentRoomId={roomId}
-          onRoomSelect={setSelectedRoomId}
-          currentUser={user}
-        />
-      ) : (
-        <div className="sidebar-toggle-shell">
-          <button
-            className="sidebar-toggle"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Expand sidebar"
-          >
-            ‹›
-          </button>
-        </div>
-      )}
+      <Sidebar
+        active={activeTool}
+        onSelect={setActiveTool}
+        onToggle={() => setSidebarCollapsed((c) => !c)}
+        onLogout={handleLogout}
+        currentRoomId={roomId}
+        onRoomSelect={setSelectedRoomId}
+        currentUser={user}
+        collapsed={sidebarCollapsed}
+        onCollapseToggle={() => setSidebarCollapsed((c) => !c)}
+      />
 
-      {activeTool === "Manager" ? (
+      {isIntelligence ? (
+        <div style={{ gridColumn: "span 2", width: "100%", padding: 12 }}>
+          <Intelligence />
+        </div>
+      ) : activeTool === "Manager" ? (
         <div style={{ gridColumn: "span 2", width: "100%" }}>
           <Manager currentUser={user} />
         </div>
       ) : (
         <>
           <ChatPanel user={user} roomId={roomId} />
-          {renderRight()}
+          {!isIntelligence && renderRight()}
         </>
       )}
     </div>

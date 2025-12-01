@@ -13,6 +13,8 @@ export default function Sidebar({
   currentRoomId = null,
   onRoomSelect = () => {},
   currentUser = null,
+  collapsed = false,
+  onCollapseToggle = () => {},
 }) {
   const isPlatformAdmin = currentUser?.is_platform_admin === true;
   const navItems = [
@@ -20,7 +22,7 @@ export default function Sidebar({
     { label: "Team" },
     { label: "Inbox" },
     { label: "IDE" },
-    { label: "Intelligence", route: "/intelligence" },
+    { label: "Intelligence", route: "/app/intelligence/personal" },
     { label: "Settings", route: "/settings" },
   ];
 
@@ -69,7 +71,7 @@ export default function Sidebar({
   };
 
   return (
-    <div className="sidebar glass">
+    <div className={`sidebar glass ${collapsed ? "collapsed" : ""}`}>
       <div className="sidebar-top">
         <div className="sidebar-header">
           <button
@@ -78,6 +80,13 @@ export default function Sidebar({
             onClick={() => onSelect("Chat")}
           >
             <img src={logo} alt="Parallel Logo" className="sidebar-logo" />
+          </button>
+          <button
+            className="sidebar-btn ghost collapse"
+            onClick={onCollapseToggle}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? "›" : "‹"}
           </button>
         </div>
 
@@ -88,8 +97,9 @@ export default function Sidebar({
                 key={item.label}
                 to={item.route}
                 className={navLinkClass}
+                title={item.label}
               >
-                {item.label}
+                <span className="nav-text">{item.label}</span>
               </NavLink>
             ) : (
               <button
@@ -98,8 +108,9 @@ export default function Sidebar({
                   active === item.label ? "active" : ""
                 }`}
                 onClick={() => onSelect(item.label)}
+                title={item.label}
               >
-                {item.label}
+                <span className="nav-text">{item.label}</span>
               </button>
             )
           )}
@@ -107,8 +118,9 @@ export default function Sidebar({
             <NavLink
               to="/admin"
               className={navLinkClass}
+              title="Admin"
             >
-              Admin
+              <span className="nav-text">Admin</span>
             </NavLink>
           )}
         </div>

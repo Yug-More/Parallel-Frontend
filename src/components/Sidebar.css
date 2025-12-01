@@ -16,6 +16,26 @@
   gap: 20px;
   height: 100%;
 }
+.sidebar.collapsed {
+  width: 68px;
+  padding: 14px 10px;
+}
+.sidebar.collapsed .nav-text {
+  display: none;
+}
+.sidebar.collapsed .logo-button {
+  justify-content: center;
+}
+.sidebar.collapsed .sidebar-logo {
+  width: 40px;
+}
+.sidebar.collapsed .chat-list {
+  display: none;
+}
+.sidebar.collapsed .sidebar-btn {
+  text-align: center;
+  padding: 10px;
+}
 
 .sidebar-top {
   display: flex;
