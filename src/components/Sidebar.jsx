@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { NavLink } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/parallel-logo.svg";
 import "./Sidebar.css";
@@ -21,7 +22,6 @@ export default function Sidebar({
     { label: "IDE" }, // NEW
     { label: "Brief", route: "/brief" },
     { label: "Settings", route: "/settings" },
-    ...(isPlatformAdmin ? [{ label: "Admin", route: "/admin" }] : []),
   ];
 
   const [rooms, setRooms] = useState([]);
@@ -80,20 +80,32 @@ export default function Sidebar({
 
         <div className="nav-list">
           {navItems.map((item) => (
-            <button
-              key={item.label}
-              className={`sidebar-btn ghost ${active === item.label ? "active" : ""}`}
-              onClick={() => {
-                if (item.route) {
-                  window.location.href = item.route;
-                } else {
-                  onSelect(item.label);
-                }
-              }}
-            >
-              {item.label}
-            </button>
+            item.route ? (
+              <NavLink
+                key={item.label}
+                to={item.route}
+                className={`sidebar-btn ghost`}
+              >
+                {item.label}
+              </NavLink>
+            ) : (
+              <button
+                key={item.label}
+                className={`sidebar-btn ghost ${active === item.label ? "active" : ""}`}
+                onClick={() => onSelect(item.label)}
+              >
+                {item.label}
+              </button>
+            )
           ))}
+          {isPlatformAdmin && (
+            <NavLink
+              to="/admin"
+              className="sidebar-btn ghost"
+            >
+              Admin
+            </NavLink>
+          )}
         </div>
 
         <div className="chat-list">
