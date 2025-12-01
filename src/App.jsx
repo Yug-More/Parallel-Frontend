@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import LandingPage from "./pages/LandingPage";
 import AppLayout from "./layouts/AppLayout";
@@ -10,7 +10,8 @@ import AdminPanel from "./pages/AdminPanel";
 import SettingsPage from "./pages/SettingsPage";
 import DailyBrief from "./pages/DailyBrief";
 import OrgMap from "./pages/OrgMap";
-// import Outbound from "./pages/Outbound";
+import Outbound from "./pages/Outbound";
+import Intelligence from "./pages/Intelligence";
 
 function DashboardApp() {
   return (
@@ -84,6 +85,16 @@ function OutboundApp() {
   );
 }
 
+function IntelligenceApp() {
+  return (
+    <ThemeProvider>
+      <TaskProvider>
+        <Intelligence />
+      </TaskProvider>
+    </ThemeProvider>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -103,14 +114,13 @@ export default function App() {
         {/* Settings / Integrations */}
         <Route path="/settings" element={<SettingsApp />} />
 
-        {/* Daily Brief */}
-        <Route path="/brief" element={<DailyBriefApp />} />
-
-        {/* Organization graph */}
-        <Route path="/org" element={<OrgMapApp />} />
-
-        {/* Outbound */}
-        <Route path="/outbound" element={<OutboundApp />} />
+        {/* Intelligence hub with nested tabs */}
+        <Route path="/intelligence" element={<IntelligenceApp />}>
+          <Route index element={<Navigate to="personal" replace />} />
+          <Route path="personal" element={<DailyBriefApp />} />
+          <Route path="org" element={<OrgMapApp />} />
+          <Route path="outbound" element={<OutboundApp />} />
+        </Route>
 
         {/* Entire app under /app */}
         <Route path="/app/*" element={<DashboardApp />} />

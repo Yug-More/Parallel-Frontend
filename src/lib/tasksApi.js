@@ -269,7 +269,7 @@ export async function disconnectIntegration(provider) {
 export async function fetchDailyBrief(force = false) {
   const qs = force ? "?force=true" : "";
   try {
-    return await j(`/brief/today${qs}`);
+    return await j(`/daily-brief${qs}`);
   } catch (err) {
     console.error("Failed to fetch daily brief:", err);
     throw err;

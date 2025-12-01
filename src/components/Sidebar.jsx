@@ -19,12 +19,13 @@ export default function Sidebar({
     { label: "Manager" },
     { label: "Team" },
     { label: "Inbox" },
-    { label: "IDE" }, // NEW
-    { label: "Brief", route: "/brief" },
-    { label: "Outbound", route: "/outbound" },
-    { label: "Organization", route: "/org" },
+    { label: "IDE" },
+    { label: "Intelligence", route: "/intelligence" },
     { label: "Settings", route: "/settings" },
   ];
+
+  const navLinkClass = ({ isActive }) =>
+    `sidebar-btn ghost${isActive ? " active" : ""}`;
 
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -81,29 +82,31 @@ export default function Sidebar({
         </div>
 
         <div className="nav-list">
-          {navItems.map((item) => (
+          {navItems.map((item) =>
             item.route ? (
               <NavLink
                 key={item.label}
                 to={item.route}
-                className={`sidebar-btn ghost`}
+                className={navLinkClass}
               >
                 {item.label}
               </NavLink>
             ) : (
               <button
                 key={item.label}
-                className={`sidebar-btn ghost ${active === item.label ? "active" : ""}`}
+                className={`sidebar-btn ghost ${
+                  active === item.label ? "active" : ""
+                }`}
                 onClick={() => onSelect(item.label)}
               >
                 {item.label}
               </button>
             )
-          ))}
+          )}
           {isPlatformAdmin && (
             <NavLink
               to="/admin"
-              className="sidebar-btn ghost"
+              className={navLinkClass}
             >
               Admin
             </NavLink>
