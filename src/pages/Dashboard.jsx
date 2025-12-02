@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import "./Dashboard.css";
 import Sidebar from "../components/Sidebar";
 import ChatPanel from "../components/ChatPanel";
@@ -98,6 +98,7 @@ function IdeView() {
 // ----- Main dashboard -----
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const [liveLog, setLiveLog] = useState([]);
 
   // User / auth
@@ -412,6 +413,13 @@ export default function Dashboard() {
     }
   }, [isIntelligence, isSettings]);
 
+  const handleNavSelect = (label) => {
+    setActiveTool(label);
+    if (isIntelligence || isSettings) {
+      navigate("/app");
+    }
+  };
+
   const containerClass = sidebarCollapsed
     ? "dashboard-container collapsed"
     : "dashboard-container";
@@ -452,7 +460,7 @@ export default function Dashboard() {
     <div className={containerClass}>
       <Sidebar
         active={activeTool}
-        onSelect={setActiveTool}
+        onSelect={handleNavSelect}
         onToggle={() => setSidebarCollapsed((c) => !c)}
         onLogout={handleLogout}
         currentRoomId={roomId}

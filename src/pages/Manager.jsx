@@ -8,6 +8,8 @@ import {
   updateUserRole,
   getUserRooms,
   updateUserRooms,
+  createRoom,
+  deleteRoom,
 } from "../lib/tasksApi";
 
 const tabs = [
@@ -26,6 +28,8 @@ export default function Manager({ currentUser }) {
   const [membershipStatus, setMembershipStatus] = useState("");
   const [savingUser, setSavingUser] = useState({});
   const [activeTab, setActiveTab] = useState("team");
+  const [newRoomName, setNewRoomName] = useState("");
+  const [roomStatus, setRoomStatus] = useState("");
 
   const roleOptions =
     (import.meta.env.VITE_ROLE_OPTIONS ||
@@ -251,30 +255,95 @@ export default function Manager({ currentUser }) {
             exit={{ opacity: 0, y: -8 }}
             className="manager-panel"
           >
-            <div className="panel-header">
-              <div>
-                <h3>Rooms</h3>
-                <p className="subhead">
-                  Add or remove people from rooms (matrix view).
-                </p>
-              </div>
-              {membershipStatus && (
-                <div className="status-pill error">{membershipStatus}</div>
-              )}
-            </div>
+        <div className="panel-header">
+          <div>
+            <h3>Rooms</h3>
+            <p className="subhead">
+              Add or remove people from rooms (matrix view).
+            </p>
+          </div>
+          {membershipStatus && (
+            <div className="status-pill error">{membershipStatus}</div>
+          )}
+        </div>
 
-            <div className="rooms-matrix">
-              <div className="matrix-header">
-                <div className="matrix-user-col">User</div>
-                <div className="matrix-rooms">
-                  {rooms.map((room) => (
-                    <div key={room.id} className="matrix-room">
-                      <div className="room-name">{room.name}</div>
-                      <div className="roles">
-                        {room.member_count
-                          ? `${room.member_count} members`
-                          : "Room"}
-                      </div>
+        <div className="room-actions">
+          <input
+            className="auth-input"
+            placeholder="New room name"
+            value={newRoomName}
+            onChange={(e) => setNewRoomName(e.target.value)}
+            style={{ maxWidth: 260 }}
+          />
+          <button
+            className="btn"
+            onClick={async () => {
+              const name = newRoomName.trim();
+              if (!name) return;
+              setRoomStatus("");
+              try {
+                const created = await createRoom(name);
+                const normalized = {
+                  id: created.id || created.room_id,
+                  name: created.name || created.room_name || name,
+                  member_count: 0,
+                };
+                setRooms((prev) => [normalized, ...prev]);
+                setNewRoomName("");
+                setRoomStatus("Room created.");
+              } catch (err) {
+                console.error("Create room failed", err);
+                setRoomStatus("Could not create room.");
+              }
+            }}
+          >
+            Create room
+          </button>
+          {roomStatus && <div className="roles">{roomStatus}</div>}
+        </div>
+
+        <div className="rooms-matrix">
+          <div className="matrix-header">
+            <div className="matrix-user-col">User</div>
+            <div className="matrix-rooms">
+              {rooms.map((room) => (
+                <div key={room.id} className="matrix-room">
+                  <div className="room-name">
+                    {room.name}
+                    <button
+                      className="btn"
+                      style={{ padding: "2px 6px", marginLeft: 6 }}
+                      onClick={async () => {
+                        if (!window.confirm("Delete this room?")) return;
+                        try {
+                          await deleteRoom(room.id);
+                          setRooms((prev) =>
+                            prev.filter((r) => r.id !== room.id)
+                          );
+                          setMemberships((prev) => {
+                            const next = {};
+                            for (const [uid, list] of Object.entries(prev)) {
+                              next[uid] = (list || []).filter(
+                                (rid) => rid !== room.id
+                              );
+                            }
+                            return next;
+                          });
+                        } catch (err) {
+                          console.error("Delete room failed", err);
+                          setRoomStatus("Could not delete room.");
+                        }
+                      }}
+                      title="Delete room"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <div className="roles">
+                    {room.member_count
+                      ? `${room.member_count} members`
+                      : "Room"}
+                  </div>
                     </div>
                   ))}
                 </div>
