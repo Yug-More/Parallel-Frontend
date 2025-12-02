@@ -8,7 +8,7 @@ import TeamPanel from "../components/TeamPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
 import NotificationsPanel from "../components/NotificationsPanel";
-import { fetchTeam } from "../lib/tasksApi";
+import { fetchTeam, updateInboxTask } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
 import SettingsPage from "./SettingsPage";
@@ -66,7 +66,7 @@ function TeamView({ user, statuses, liveLog }) {
   );
 }
 
-function InboxView({ inbox }) {
+function InboxView({ inbox, onTogglePin }) {
   return (
     <div className="chat-wrapper glass">
       <div className="panel-head">
@@ -79,10 +79,20 @@ function InboxView({ inbox }) {
       <div className="inbox-list">
         {inbox.map((task) => (
           <div className="inbox-item" key={task.id}>
-            <div className="inbox-title">{task.content}</div>
+            <div className="inbox-title">
+              {task.content}
+              {task.pinned && <span className="status-pill subtle" style={{ marginLeft: 8 }}>Pinned</span>}
+            </div>
             <div className="inbox-meta">
               <span>{task.status}</span>
               {task.priority && <span>{task.priority}</span>}
+              <button
+                className="btn"
+                style={{ padding: "4px 8px", marginLeft: "auto" }}
+                onClick={() => onTogglePin(task)}
+              >
+                {task.pinned ? "Unpin" : "Pin"}
+              </button>
             </div>
           </div>
         ))}
@@ -373,6 +383,22 @@ export default function Dashboard() {
     }
   };
 
+  const togglePin = async (task) => {
+    if (!user?.id || !task?.id) return;
+    try {
+      const updated = await updateInboxTask(user.id, task.id, {
+        pinned: !task.pinned,
+      });
+      setInbox((prev) =>
+        prev.map((t) =>
+          t.id === task.id ? { ...t, pinned: updated?.pinned ?? !task.pinned } : t
+        )
+      );
+    } catch (err) {
+      console.error("Failed to toggle pin", err);
+    }
+  };
+
   // --- Right-hand panel routing ---
   const renderRight = () => {
     if (activeTool === "Manager") return <Manager currentUser={user} />;
@@ -385,7 +411,7 @@ export default function Dashboard() {
         </>
       );
 
-    if (activeTool === "Inbox") return <InboxView inbox={inbox} />;
+    if (activeTool === "Inbox") return <InboxView inbox={inbox} onTogglePin={togglePin} />;
 
     if (activeTool === "IDE") return <IdeView />;
 

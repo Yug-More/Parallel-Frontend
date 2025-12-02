@@ -205,6 +205,19 @@ export async function getRoomMembers(roomId) {
   }
 }
 
+// ---- Inbox ----
+export async function updateInboxTask(userId, taskId, payload) {
+  try {
+    return await j(`/users/${userId}/inbox/${taskId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    console.error("Failed to update inbox task:", err);
+    throw err;
+  }
+}
+
 // ---- Org + admin helpers ----
 export async function joinOrganization(inviteCode) {
   try {
@@ -269,7 +282,7 @@ export async function disconnectIntegration(provider) {
 export async function fetchDailyBrief(force = false) {
   const qs = force ? "?force=true" : "";
   try {
-    return await j(`/daily-brief${qs}`);
+    return await j(`/brief/daily${qs}`);
   } catch (err) {
     console.error("Failed to fetch daily brief:", err);
     throw err;
