@@ -111,16 +111,8 @@ export default function App() {
         {/* Admin org management */}
         <Route path="/admin" element={<AdminApp />} />
 
-        {/* Settings / Integrations */}
-        <Route path="/settings" element={<SettingsApp />} />
-
-        {/* Intelligence hub with nested tabs */}
-        <Route path="/intelligence" element={<IntelligenceApp />}>
-          <Route index element={<Navigate to="personal" replace />} />
-          <Route path="personal" element={<DailyBriefApp />} />
-          <Route path="org" element={<OrgMapApp />} />
-          <Route path="outbound" element={<OutboundApp />} />
-        </Route>
+        {/* Settings / Integrations (standalone fallback; main is via /app) */}
+        <Route path="/settings" element={<Navigate to="/app/settings" replace />} />
 
         {/* Entire app under /app */}
         <Route path="/app/*" element={<DashboardApp />} />

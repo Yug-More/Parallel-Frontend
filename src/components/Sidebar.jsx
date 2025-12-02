@@ -23,7 +23,7 @@ export default function Sidebar({
     { label: "Inbox" },
     { label: "IDE" },
     { label: "Intelligence", route: "/app/intelligence/personal" },
-    { label: "Settings", route: "/settings" },
+    { label: "Settings", route: "/app/settings" },
   ];
 
   const navLinkClass = ({ isActive }) =>
@@ -105,7 +105,7 @@ export default function Sidebar({
               <button
                 key={item.label}
                 className={`sidebar-btn ghost ${
-                  active === item.label ? "active" : ""
+                  active && active === item.label ? "active" : ""
                 }`}
                 onClick={() => onSelect(item.label)}
                 title={item.label}

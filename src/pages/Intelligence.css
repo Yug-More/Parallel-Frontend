@@ -1,0 +1,21 @@
+.int-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+
+.int-tab {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--code-bg);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.int-tab.active {
+  background: var(--panel-glass);
+  border-color: var(--accent);
+}

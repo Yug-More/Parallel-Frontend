@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import "./Auth.css";
+import "./Intelligence.css";
 import DailyBrief from "./DailyBrief";
 import OrgMap from "./OrgMap";
 import Outbound from "./Outbound";
@@ -47,28 +48,17 @@ export default function Intelligence() {
         </div>
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          gap: 8,
-          borderBottom: "1px solid var(--border)",
-          paddingBottom: 8,
-        }}
-      >
+      <div className="int-tabs">
         {tabs.map((t) => (
           <NavLink
             key={t.id}
             to={t.to}
             className={({ isActive }) =>
-              `btn ${isActive || active === t.id ? "active" : ""}`
+              `int-tab ${isActive || active === t.id ? "active" : ""}`
             }
             onClick={() => {
               setActive(t.id);
               navigate(t.to, { replace: true });
-            }}
-            style={{
-              background:
-                active === t.id ? "var(--panel-glass)" : "var(--code-bg)",
             }}
           >
             {t.label}

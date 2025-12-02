@@ -11,6 +11,7 @@ import NotificationsPanel from "../components/NotificationsPanel";
 import { fetchTeam } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
+import SettingsPage from "./SettingsPage";
 
 // ----- Small helper views -----
 
@@ -403,6 +404,13 @@ export default function Dashboard() {
 
   const location = useLocation();
   const isIntelligence = location.pathname.startsWith("/app/intelligence");
+  const isSettings = location.pathname.startsWith("/app/settings");
+
+  useEffect(() => {
+    if (isIntelligence || isSettings) {
+      setActiveTool("");
+    }
+  }, [isIntelligence, isSettings]);
 
   const containerClass = sidebarCollapsed
     ? "dashboard-container collapsed"
@@ -458,6 +466,10 @@ export default function Dashboard() {
         <div style={{ gridColumn: "span 2", width: "100%", padding: 12 }}>
           <Intelligence />
         </div>
+      ) : isSettings ? (
+        <div style={{ gridColumn: "span 2", width: "100%", padding: 12 }}>
+          <SettingsPage />
+        </div>
       ) : activeTool === "Manager" ? (
         <div style={{ gridColumn: "span 2", width: "100%" }}>
           <Manager currentUser={user} />
@@ -465,7 +477,7 @@ export default function Dashboard() {
       ) : (
         <>
           <ChatPanel user={user} roomId={roomId} />
-          {!isIntelligence && renderRight()}
+          {!isIntelligence && !isSettings && renderRight()}
         </>
       )}
     </div>
