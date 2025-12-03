@@ -104,10 +104,10 @@ export default function DailyBrief() {
   };
 
   return (
-    <div className="auth-container">
+    <div className="auth-container" style={{ padding: 0 }}>
       <div
         className="auth-card glass"
-        style={{ width: "100%", maxWidth: 960, textAlign: "left" }}
+        style={{ width: "100%", maxWidth: 960, textAlign: "left", padding: 24 }}
       >
         <div
           style={{
@@ -189,28 +189,23 @@ export default function DailyBrief() {
 
         {brief && (
           <>
-            <div
-              style={{
-                display: "flex",
-                gap: 8,
-                marginTop: 12,
-                borderBottom: "1px solid var(--border)",
-                paddingBottom: 8,
-              }}
-            >
+            <div className="brief-tabs" style={{ marginTop: 12 }}>
               {tabs.map((t) => (
                 <button
                   key={t.id}
-                  className="btn"
-                  style={{
-                    background:
-                      activeTab === t.id ? "var(--panel-glass)" : "var(--code-bg)",
-                  }}
+                  className={`brief-tab ${activeTab === t.id ? "active" : ""}`}
                   onClick={() => setActiveTab(t.id)}
                 >
-                  {t.label}
+                  <span className="brief-tab-label">{t.label}</span>
                 </button>
               ))}
+              <span
+                className="brief-tab-indicator"
+                style={{
+                  transform: `translateX(${tabs.findIndex((x) => x.id === activeTab) * 100}%)`,
+                  width: `${100 / tabs.length}%`,
+                }}
+              />
             </div>
 
             <div style={{ marginTop: 12 }}>

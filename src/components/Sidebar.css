@@ -5,16 +5,17 @@
 
 .sidebar {
   width: 240px;
-  padding: 24px;
+  padding: 20px;
   border-radius: var(--radius);
-  background: var(--sidebar-glass);
-  backdrop-filter: var(--backdrop);
+  background: var(--surface);
+  backdrop-filter: var(--blur);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-soft);
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   height: 100%;
+  transition: transform var(--transition), box-shadow var(--transition);
 }
 .sidebar.collapsed {
   width: 68px;
@@ -41,7 +42,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  margin-bottom: 40px;
+  margin-bottom: 32px;
 }
 
 .sidebar-header {
@@ -75,7 +76,9 @@
   height: auto;
   display: block;
   filter: var(--logo-filter, drop-shadow(0 1px 4px rgba(0,0,0,0.12)));
-  transition: transform 0.24s ease, filter 0.24s ease;
+  transition: transform var(--transition), filter var(--transition);
+  background: transparent;
+  mix-blend-mode: multiply;
 }
 
 .logo-button:hover .sidebar-logo {
@@ -87,23 +90,25 @@
   width: 100%;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: transparent;
+  border: 1px solid transparent;
+  background: rgba(255,255,255,0.4);
   color: var(--text);
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: 0.15s;
+  transition: transform var(--transition), box-shadow var(--transition), background var(--transition), border-color var(--transition);
 }
 
 .sidebar-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: rgba(255,255,255,0.65);
+  box-shadow: var(--shadow-soft);
+  transform: translateY(-1px);
 }
 
 .sidebar-btn.active {
   border-color: var(--accent);
-  background: rgba(0, 196, 255, 0.08);
+  background: linear-gradient(145deg, rgba(0,122,255,0.12), rgba(0,122,255,0.18));
+  box-shadow: var(--accent-glow);
   color: var(--text);
 }
 
@@ -159,6 +164,7 @@
 .chat-item:hover {
   border-color: var(--border);
   background: rgba(255, 255, 255, 0.06);
+  transform: translateY(-1px);
 }
 
 .sidebar-bottom {

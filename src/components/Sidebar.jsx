@@ -71,7 +71,11 @@ export default function Sidebar({
   };
 
   return (
-    <div className={`sidebar glass ${collapsed ? "collapsed" : ""}`}>
+    <div
+      className={`sidebar glass ${collapsed ? "collapsed" : ""}`}
+      onMouseEnter={() => onCollapseToggle(false)}
+      onMouseLeave={() => onCollapseToggle(true)}
+    >
       <div className="sidebar-top">
         <div className="sidebar-header">
           <button
@@ -234,8 +238,14 @@ export default function Sidebar({
 
       <div className="sidebar-bottom">
         <ThemeToggle />
-        <button className="sidebar-btn ghost collapse" onClick={onToggle}>Collapse</button>
-        <button className="sidebar-btn ghost" onClick={onLogout}>Logout</button>
+        <button className="sidebar-btn ghost collapse" onClick={onToggle} title="Collapse">
+          <span role="img" aria-label="collapse">📁</span>
+          <span className="nav-text">Collapse</span>
+        </button>
+        <button className="sidebar-btn ghost" onClick={onLogout} title="Logout">
+          <span role="img" aria-label="logout">🚪</span>
+          <span className="nav-text">Logout</span>
+        </button>
       </div>
     </div>
   );

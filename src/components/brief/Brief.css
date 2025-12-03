@@ -102,3 +102,51 @@
   50% { opacity: 1; }
   100% { opacity: 0.6; }
 }
+
+.brief-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  background: rgba(255,255,255,0.45);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px;
+  box-shadow: var(--shadow-soft);
+  overflow: hidden;
+}
+
+.brief-tab {
+  position: relative;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+  padding: 10px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  z-index: 1;
+  transition: color var(--transition);
+}
+
+.brief-tab:hover {
+  color: var(--accent);
+}
+
+.brief-tab-indicator {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  height: calc(100% - 8px);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(0,122,255,0.14), rgba(0,122,255,0.22));
+  box-shadow: var(--accent-glow);
+  transition: transform var(--transition), width var(--transition);
+  z-index: 0;
+  will-change: transform;
+}
+
+.brief-tab-label {
+  position: relative;
+  z-index: 2;
+}

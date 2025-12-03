@@ -532,7 +532,11 @@ export default function Dashboard() {
         onRoomSelect={setSelectedRoomId}
         currentUser={user}
         collapsed={sidebarCollapsed}
-        onCollapseToggle={() => setSidebarCollapsed((c) => !c)}
+        onCollapseToggle={(next) =>
+          setSidebarCollapsed((c) =>
+            typeof next === "boolean" ? next : !c
+          )
+        }
       />
 
       {isIntelligence ? (
