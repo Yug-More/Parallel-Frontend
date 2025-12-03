@@ -1,49 +1,74 @@
 .brief-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
 }
 
 .brief-card {
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 10px;
-  background: var(--code-bg);
+  border-radius: var(--radius);
+  padding: 14px;
+  background: var(--surface);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-soft);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.brief-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-strong);
 }
 
 .brief-card-title {
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.brief-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .brief-item {
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px;
-  background: var(--panel-glass);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  background: linear-gradient(145deg, rgba(255,255,255,0.9), var(--card));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.brief-item:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-soft);
 }
 
 .brief-item-title {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .brief-item-sub {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   margin-top: 4px;
 }
 
 .brief-link {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-top: 6px;
   color: var(--accent);
+  font-weight: 600;
 }
 
 .brief-empty {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 .brief-skeleton {
@@ -53,7 +78,7 @@
 .skeleton-bar {
   height: 12px;
   width: 120px;
-  background: var(--code-bg);
+  background: var(--card);
   border-radius: 6px;
   margin-bottom: 8px;
   animation: pulse 1s infinite ease-in-out;
@@ -67,13 +92,13 @@
 
 .skeleton-card {
   height: 120px;
-  background: var(--code-bg);
-  border-radius: 8px;
+  background: var(--card);
+  border-radius: var(--radius);
   animation: pulse 1s infinite ease-in-out;
 }
 
 @keyframes pulse {
-  0% { opacity: 0.5; }
+  0% { opacity: 0.6; }
   50% { opacity: 1; }
-  100% { opacity: 0.5; }
+  100% { opacity: 0.6; }
 }
