@@ -514,6 +514,9 @@ export default function Dashboard() {
   const containerStyle = {
     gridTemplateColumns: `${sidebarWidth} ${chatFraction}fr ${rightRatio}fr`,
   };
+  const containerClass = sidebarCollapsed
+    ? "dashboard-container collapsed"
+    : "dashboard-container";
 
   // ----- Top-level loading / error guards -----
 
