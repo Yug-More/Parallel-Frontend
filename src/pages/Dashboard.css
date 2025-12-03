@@ -5,28 +5,28 @@
 
 .dashboard-container {
   display: grid;
-  grid-template-columns: 260px 1fr 320px;
+  grid-template-columns: 260px 1fr 280px; /* ← Fixed 280px for right panel */
   gap: 12px;
   height: 100vh;
   padding: 12px;
-  overflow: hidden; /* ← KEY: Prevent scrolling */
+  overflow: hidden;
 }
 
 .dashboard-container.collapsed {
-  grid-template-columns: 80px 1fr 320px;
+  grid-template-columns: 80px 1fr 280px;
 }
 
 .dashboard-main {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  min-height: 0; /* ← KEY: Allow flex children to shrink */
+  overflow-y: auto; /* ← Allow scrolling in main area */
+  min-height: 0;
 }
 
 .dashboard-right {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto; /* ← Allow scrolling in right panel */
   min-height: 0;
 }
 
@@ -50,17 +50,4 @@
   padding: 8px 10px;
   border-radius: 8px;
   cursor: pointer;
-}
-
-.split-resizer {
-  width: 6px;
-  cursor: col-resize;
-  background: rgba(0,0,0,0.04);
-  border-left: 1px solid var(--border);
-  border-right: 1px solid var(--border);
-  transition: background var(--transition);
-}
-
-.split-resizer:hover {
-  background: rgba(0,0,0,0.08);
 }

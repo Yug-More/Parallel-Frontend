@@ -7,10 +7,9 @@
   box-shadow: var(--shadow-soft);
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 12px;
-  height: 100%; /* ← KEY: Fill container */
-  overflow: hidden;
+  height: fit-content; /* ← Just take what you need */
+  max-height: 100%; /* ← But don't overflow */
 }
 
 .team-list {

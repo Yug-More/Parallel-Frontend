@@ -42,7 +42,6 @@ function TeamView({ user, statuses, liveLog }) {
       <div className="team-live-log">
         <div className="team-live-log-header">
           <p className="eyebrow">Live log</p>
-          {/* optional: small timestamp, etc. */}
         </div>
 
         {(!liveLog || liveLog.length === 0) && (
@@ -157,14 +156,11 @@ export default function Dashboard() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
   );
-  const [rightRatio, setRightRatio] = useState(0.35); // fraction for right panel
-  const containerRef = useRef(null);
-  const [dragging, setDragging] = useState(false);
 
   // Activity / team / inbox
   const [activityLog, setActivityLog] = useState([]);
-  const [teamMembers, setTeamMembers] = useState([]);   // raw org users
-  const [teamStatuses, setTeamStatuses] = useState([]); // what TeamPanel consumes
+  const [teamMembers, setTeamMembers] = useState([]);
+  const [teamStatuses, setTeamStatuses] = useState([]);
   const [inbox, setInbox] = useState([]);
 
   const [selectedRoomId, setSelectedRoomId] = useState(null);
@@ -178,7 +174,6 @@ export default function Dashboard() {
     const latestBySender = {};
   
     for (const msg of roomData.messages) {
-      // only treat human messages as "activity"
       if (msg.role !== "user") continue;
   
       const key = msg.sender_id || msg.sender_name || "unknown";
@@ -197,12 +192,11 @@ export default function Dashboard() {
         content: msg.content || "",
         at: msg.created_at,
       }))
-      .sort((a, b) => new Date(b.at) - new Date(a.at)); // newest first
+      .sort((a, b) => new Date(b.at) - new Date(a.at));
   
     setLiveLog(entries);
   }, [roomData]);
 
-  // --- Fetch current user ---
   useEffect(() => {
     const fetchMe = async () => {
       try {
@@ -212,13 +206,13 @@ export default function Dashboard() {
         });
         if (res.ok) {
           const data = await res.json();
-          console.log("🔍 /api/me response:", data); // DEBUG - you can remove this later
+          console.log("🔍 /api/me response:", data);
           setUser({
             id: data.id,
             name: data.name || data.email || "You",
             email: data.email,
             role: data.role,
-            is_platform_admin: data.is_platform_admin,  // ✅ ADD THIS
+            is_platform_admin: data.is_platform_admin,
           });
           setUserError("");
         } else {
@@ -238,39 +232,6 @@ export default function Dashboard() {
     fetchMe();
   }, []);
 
-  // --- Resolve canonical Team room once user is known ---
-  useEffect(() => {
-    if (!user || !user.id || roomId) return;
-
-    const resolveRoom = async () => {
-      try {
-        setLoadingRoom(true);
-        const res = await fetch(`${API_BASE_URL}/api/rooms/team/team`, {
-          credentials: "include",
-        });
-        if (!res.ok) {
-          const text = await res.text();
-          console.error("Failed to resolve team room", res.status, text);
-          setRoomError("Could not resolve team room.");
-          return;
-        }
-        const data = await res.json();
-        // RoomResponse has `room_id`
-        setRoomId(data.room_id);
-        setRoomData(data);
-        setRoomError("");
-      } catch (err) {
-        console.error("Error resolving team room", err);
-        setRoomError("Could not resolve team room.");
-      } finally {
-        setLoadingRoom(false);
-      }
-    };
-
-    resolveRoom();
-  }, [user, roomId]);
-
-  // --- Load team members (all users in org) for Manager + activity view ---
   useEffect(() => {
     if (!user) return;
 
@@ -284,11 +245,10 @@ export default function Dashboard() {
     };
 
     loadTeam();
-    const id = setInterval(loadTeam, 10000); // simple polling for now
+    const id = setInterval(loadTeam, 10000);
     return () => clearInterval(id);
   }, [user]);
 
-  // --- Activity / status log + per-user statuses ---
   useEffect(() => {
     if (!user) return;
 
@@ -301,7 +261,6 @@ export default function Dashboard() {
         ? "Team activity"
         : "In chat";
 
-    // Local activity log entry for the current user
     const entry = {
       id: `${Date.now()}`,
       state: label,
@@ -314,7 +273,6 @@ export default function Dashboard() {
     };
     setActivityLog((prev) => [entry, ...prev].slice(0, 6));
 
-    // Build statuses for ALL teammates in org
     const baseMembers = teamMembers.length ? teamMembers : [user];
 
     const statuses = baseMembers.map((m) => {
@@ -333,7 +291,6 @@ export default function Dashboard() {
     setTeamStatuses(statuses);
   }, [activeTool, user, teamMembers]);
 
-  // --- Fetch room details (poll) ---
   useEffect(() => {
     if (!roomId) return;
 
@@ -363,7 +320,6 @@ export default function Dashboard() {
       try {
         setLoadingRoom(true);
         
-        // If we have a selected room, use it
         if (selectedRoomId) {
           const res = await fetch(`${API_BASE_URL}/api/rooms/${selectedRoomId}`, {
             credentials: "include",
@@ -377,7 +333,6 @@ export default function Dashboard() {
           return;
         }
         
-        // Otherwise, resolve team room as default
         const res = await fetch(`${API_BASE_URL}/api/rooms/team/team`, {
           credentials: "include",
         });
@@ -390,7 +345,7 @@ export default function Dashboard() {
         const data = await res.json();
         setRoomId(data.room_id);
         setRoomData(data);
-        setSelectedRoomId(data.room_id); // Set as selected
+        setSelectedRoomId(data.room_id);
         setRoomError("");
       } catch (err) {
         console.error("Error resolving room", err);
@@ -401,7 +356,7 @@ export default function Dashboard() {
     };
   
     resolveRoom();
-  }, [user, selectedRoomId]); // Note: added selectedRoomId to dependencies
+  }, [user, selectedRoomId]);
 
   const handleLogout = async () => {
     try {
@@ -440,30 +395,39 @@ export default function Dashboard() {
     }
   };
 
-  // --- Right-hand panel routing ---
   const renderRight = () => {
     if (activeTool === "Manager") return <Manager currentUser={user} />;
 
     if (activeTool === "Team")
       return (
-        <>
+        <div className="dashboard-right">
           <TeamView user={user} statuses={teamStatuses} liveLog={liveLog} />
           <NotificationsPanel user={user} />
-        </>
+        </div>
       );
 
     if (activeTool === "Inbox")
-      return <InboxView inbox={inbox} onTogglePin={togglePin} />;
+      return (
+        <div className="dashboard-right">
+          <InboxView inbox={inbox} onTogglePin={togglePin} />
+        </div>
+      );
 
-    if (activeTool === "IDE") return <IdeView />;
+    if (activeTool === "IDE") return (
+      <div className="dashboard-right">
+        <IdeView />
+      </div>
+    );
 
     return (
-      <SummaryPanel
-        user={user}
-        activeTool={activeTool}
-        activityLog={activityLog}
-        roomData={roomData}
-      />
+      <div className="dashboard-right">
+        <SummaryPanel
+          user={user}
+          activeTool={activeTool}
+          activityLog={activityLog}
+          roomData={roomData}
+        />
+      </div>
     );
   };
 
@@ -481,27 +445,6 @@ export default function Dashboard() {
     }
   }, [isIntelligence, isSettings]);
 
-  useEffect(() => {
-    const move = (e) => {
-      if (!dragging || !containerRef.current) return;
-      const rect = containerRef.current.getBoundingClientRect();
-      const sidebarWidth = sidebarCollapsed ? 80 : 260;
-      const usable = rect.width - sidebarWidth;
-      const x = e.clientX - rect.left - sidebarWidth;
-      const ratio = Math.min(Math.max(x / usable, 0.2), 0.6);
-      setRightRatio(1 - ratio);
-    };
-    const up = () => setDragging(false);
-    if (dragging) {
-      window.addEventListener("mousemove", move);
-      window.addEventListener("mouseup", up);
-    }
-    return () => {
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", up);
-    };
-  }, [dragging, sidebarCollapsed]);
-
   const handleNavSelect = (label) => {
     setActiveTool(label);
     if (isIntelligence || isSettings) {
@@ -509,16 +452,9 @@ export default function Dashboard() {
     }
   };
 
-  const sidebarWidth = sidebarCollapsed ? "80px" : "260px";
-  const chatFraction = 1 - rightRatio;
-  const containerStyle = {
-    gridTemplateColumns: `${sidebarWidth} ${chatFraction}fr ${rightRatio}fr`,
-  };
   const containerClass = sidebarCollapsed
     ? "dashboard-container collapsed"
     : "dashboard-container";
-
-  // ----- Top-level loading / error guards -----
 
   if (loadingUser) {
     return <div className="dashboard-loading">Loading your workspace…</div>;
@@ -527,7 +463,7 @@ export default function Dashboard() {
   if (!user) {
     return (
       <div className="dashboard-loading">
-        {userError || "You’re not logged in."}
+        {userError || "You're not logged in."}
       </div>
     );
   }
@@ -548,10 +484,8 @@ export default function Dashboard() {
     );
   }
 
-  // ----- Main layout -----
-
   return (
-    <div className={containerClass} style={containerStyle} ref={containerRef}>
+    <div className={containerClass}>
       <Sidebar
         active={activeTool}
         onSelect={handleNavSelect}
@@ -582,15 +516,10 @@ export default function Dashboard() {
         </div>
       ) : (
         <>
-          <ChatPanel user={user} roomId={roomId} />
-          {!isIntelligence && !isSettings && (
-            <div
-              className="split-resizer"
-              onMouseDown={() => setDragging(true)}
-              title="Drag to resize"
-            />
-          )}
-          {!isIntelligence && !isSettings && renderRight()}
+          <div className="dashboard-main">
+            <ChatPanel user={user} roomId={roomId} />
+          </div>
+          {renderRight()}
         </>
       )}
     </div>
