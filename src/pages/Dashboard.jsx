@@ -503,7 +503,15 @@ export default function Dashboard() {
       />
 
       {isIntelligence ? (
-        <div style={{ gridColumn: "span 2", width: "100%", padding: 12 }}>
+        <div
+          style={{
+            gridColumn: "span 2",
+            width: "100%",
+            padding: 12,
+            overflowY: "auto",
+            maxHeight: "100vh",
+          }}
+        >
           <Intelligence />
         </div>
       ) : isSettings ? (
