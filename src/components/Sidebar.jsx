@@ -94,6 +94,7 @@ export default function Sidebar({
           </button>
         </div>
 
+        <div className="sidebar-scroll">
         <div className="nav-list">
           {navItems.map((item) =>
             item.route ? (
@@ -234,10 +235,11 @@ export default function Sidebar({
             ))}
           </div>
         </div>
+        </div>
       </div>
 
       <div className="sidebar-bottom">
-        <ThemeToggle />
+        <ThemeToggle collapsed={collapsed} />
         <button className="sidebar-btn ghost collapse" onClick={onToggle} title="Collapse">
           <span role="img" aria-label="collapse">📁</span>
           <span className="nav-text">Collapse</span>

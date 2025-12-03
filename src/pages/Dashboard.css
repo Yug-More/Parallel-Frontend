@@ -36,3 +36,16 @@
   border-radius: 8px;
   cursor: pointer;
 }
+
+.split-resizer {
+  width: 6px;
+  cursor: col-resize;
+  background: rgba(0,0,0,0.04);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  transition: background var(--transition);
+}
+
+.split-resizer:hover {
+  background: rgba(0,0,0,0.08);
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./Dashboard.css";
 import Sidebar from "../components/Sidebar";
@@ -157,6 +157,9 @@ export default function Dashboard() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
   );
+  const [rightRatio, setRightRatio] = useState(0.35); // fraction for right panel
+  const containerRef = useRef(null);
+  const [dragging, setDragging] = useState(false);
 
   // Activity / team / inbox
   const [activityLog, setActivityLog] = useState([]);
@@ -478,6 +481,27 @@ export default function Dashboard() {
     }
   }, [isIntelligence, isSettings]);
 
+  useEffect(() => {
+    const move = (e) => {
+      if (!dragging || !containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const sidebarWidth = sidebarCollapsed ? 80 : 260;
+      const usable = rect.width - sidebarWidth;
+      const x = e.clientX - rect.left - sidebarWidth;
+      const ratio = Math.min(Math.max(x / usable, 0.2), 0.6);
+      setRightRatio(1 - ratio);
+    };
+    const up = () => setDragging(false);
+    if (dragging) {
+      window.addEventListener("mousemove", move);
+      window.addEventListener("mouseup", up);
+    }
+    return () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+    };
+  }, [dragging, sidebarCollapsed]);
+
   const handleNavSelect = (label) => {
     setActiveTool(label);
     if (isIntelligence || isSettings) {
@@ -485,9 +509,11 @@ export default function Dashboard() {
     }
   };
 
-  const containerClass = sidebarCollapsed
-    ? "dashboard-container collapsed"
-    : "dashboard-container";
+  const sidebarWidth = sidebarCollapsed ? "80px" : "260px";
+  const chatFraction = 1 - rightRatio;
+  const containerStyle = {
+    gridTemplateColumns: `${sidebarWidth} ${chatFraction}fr ${rightRatio}fr`,
+  };
 
   // ----- Top-level loading / error guards -----
 
@@ -522,7 +548,7 @@ export default function Dashboard() {
   // ----- Main layout -----
 
   return (
-    <div className={containerClass}>
+    <div className={containerClass} style={containerStyle} ref={containerRef}>
       <Sidebar
         active={activeTool}
         onSelect={handleNavSelect}
@@ -554,6 +580,13 @@ export default function Dashboard() {
       ) : (
         <>
           <ChatPanel user={user} roomId={roomId} />
+          {!isIntelligence && !isSettings && (
+            <div
+              className="split-resizer"
+              onMouseDown={() => setDragging(true)}
+              title="Drag to resize"
+            />
+          )}
           {!isIntelligence && !isSettings && renderRight()}
         </>
       )}

@@ -37,6 +37,22 @@
   text-align: center;
   padding: 10px;
 }
+.sidebar.collapsed .sidebar-btn .nav-text,
+.sidebar.collapsed .nav-text {
+  display: none;
+}
+.sidebar-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0,0,0,0.1);
+  border-radius: 999px;
+}
 
 .sidebar-top {
   display: flex;
@@ -94,8 +110,12 @@
   background: rgba(255,255,255,0.4);
   color: var(--text);
   font-weight: 600;
+  font-size: 14px;
   text-align: left;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   transition: transform var(--transition), box-shadow var(--transition), background var(--transition), border-color var(--transition);
 }
 
