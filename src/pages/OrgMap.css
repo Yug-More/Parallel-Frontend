@@ -19,6 +19,14 @@
   overflow: hidden;
 }
 
+.org-map-legend {
+  font-size: 13px;
+  color: var(--text-secondary);
+  display: flex;
+  gap: 20px;
+  padding: 4px 0;
+}
+
 .room-node {
   background: var(--panel-glass);
   border: 1px solid var(--border);
@@ -73,6 +81,7 @@
   box-shadow: var(--shadow);
   max-width: 240px;
   animation: fadeIn 0.12s ease;
+  pointer-events: none;
 }
 
 .room-hover-title {

@@ -78,21 +78,51 @@ function InboxView({ inbox, onTogglePin }) {
       {inbox.length === 0 && <p className="subhead">No tasks yet.</p>}
       <div className="inbox-list">
         {inbox.map((task) => (
-          <div className="inbox-item" key={task.id}>
+          <div className={`inbox-item ${task.status === "done" ? "done" : ""}`} key={task.id}>
             <div className="inbox-title">
               {task.content}
-              {task.pinned && <span className="status-pill subtle" style={{ marginLeft: 8 }}>Pinned</span>}
+              {task.pinned && (
+                <span className="status-pill subtle" style={{ marginLeft: 8 }}>
+                  Pinned
+                </span>
+              )}
+              {Array.isArray(task.tags) && task.tags.includes("auto") && (
+                <span className="status-pill subtle" style={{ marginLeft: 8 }}>
+                  Auto
+                </span>
+              )}
+              {Array.isArray(task.tags) && task.tags.includes("self-reminder") && (
+                <span className="status-pill subtle" style={{ marginLeft: 8 }}>
+                  Self reminder
+                </span>
+              )}
+              {task.room_name && (
+                <span className="status-pill subtle" style={{ marginLeft: 8 }}>
+                  From {task.room_name}
+                </span>
+              )}
             </div>
             <div className="inbox-meta">
               <span>{task.status}</span>
               {task.priority && <span>{task.priority}</span>}
-              <button
-                className="btn"
-                style={{ padding: "4px 8px", marginLeft: "auto" }}
-                onClick={() => onTogglePin(task)}
-              >
-                {task.pinned ? "Unpin" : "Pin"}
-              </button>
+              <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
+                <button
+                  className="btn"
+                  style={{ padding: "4px 8px" }}
+                  onClick={() => onTogglePin(task)}
+                >
+                  {task.pinned ? "Unpin" : "Pin"}
+                </button>
+                {task.status !== "done" && (
+                  <button
+                    className="btn"
+                    style={{ padding: "4px 8px" }}
+                    onClick={() => onTogglePin(task, true)}
+                  >
+                    Mark done
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         ))}
@@ -383,15 +413,23 @@ export default function Dashboard() {
     }
   };
 
-  const togglePin = async (task) => {
+  const togglePin = async (task, markDone = false) => {
     if (!user?.id || !task?.id) return;
     try {
-      const updated = await updateInboxTask(user.id, task.id, {
-        pinned: !task.pinned,
-      });
+      const payload = markDone
+        ? { status: "done" }
+        : { pinned: !task.pinned };
+      const updated = await updateInboxTask(user.id, task.id, payload);
       setInbox((prev) =>
         prev.map((t) =>
-          t.id === task.id ? { ...t, pinned: updated?.pinned ?? !task.pinned } : t
+          t.id === task.id
+            ? {
+                ...t,
+                pinned:
+                  updated?.pinned ?? (markDone ? t.pinned : !task.pinned),
+                status: updated?.status || (markDone ? "done" : t.status),
+              }
+            : t
         )
       );
     } catch (err) {
@@ -411,7 +449,8 @@ export default function Dashboard() {
         </>
       );
 
-    if (activeTool === "Inbox") return <InboxView inbox={inbox} onTogglePin={togglePin} />;
+    if (activeTool === "Inbox")
+      return <InboxView inbox={inbox} onTogglePin={togglePin} />;
 
     if (activeTool === "IDE") return <IdeView />;
 

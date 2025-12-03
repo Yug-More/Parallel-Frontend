@@ -1,4 +1,4 @@
-export default function RoomDetailPanel({ room, onClose }) {
+export default function RoomDetailPanel({ room, onClose, upstream = [], downstream = [] }) {
   return (
     <div
       className={`room-detail-panel ${room ? "open" : ""}`}
@@ -38,6 +38,20 @@ export default function RoomDetailPanel({ room, onClose }) {
           <div className="subhead">Dependencies</div>
           <ul className="detail-list">
             {(room.dependencies || ["None"]).map((d, idx) => (
+              <li key={idx}>{d}</li>
+            ))}
+          </ul>
+
+          <div className="subhead">Upstream rooms</div>
+          <ul className="detail-list">
+            {(upstream.length ? upstream : ["None"]).map((u, idx) => (
+              <li key={idx}>{u}</li>
+            ))}
+          </ul>
+
+          <div className="subhead">Downstream rooms</div>
+          <ul className="detail-list">
+            {(downstream.length ? downstream : ["None"]).map((d, idx) => (
               <li key={idx}>{d}</li>
             ))}
           </ul>
