@@ -1,52 +1,85 @@
 .auth-container {
-  height: 100vh;
+  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 30% 20%, rgba(0, 122, 255, 0.06), transparent 35%), var(--bg);
 }
 
 .auth-card {
-  width: 420px;
-  padding: 40px;
-  border-radius: 20px;
+  width: min(480px, 100%);
+  padding: 36px;
+  border-radius: var(--radius);
   text-align: center;
+  background: var(--surface);
+  backdrop-filter: var(--blur);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-strong);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.auth-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-strong);
 }
 
 .auth-title {
   font-size: 32px;
   font-weight: 800;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   color: var(--text);
 }
 
 .auth-subtitle {
   font-size: 16px;
-  color: var(--text-secondary);
-  margin-bottom: 30px;
+  color: var(--text-muted);
+  margin-bottom: 22px;
 }
 
 .auth-input {
   width: 100%;
-  padding: 14px;
-  margin-bottom: 16px;
-  border-radius: 12px;
-  background: var(--bg-secondary);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.65);
   border: 1px solid var(--border);
   color: var(--text);
   font-size: 15px;
+  transition: border var(--transition), box-shadow var(--transition), background var(--transition);
+}
+
+.auth-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.12);
+  background: #fff;
 }
 
 .auth-button {
   width: 100%;
   padding: 14px;
-  background: var(--accent);
-  color: black;
-  font-weight: bold;
+  background: linear-gradient(135deg, #0a84ff, #3fa7ff);
+  color: #fff;
+  font-weight: 700;
   font-size: 16px;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius);
   cursor: pointer;
-  margin-top: 10px;
+  margin-top: 12px;
+  box-shadow: var(--accent-glow);
+  transition: transform var(--transition), box-shadow var(--transition), filter var(--transition);
+}
+
+.auth-button:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-strong), var(--accent-glow);
+  filter: brightness(1.02);
+}
+
+.auth-button:active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-soft);
 }
 
 .auth-link {
@@ -54,18 +87,38 @@
   cursor: pointer;
   color: var(--accent);
   font-size: 15px;
+  transition: color var(--transition), opacity var(--transition);
+}
+
+.auth-link:hover {
+  color: #005fcc;
+  opacity: 0.85;
 }
 
 .auth-footer {
   margin-top: 20px;
   font-size: 14px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 .auth-footer span {
   color: var(--accent);
   cursor: pointer;
-  font-weight: bold;
+  font-weight: 700;
+  transition: color var(--transition);
+}
+
+.auth-footer span:hover {
+  color: #005fcc;
+}
+
+.auth-status {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 214, 10, 0.1);
+  border: 1px solid rgba(255, 214, 10, 0.2);
+  color: var(--text);
+  margin-bottom: 12px;
 }
 
 .admin-table {
