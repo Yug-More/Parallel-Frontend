@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
-import logo from "../assets/parallel-logo.svg";
+import logo from "../assets/parallel-logo.png";
 import "./Sidebar.css";
 import { listRooms, createRoom } from "../lib/tasksApi";
 
