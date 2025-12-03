@@ -2,3 +2,37 @@
   opacity: 0.6;
   text-decoration: line-through;
 }
+
+.dashboard-container {
+  display: grid;
+  grid-template-columns: 260px 1fr 1fr;
+  gap: 12px;
+  height: 100vh;
+  padding: 12px;
+}
+
+.dashboard-container.collapsed {
+  grid-template-columns: 80px 1fr 1fr;
+}
+
+.dashboard-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  font-size: 16px;
+}
+
+.sidebar-toggle-shell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar-toggle {
+  border: 1px solid var(--border);
+  background: var(--panel-glass);
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
