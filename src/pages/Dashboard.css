@@ -5,7 +5,7 @@
 
 .dashboard-container {
   display: grid;
-  grid-template-columns: 260px 1fr 280px; /* ← Fixed 280px for right panel */
+  grid-template-columns: 260px 1fr 280px;
   gap: 12px;
   height: 100vh;
   padding: 12px;
@@ -50,4 +50,66 @@
   padding: 8px 10px;
   border-radius: 8px;
   cursor: pointer;
+}
+
+.split-resizer {
+  width: 6px;
+  cursor: col-resize;
+  background: rgba(0,0,0,0.04);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  transition: background var(--transition);
+}
+
+.split-resizer:hover {
+  background: rgba(0,0,0,0.08);
+}
+
+.dashboard-right-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.dashboard-right-wrapper.collapsed {
+  width: 12px;
+}
+
+.right-tab {
+  position: absolute;
+  top: 50%;
+  right: -6px;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 60px;
+  border: 1px solid var(--border);
+  border-radius: 12px 0 0 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.right-tab:hover {
+  transform: translateY(-50%) translateX(-2px);
+  box-shadow: var(--shadow-strong);
+}
+
+.right-collapse {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.right-collapse:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-strong);
 }
