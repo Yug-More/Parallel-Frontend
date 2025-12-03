@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import "./Dashboard.css";
 import Sidebar from "../components/Sidebar";
 import ChatPanel from "../components/ChatPanel";
@@ -7,8 +8,10 @@ import TeamPanel from "../components/TeamPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
 import NotificationsPanel from "../components/NotificationsPanel";
-import { fetchTeam } from "../lib/tasksApi";
+import { fetchTeam, updateInboxTask } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
+import Intelligence from "./Intelligence";
+import SettingsPage from "./SettingsPage";
 
 // ----- Small helper views -----
 
@@ -63,7 +66,7 @@ function TeamView({ user, statuses, liveLog }) {
   );
 }
 
-function InboxView({ inbox }) {
+function InboxView({ inbox, onTogglePin }) {
   return (
     <div className="chat-wrapper glass">
       <div className="panel-head">
@@ -75,11 +78,51 @@ function InboxView({ inbox }) {
       {inbox.length === 0 && <p className="subhead">No tasks yet.</p>}
       <div className="inbox-list">
         {inbox.map((task) => (
-          <div className="inbox-item" key={task.id}>
-            <div className="inbox-title">{task.content}</div>
+          <div className={`inbox-item ${task.status === "done" ? "done" : ""}`} key={task.id}>
+            <div className="inbox-title">
+              {task.content}
+              {task.pinned && (
+                <span className="status-pill subtle" style={{ marginLeft: 8 }}>
+                  Pinned
+                </span>
+              )}
+              {Array.isArray(task.tags) && task.tags.includes("auto") && (
+                <span className="status-pill subtle" style={{ marginLeft: 8 }}>
+                  Auto
+                </span>
+              )}
+              {Array.isArray(task.tags) && task.tags.includes("self-reminder") && (
+                <span className="status-pill subtle" style={{ marginLeft: 8 }}>
+                  Self reminder
+                </span>
+              )}
+              {task.room_name && (
+                <span className="status-pill subtle" style={{ marginLeft: 8 }}>
+                  From {task.room_name}
+                </span>
+              )}
+            </div>
             <div className="inbox-meta">
               <span>{task.status}</span>
               {task.priority && <span>{task.priority}</span>}
+              <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
+                <button
+                  className="btn"
+                  style={{ padding: "4px 8px" }}
+                  onClick={() => onTogglePin(task)}
+                >
+                  {task.pinned ? "Unpin" : "Pin"}
+                </button>
+                {task.status !== "done" && (
+                  <button
+                    className="btn"
+                    style={{ padding: "4px 8px" }}
+                    onClick={() => onTogglePin(task, true)}
+                  >
+                    Mark done
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         ))}
@@ -95,6 +138,7 @@ function IdeView() {
 // ----- Main dashboard -----
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const [liveLog, setLiveLog] = useState([]);
 
   // User / auth
@@ -110,7 +154,12 @@ export default function Dashboard() {
 
   // UI state
   const [activeTool, setActiveTool] = useState("Team");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
+  );
+  const [rightRatio, setRightRatio] = useState(0.35); // fraction for right panel
+  const containerRef = useRef(null);
+  const [dragging, setDragging] = useState(false);
 
   // Activity / team / inbox
   const [activityLog, setActivityLog] = useState([]);
@@ -163,11 +212,13 @@ export default function Dashboard() {
         });
         if (res.ok) {
           const data = await res.json();
+          console.log("🔍 /api/me response:", data); // DEBUG - you can remove this later
           setUser({
             id: data.id,
             name: data.name || data.email || "You",
             email: data.email,
             role: data.role,
+            is_platform_admin: data.is_platform_admin,  // ✅ ADD THIS
           });
           setUserError("");
         } else {
@@ -365,6 +416,30 @@ export default function Dashboard() {
     }
   };
 
+  const togglePin = async (task, markDone = false) => {
+    if (!user?.id || !task?.id) return;
+    try {
+      const payload = markDone
+        ? { status: "done" }
+        : { pinned: !task.pinned };
+      const updated = await updateInboxTask(user.id, task.id, payload);
+      setInbox((prev) =>
+        prev.map((t) =>
+          t.id === task.id
+            ? {
+                ...t,
+                pinned:
+                  updated?.pinned ?? (markDone ? t.pinned : !task.pinned),
+                status: updated?.status || (markDone ? "done" : t.status),
+              }
+            : t
+        )
+      );
+    } catch (err) {
+      console.error("Failed to toggle pin", err);
+    }
+  };
+
   // --- Right-hand panel routing ---
   const renderRight = () => {
     if (activeTool === "Manager") return <Manager currentUser={user} />;
@@ -377,7 +452,8 @@ export default function Dashboard() {
         </>
       );
 
-    if (activeTool === "Inbox") return <InboxView inbox={inbox} />;
+    if (activeTool === "Inbox")
+      return <InboxView inbox={inbox} onTogglePin={togglePin} />;
 
     if (activeTool === "IDE") return <IdeView />;
 
@@ -391,9 +467,56 @@ export default function Dashboard() {
     );
   };
 
-  const containerClass = sidebarOpen
-    ? "dashboard-container"
-    : "dashboard-container collapsed";
+  useEffect(() => {
+    localStorage.setItem("sidebarCollapsed", JSON.stringify(sidebarCollapsed));
+  }, [sidebarCollapsed]);
+
+  const location = useLocation();
+  const isIntelligence = location.pathname.startsWith("/app/intelligence");
+  const isSettings = location.pathname.startsWith("/app/settings");
+
+  useEffect(() => {
+    if (isIntelligence || isSettings) {
+      setActiveTool("");
+    }
+  }, [isIntelligence, isSettings]);
+
+  useEffect(() => {
+    const move = (e) => {
+      if (!dragging || !containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const sidebarWidth = sidebarCollapsed ? 80 : 260;
+      const usable = rect.width - sidebarWidth;
+      const x = e.clientX - rect.left - sidebarWidth;
+      const ratio = Math.min(Math.max(x / usable, 0.2), 0.6);
+      setRightRatio(1 - ratio);
+    };
+    const up = () => setDragging(false);
+    if (dragging) {
+      window.addEventListener("mousemove", move);
+      window.addEventListener("mouseup", up);
+    }
+    return () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+    };
+  }, [dragging, sidebarCollapsed]);
+
+  const handleNavSelect = (label) => {
+    setActiveTool(label);
+    if (isIntelligence || isSettings) {
+      navigate("/app");
+    }
+  };
+
+  const sidebarWidth = sidebarCollapsed ? "80px" : "260px";
+  const chatFraction = 1 - rightRatio;
+  const containerStyle = {
+    gridTemplateColumns: `${sidebarWidth} ${chatFraction}fr ${rightRatio}fr`,
+  };
+  const containerClass = sidebarCollapsed
+    ? "dashboard-container collapsed"
+    : "dashboard-container";
 
   // ----- Top-level loading / error guards -----
 
@@ -428,37 +551,46 @@ export default function Dashboard() {
   // ----- Main layout -----
 
   return (
-    <div className={containerClass}>
-      {sidebarOpen ? (
-        <Sidebar
-          active={activeTool}
-          onSelect={setActiveTool}
-          onToggle={() => setSidebarOpen(false)}
-          onLogout={handleLogout}
-          currentRoomId={roomId}
-          onRoomSelect={setSelectedRoomId}
-          currentUser={user}
-        />
-      ) : (
-        <div className="sidebar-toggle-shell">
-          <button
-            className="sidebar-toggle"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Expand sidebar"
-          >
-            ‹›
-          </button>
-        </div>
-      )}
+    <div className={containerClass} style={containerStyle} ref={containerRef}>
+      <Sidebar
+        active={activeTool}
+        onSelect={handleNavSelect}
+        onToggle={() => setSidebarCollapsed((c) => !c)}
+        onLogout={handleLogout}
+        currentRoomId={roomId}
+        onRoomSelect={setSelectedRoomId}
+        currentUser={user}
+        collapsed={sidebarCollapsed}
+        onCollapseToggle={(next) =>
+          setSidebarCollapsed((c) =>
+            typeof next === "boolean" ? next : !c
+          )
+        }
+      />
 
-      {activeTool === "Manager" ? (
+      {isIntelligence ? (
+        <div style={{ gridColumn: "span 2", width: "100%", padding: 12 }}>
+          <Intelligence />
+        </div>
+      ) : isSettings ? (
+        <div style={{ gridColumn: "span 2", width: "100%", padding: 12 }}>
+          <SettingsPage />
+        </div>
+      ) : activeTool === "Manager" ? (
         <div style={{ gridColumn: "span 2", width: "100%" }}>
           <Manager currentUser={user} />
         </div>
       ) : (
         <>
           <ChatPanel user={user} roomId={roomId} />
-          {renderRight()}
+          {!isIntelligence && !isSettings && (
+            <div
+              className="split-resizer"
+              onMouseDown={() => setDragging(true)}
+              title="Drag to resize"
+            />
+          )}
+          {!isIntelligence && !isSettings && renderRight()}
         </>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import "./TeamPanel.css";
 
 const statusColor = {
@@ -17,10 +17,19 @@ export default function TeamPanel({ user = { name: "You" }, statuses = [] }) {
 
   const [hovered, setHovered] = useState(null);
   const [hoverTimer, setHoverTimer] = useState(null);
+  const [drawerPos, setDrawerPos] = useState({ top: 0, left: 0 });
+  const memberRefs = useRef({});
 
-  const startHover = (member) => {
+  const startHover = (member, event) => {
     if (hoverTimer) clearTimeout(hoverTimer);
-    const timer = setTimeout(() => setHovered(member), 500);
+    const timer = setTimeout(() => {
+      const rect = event.currentTarget.getBoundingClientRect();
+      setDrawerPos({
+        top: rect.top,
+        left: rect.right + 12,
+      });
+      setHovered(member);
+    }, 500);
     setHoverTimer(timer);
   };
 
@@ -42,7 +51,8 @@ export default function TeamPanel({ user = { name: "You" }, statuses = [] }) {
           <div
             className="team-member"
             key={m.name}
-            onMouseEnter={() => startHover(m)}
+            ref={(el) => (memberRefs.current[m.name] = el)}
+            onMouseEnter={(e) => startHover(m, e)}
             onMouseLeave={endHover}
           >
             <div className={`status-dot ${statusColor[m.state] || "idle"}`} />
@@ -55,6 +65,10 @@ export default function TeamPanel({ user = { name: "You" }, statuses = [] }) {
 
       <div
         className={`activity-drawer ${hovered ? "open" : ""}`}
+        style={{
+          top: `${drawerPos.top}px`,
+          left: `${drawerPos.left}px`,
+        }}
         onMouseEnter={() => hovered && setHovered(hovered)}
         onMouseLeave={endHover}
       >

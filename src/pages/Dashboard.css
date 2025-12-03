@@ -5,14 +5,29 @@
 
 .dashboard-container {
   display: grid;
-  grid-template-columns: 260px 1fr 1fr;
+  grid-template-columns: 260px 1fr 320px;
   gap: 12px;
   height: 100vh;
   padding: 12px;
+  overflow: hidden; /* ← KEY: Prevent scrolling */
 }
 
 .dashboard-container.collapsed {
-  grid-template-columns: 80px 1fr 1fr;
+  grid-template-columns: 80px 1fr 320px;
+}
+
+.dashboard-main {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0; /* ← KEY: Allow flex children to shrink */
+}
+
+.dashboard-right {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
 }
 
 .dashboard-loading {
