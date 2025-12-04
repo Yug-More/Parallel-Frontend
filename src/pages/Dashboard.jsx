@@ -489,13 +489,6 @@ export default function Dashboard() {
       rightCollapsed ? "0px" : `${rightRatio}fr`
     }`,
   };
-  const sidebarWidth = sidebarCollapsed ? "80px" : "260px";
-  const chatFraction = rightCollapsed ? 1 : 1 - rightRatio;
-  const containerStyle = {
-    gridTemplateColumns: `${sidebarWidth} ${chatFraction}fr ${
-      rightCollapsed ? "0px" : `${rightRatio}fr`
-    }`,
-  };
 
   if (loadingUser) {
     return <div className="dashboard-loading">Loading your workspace…</div>;
