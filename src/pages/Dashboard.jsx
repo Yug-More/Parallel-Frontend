@@ -161,6 +161,7 @@ export default function Dashboard() {
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const containerRef = useRef(null);
   const [dragging, setDragging] = useState(false);
+  const rightCollapseTimer = useRef(null);
 
   // Activity / team / inbox
   const [activityLog, setActivityLog] = useState([]);
@@ -472,6 +473,12 @@ export default function Dashboard() {
     };
   }, [dragging, sidebarCollapsed, rightCollapsed]);
 
+  useEffect(() => {
+    return () => {
+      if (rightCollapseTimer.current) clearTimeout(rightCollapseTimer.current);
+    };
+  }, []);
+
   const handleNavSelect = (label) => {
     setActiveTool(label);
     if (isIntelligence || isSettings) {
@@ -486,7 +493,7 @@ export default function Dashboard() {
   const chatFraction = rightCollapsed ? 1 : 1 - rightRatio;
   const containerStyle = {
     gridTemplateColumns: `${sidebarWidth} ${chatFraction}fr ${
-      rightCollapsed ? "0px" : `${rightRatio}fr`
+      rightCollapsed ? "16px" : `${rightRatio}fr`
     }`,
   };
 
@@ -573,9 +580,14 @@ export default function Dashboard() {
                 }
               }}
               onMouseLeave={() => {
-                setRightCollapsed(true);
-                setLastRightRatio(rightRatio || 0.35);
-                setRightRatio(0);
+                if (rightCollapseTimer.current) {
+                  clearTimeout(rightCollapseTimer.current);
+                }
+                rightCollapseTimer.current = setTimeout(() => {
+                  setRightCollapsed(true);
+                  setLastRightRatio(rightRatio || 0.35);
+                  setRightRatio(0);
+                }, 250);
               }}
             >
               {rightCollapsed ? (

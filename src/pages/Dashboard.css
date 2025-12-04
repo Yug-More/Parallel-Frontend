@@ -10,6 +10,7 @@
   height: 100vh;
   padding: 12px;
   overflow: hidden;
+  transition: grid-template-columns var(--transition);
 }
 
 .dashboard-container.collapsed {
@@ -70,6 +71,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  transition: width var(--transition);
 }
 
 .dashboard-right-wrapper.collapsed {
