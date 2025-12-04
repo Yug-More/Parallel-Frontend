@@ -572,18 +572,16 @@ export default function Dashboard() {
                   setRightRatio(lastRightRatio);
                 }
               }}
+              onMouseLeave={() => {
+                setRightCollapsed(true);
+                setLastRightRatio(rightRatio || 0.35);
+                setRightRatio(0);
+              }}
             >
               {rightCollapsed ? (
-                <button
-                  className="right-tab"
-                  title="Expand panel"
-                  onClick={() => {
-                    setRightCollapsed(false);
-                    setRightRatio(lastRightRatio || 0.35);
-                  }}
-                >
+                <div className="right-tab" title="Expand panel">
                   ‹
-                </button>
+                </div>
               ) : (
                 <>
                   <div
@@ -592,17 +590,6 @@ export default function Dashboard() {
                     title="Drag to resize"
                   />
                   {renderRight()}
-                  <button
-                    className="right-collapse"
-                    title="Collapse panel"
-                    onClick={() => {
-                      setRightCollapsed(true);
-                      setLastRightRatio(rightRatio);
-                      setRightRatio(0);
-                    }}
-                  >
-                    ›
-                  </button>
                 </>
               )}
             </div>

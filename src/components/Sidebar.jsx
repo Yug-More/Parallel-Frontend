@@ -85,13 +85,6 @@ export default function Sidebar({
           >
             <img src={logo} alt="Parallel Logo" className="sidebar-logo" />
           </button>
-          <button
-            className="sidebar-btn ghost collapse"
-            onClick={onCollapseToggle}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? "›" : "‹"}
-          </button>
         </div>
 
         <div className="sidebar-scroll">
@@ -240,10 +233,6 @@ export default function Sidebar({
 
       <div className="sidebar-bottom">
         <ThemeToggle collapsed={collapsed} />
-        <button className="sidebar-btn ghost collapse" onClick={onToggle} title="Collapse">
-          <span role="img" aria-label="collapse">📁</span>
-          <span className="nav-text">Collapse</span>
-        </button>
         <button className="sidebar-btn ghost" onClick={onLogout} title="Logout">
           <span role="img" aria-label="logout">🚪</span>
           <span className="nav-text">Logout</span>
