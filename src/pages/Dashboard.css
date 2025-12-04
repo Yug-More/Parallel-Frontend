@@ -66,6 +66,34 @@
   background: rgba(0,0,0,0.08);
 }
 
+.chat-style-switch {
+  display: inline-flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.chat-style-pill {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.chat-style-pill input {
+  display: none;
+}
+
+.chat-style-pill.active {
+  border-color: var(--accent);
+  box-shadow: var(--accent-glow);
+}
+
 .dashboard-right-wrapper {
   position: relative;
   display: flex;
@@ -75,16 +103,16 @@
 }
 
 .dashboard-right-wrapper.collapsed {
-  width: 12px;
+  width: 24px;
 }
 
 .right-tab {
   position: absolute;
   top: 50%;
-  right: -6px;
+  right: -8px;
   transform: translateY(-50%);
-  width: 18px;
-  height: 60px;
+  width: 22px;
+  height: 66px;
   border: 1px solid var(--border);
   border-radius: 12px 0 0 12px;
   background: var(--surface);

@@ -4,6 +4,7 @@ import "./Dashboard.css";
 import Sidebar from "../components/Sidebar";
 import ChatPanel from "../components/ChatPanel";
 import SummaryPanel from "../components/SummaryPanel";
+import { useState } from "react";
 import TeamPanel from "../components/TeamPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
@@ -139,6 +140,7 @@ function IdeView() {
 export default function Dashboard() {
   const navigate = useNavigate();
   const [liveLog, setLiveLog] = useState([]);
+  const [chatStyle, setChatStyle] = useState("windowed"); // "windowed" | "glass" | "bare"
 
   // User / auth
   const [user, setUser] = useState(null);
@@ -493,7 +495,7 @@ export default function Dashboard() {
   const chatFraction = rightCollapsed ? 1 : 1 - rightRatio;
   const containerStyle = {
     gridTemplateColumns: `${sidebarWidth} ${chatFraction}fr ${
-      rightCollapsed ? "16px" : `${rightRatio}fr`
+      rightCollapsed ? "24px" : `${rightRatio}fr`
     }`,
   };
 
@@ -566,6 +568,38 @@ export default function Dashboard() {
       ) : (
         <>
           <div className="dashboard-main">
+            <div className="chat-style-switch">
+              <label className={`chat-style-pill ${chatStyle === "windowed" ? "active" : ""}`}>
+                <input
+                  type="radio"
+                  name="chatStyle"
+                  value="windowed"
+                  checked={chatStyle === "windowed"}
+                  onChange={() => setChatStyle("windowed")}
+                />
+                Classic
+              </label>
+              <label className={`chat-style-pill ${chatStyle === "glass" ? "active" : ""}`}>
+                <input
+                  type="radio"
+                  name="chatStyle"
+                  value="glass"
+                  checked={chatStyle === "glass"}
+                  onChange={() => setChatStyle("glass")}
+                />
+                Glass
+              </label>
+              <label className={`chat-style-pill ${chatStyle === "bare" ? "active" : ""}`}>
+                <input
+                  type="radio"
+                  name="chatStyle"
+                  value="bare"
+                  checked={chatStyle === "bare"}
+                  onChange={() => setChatStyle("bare")}
+                />
+                Minimal
+              </label>
+            </div>
             <ChatPanel user={user} roomId={roomId} />
           </div>
           {!isIntelligence && !isSettings && (
@@ -574,20 +608,25 @@ export default function Dashboard() {
                 rightCollapsed ? "collapsed" : ""
               }`}
               onMouseEnter={() => {
+                if (rightCollapseTimer.current) {
+                  clearTimeout(rightCollapseTimer.current);
+                  rightCollapseTimer.current = null;
+                }
                 if (rightCollapsed) {
                   setRightCollapsed(false);
-                  setRightRatio(lastRightRatio);
+                  setRightRatio(lastRightRatio || 0.35);
                 }
               }}
               onMouseLeave={() => {
                 if (rightCollapseTimer.current) {
                   clearTimeout(rightCollapseTimer.current);
+                  rightCollapseTimer.current = null;
                 }
                 rightCollapseTimer.current = setTimeout(() => {
                   setRightCollapsed(true);
-                  setLastRightRatio(rightRatio || 0.35);
+                  setLastRightRatio(rightRatio || lastRightRatio || 0.35);
                   setRightRatio(0);
-                }, 250);
+                }, 400);
               }}
             >
               {rightCollapsed ? (
