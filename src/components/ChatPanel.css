@@ -2,12 +2,12 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  min-height: calc(100vh - 48px);
+  min-height: calc(100vh - 120px);
   padding: 20px;
-  border-radius: var(--radius);
-  background: var(--panel-glass);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  border: none;
+  box-shadow: none;
   min-width: 0;
 }
 
@@ -18,7 +18,7 @@
   flex-direction: column;
   gap: 12px;
   padding-right: 6px;
-  padding-bottom: 10px;
+  padding-bottom: 140px; /* leave room for sticky input */
 }
 
 .input-container {
@@ -26,9 +26,14 @@
   bottom: 0;
   display: flex;
   gap: 10px;
-  padding-top: 10px;
-  background: linear-gradient(180deg, transparent 0%, var(--panel-glass) 60%);
-  border-top: 1px solid var(--border);
+  padding: 12px;
+  margin-top: 8px;
+  background: var(--panel-strong);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: var(--blur);
+  z-index: 2;
   flex-wrap: wrap;
 }
 
@@ -76,12 +81,13 @@
 .chat-input {
   flex: 1;
   padding: 14px 16px;
-  border-radius: var(--radius);
-  background: var(--panel-glass);
+  border-radius: var(--radius-lg);
+  background: var(--card);
   border: 1px solid var(--border);
   font-size: 16px;
   outline: none;
   color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);
 }
 
 .chat-input:focus {
@@ -91,14 +97,24 @@
 
 .chat-send {
   padding: 12px 18px;
-  border-radius: var(--radius);
+  border-radius: 14px;
   background: linear-gradient(135deg, #00c4ff, #62e7ff);
   border: none;
   font-weight: 700;
   cursor: pointer;
   color: #000;
   min-width: 100px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-soft);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.chat-send:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-strong);
+}
+
+.chat-send:active {
+  transform: translateY(0);
 }
 
 @media (max-width: 1180px) {
@@ -108,7 +124,7 @@
 
   .input-container {
     position: static;
-    background: none;
-    border-top: none;
+    background: var(--panel-strong);
+    border-top: 1px solid var(--border);
   }
 }

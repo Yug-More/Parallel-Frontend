@@ -100,12 +100,12 @@
 
 .chat-container.chat-windowed .chat-wrapper {
   background: var(--card);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-soft);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-strong);
 }
 
 .chat-container.chat-glass .chat-wrapper {
-  background: var(--surface);
+  background: var(--panel-glass);
   border: 1px solid var(--border);
   backdrop-filter: var(--blur);
   box-shadow: var(--shadow-strong);
@@ -116,6 +116,16 @@
   border: none;
   box-shadow: none;
   backdrop-filter: none;
+  padding: 0;
+}
+
+.chat-container.chat-bare .chat-scroll {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.chat-container.chat-bare .input-container {
+  margin: 12px 0 0;
 }
 
 .dashboard-right-wrapper {
