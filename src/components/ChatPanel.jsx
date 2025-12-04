@@ -1,52 +1,47 @@
-import { useState, useMemo, useEffect } from "react";
+import { useMemo, useState, useEffect } from "react";
 import "./ChatPanel.css";
 import ChatBubble from "./ChatBubble";
 import { API_BASE_URL } from "../config";
 
-export default function ChatPanel({ user, roomId }) {
-  const [messages, setMessages] = useState([
-    { sender: "ai", text: `Hey ${user.name || "there"} — how can I help today?` },
-  ]);
+export default function ChatPanel({ user, roomId, chatId, initialMessages = [] }) {
+  const greeting = { sender: "ai", text: `Hey ${user?.name || "there"} — how can I help today?` };
+  const [messages, setMessages] = useState([greeting]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [status, setStatus] = useState("");
   const [roomError, setRoomError] = useState("");
 
-  // 🔥 New: update greeting when the user changes
+  // Replace history when chat changes
   useEffect(() => {
-    setMessages([
-      {
-        sender: "ai",
-        text: `Hey ${user.name || "there"} — how can I help today?`,
-      },
-    ]);
-  }, [user.name]);
+    if (!chatId && (!initialMessages || initialMessages.length === 0)) {
+      setMessages([greeting]);
+      return;
+    }
+    const mapped = Array.isArray(initialMessages)
+      ? initialMessages.map((m) => ({
+          sender: m.sender_name || m.sender || m.role || "agent",
+          text: m.content || m.text || "",
+          role: m.role,
+        }))
+      : [];
+    setMessages([greeting, ...mapped]);
+  }, [chatId, initialMessages, user?.name]);
 
   // If user isn't loaded yet, just show a placeholder
   if (!user) {
     return (
-      <div className="chat-wrapper glass">
+      <div className="chat-wrapper">
         <div className="status-bubble">Loading your workspace…</div>
       </div>
     );
   }
 
-  // 🔥 Update greeting when the *real* user arrives
-  useEffect(() => {
-    setMessages([
-      {
-        sender: "ai",
-        text: `Hey ${user.name || "there"} — how can I help today?`,
-      },
-    ]);
-  }, [user]);
-
   async function send() {
     if (!input.trim()) return;
 
-    if (!roomId) {
-      setRoomError("No room is available yet. Try again in a moment.");
-      setStatus("Waiting for room to be ready…");
+    if (!chatId && !roomId) {
+      setRoomError("No chat is available yet. Try again in a moment.");
+      setStatus("Waiting for chat to be ready…");
       return;
     }
 
@@ -57,7 +52,10 @@ export default function ChatPanel({ user, roomId }) {
 
     try {
       setStatus("Sending to backend...");
-      const res = await fetch(`${API_BASE_URL}/api/rooms/${roomId}/ask`, {
+      const target = chatId
+        ? `${API_BASE_URL}/api/chats/${chatId}/ask`
+        : `${API_BASE_URL}/api/rooms/${roomId}/ask`;
+      const res = await fetch(target, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -65,7 +63,9 @@ export default function ChatPanel({ user, roomId }) {
           user_id: user.id,
           user_name: user.name,
           content: userMessage.text,
-          mode: "team", // default team mode
+          chat_id: chatId || undefined,
+          room_id: roomId || undefined,
+          mode: "team",
         }),
       });
 
@@ -120,11 +120,14 @@ export default function ChatPanel({ user, roomId }) {
   );
 
   useEffect(() => {
-    if (!roomId || !user?.id) return;
+    if ((!roomId && !chatId) || !user?.id) return;
 
-    const url = `${API_BASE_URL}/api/events?room_id=${encodeURIComponent(
-      roomId
-    )}&user_id=${encodeURIComponent(user.id)}`;
+    const params = new URLSearchParams();
+    if (chatId) params.set("chat_id", chatId);
+    if (roomId) params.set("room_id", roomId);
+    params.set("user_id", user.id);
+
+    const url = `${API_BASE_URL}/api/events?${params.toString()}`;
 
     const source = new EventSource(url);
 
@@ -148,7 +151,7 @@ export default function ChatPanel({ user, roomId }) {
     };
 
     return () => source.close();
-  }, [formatStatus, roomId, user.id]);
+  }, [formatStatus, roomId, chatId, user.id]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -156,7 +159,7 @@ export default function ChatPanel({ user, roomId }) {
   };
 
   return (
-    <div className="chat-wrapper glass">
+    <div className="chat-wrapper">
       <div className="chat-scroll">
         {messages.map((m, i) => (
           <ChatBubble key={i} sender={m.sender} text={m.text} />
@@ -184,12 +187,12 @@ export default function ChatPanel({ user, roomId }) {
           placeholder="Ask Parallel OS..."
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          disabled={!roomId}
+          disabled={!chatId && !roomId}
         />
-        <button type="submit" className="chat-send" disabled={!roomId}>
+        <button type="submit" className="chat-send" disabled={!chatId && !roomId}>
           Send
         </button>
       </form>
     </div>
   );
-} 
+}

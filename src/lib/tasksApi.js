@@ -205,6 +205,37 @@ export async function getRoomMembers(roomId) {
   }
 }
 
+// ---- Room chats ----
+export async function listRoomChats(roomId) {
+  try {
+    return await j(`/rooms/${roomId}/chats`);
+  } catch (err) {
+    console.error("Failed to list room chats:", err);
+    return [];
+  }
+}
+
+export async function createRoomChat(roomId, name) {
+  try {
+    return await j(`/rooms/${roomId}/chats`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    });
+  } catch (err) {
+    console.error("Failed to create room chat:", err);
+    throw err;
+  }
+}
+
+export async function getChatMessages(chatId) {
+  try {
+    return await j(`/chats/${chatId}/messages`);
+  } catch (err) {
+    console.error("Failed to load chat messages:", err);
+    throw err;
+  }
+}
+
 // ---- Inbox ----
 export async function updateInboxTask(userId, taskId, payload) {
   try {

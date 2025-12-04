@@ -11,10 +11,11 @@ export default function Sidebar({
   onToggle = () => {},
   onLogout = () => {},
   currentRoomId = null,
-  onRoomSelect = () => {},
+  onRoomClick = () => {},
   currentUser = null,
   collapsed = false,
   onCollapseToggle = () => {},
+  openRoomId = null,
 }) {
   const isPlatformAdmin = currentUser?.is_platform_admin === true;
   const navItems = [
@@ -61,9 +62,8 @@ export default function Sidebar({
       setNewRoomName("");
       setCreatingRoom(false);
       
-      // Auto-switch to new room
-      onRoomSelect(newRoom.room_id);
-      onSelect("Chat");
+      // Auto-open drawer for new room
+      onRoomClick({ id: newRoom.room_id || newRoom.id, name: newRoom.room_name || newRoom.name });
     } catch (err) {
       console.error("Failed to create room:", err);
       alert("Failed to create room. Please try again.");
@@ -211,11 +211,10 @@ export default function Sidebar({
             {rooms.map((room) => (
               <button
                 key={room.id}
-                className={`chat-item ${currentRoomId === room.id ? "active" : ""}`}
+                className={`chat-item ${openRoomId === room.id ? "active" : ""}`}
                 type="button"
                 onClick={() => {
-                  onRoomSelect(room.id);
-                  onSelect("Chat");
+                  onRoomClick(room);
                 }}
               >
                 <span className="chat-title">{room.name}</span>
