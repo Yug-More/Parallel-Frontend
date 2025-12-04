@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import "./RoomDrawer.css";
 import {
   getRoomDetails,
@@ -21,33 +21,34 @@ export default function RoomDrawer({
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [newChatName, setNewChatName] = useState("");
+  const [contextCollapsed, setContextCollapsed] = useState(false);
   const backdropRef = useRef(null);
+
+  const loadAll = useCallback(async () => {
+    if (!roomId) return;
+    setLoading(true);
+    setError("");
+    try {
+      const [roomData, memberList, chatList] = await Promise.all([
+        getRoomDetails(roomId),
+        getRoomMembers(roomId),
+        listRoomChats(roomId),
+      ]);
+      setRoom(roomData || null);
+      setMembers(memberList || []);
+      setChats(chatList || []);
+    } catch (err) {
+      console.error("Failed to load room drawer data", err);
+      setError("Could not load room details");
+    } finally {
+      setLoading(false);
+    }
+  }, [roomId]);
 
   useEffect(() => {
     if (!isOpen || !roomId) return;
-    setLoading(true);
-    setError("");
-
-    const load = async () => {
-      try {
-        const [roomData, memberList, chatList] = await Promise.all([
-          getRoomDetails(roomId),
-          getRoomMembers(roomId),
-          listRoomChats(roomId),
-        ]);
-        setRoom(roomData || null);
-        setMembers(memberList || []);
-        setChats(chatList || []);
-      } catch (err) {
-        console.error("Failed to load room drawer data", err);
-        setError("Could not load room details");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    load();
-  }, [isOpen, roomId]);
+    loadAll();
+  }, [isOpen, roomId, loadAll]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -103,25 +104,54 @@ export default function RoomDrawer({
 
         {!loading && room && (
           <div className="room-context">
-            <div className="context-block">
-              <p className="label">Project summary</p>
-              <p className="context-text">{room.project_summary || "No summary yet."}</p>
-            </div>
-            <div className="context-block">
-              <p className="label">Memory</p>
-              <p className="context-text">{room.memory_summary || "No memory yet."}</p>
-            </div>
-            <div className="context-block">
-              <p className="label">Members</p>
-              <div className="member-chips">
-                {members.map((m) => (
-                  <span key={m.id || m.user_id} className="chip">
-                    {m.name || m.email || m.user_id}
-                  </span>
-                ))}
-                {members.length === 0 && <span className="context-text">No members listed.</span>}
+            <div className="room-context-head">
+              <div>
+                <p className="eyebrow">Room Context</p>
+                <h4>{room?.name || "Room"}</h4>
+              </div>
+              <div className="context-actions">
+                <button
+                  className="chip ghost"
+                  onClick={() => setContextCollapsed((v) => !v)}
+                >
+                  {contextCollapsed ? "Show" : "Hide"}
+                </button>
+                <button className="chip ghost" onClick={loadAll}>
+                  Refresh
+                </button>
               </div>
             </div>
+
+            {!contextCollapsed && (
+              <div className="context-body">
+                <div className="context-block">
+                  <p className="label">Project summary</p>
+                  <p className="context-text">{room.project_summary || "No summary yet."}</p>
+                </div>
+                <div className="context-block">
+                  <p className="label">Memory</p>
+                  <p className="context-text">{room.memory_summary || "No memory yet."}</p>
+                </div>
+                <div className="context-block">
+                  <p className="label">Members</p>
+                  <div className="member-chips">
+                    {members.map((m) => (
+                      <span key={m.id || m.user_id} className="chip">
+                        {m.name || m.email || m.user_id}
+                        {m.role_in_room || m.role ? (
+                          <span className="chip-role">
+                            {m.role_in_room || m.role}
+                          </span>
+                        ) : null}
+                      </span>
+                    ))}
+                    {members.length === 0 && (
+                      <span className="context-text">No members listed.</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
