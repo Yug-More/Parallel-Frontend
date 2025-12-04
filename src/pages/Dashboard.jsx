@@ -648,12 +648,20 @@ export default function Dashboard() {
                   setRightCollapsed(true);
                   setLastRightRatio(rightRatio || lastRightRatio || 0.35);
                   setRightRatio(0);
-                }, 400);
+                }, 150);
               }}
               onWheel={handleRightScroll}
             >
               {rightCollapsed ? (
-                <div className="right-tab" title="Expand panel">
+                <div
+                  className="right-tab"
+                  title="Expand panel"
+                  onMouseDown={() => {
+                    setRightCollapsed(false);
+                    setRightRatio(lastRightRatio || 0.35);
+                    setDragging(true);
+                  }}
+                >
                   ‹
                 </div>
               ) : (

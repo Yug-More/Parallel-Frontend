@@ -24,6 +24,15 @@
   min-height: 0;
 }
 
+.dashboard-main .chat-container {
+  flex: 1;
+  display: flex;
+}
+
+.dashboard-main .chat-container .chat-wrapper {
+  flex: 1;
+}
+
 .dashboard-right {
   display: flex;
   flex-direction: column;

@@ -2,7 +2,8 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  min-height: calc(100vh - 120px);
+  min-height: 0;
+  height: 100%;
   padding: 20px;
   border-radius: var(--radius-lg);
   background: transparent;
@@ -18,7 +19,7 @@
   flex-direction: column;
   gap: 12px;
   padding-right: 6px;
-  padding-bottom: 140px; /* leave room for sticky input */
+  padding-bottom: 110px; /* leave room for sticky input */
 }
 
 .input-container {
