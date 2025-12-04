@@ -4,7 +4,6 @@ import "./Dashboard.css";
 import Sidebar from "../components/Sidebar";
 import ChatPanel from "../components/ChatPanel";
 import SummaryPanel from "../components/SummaryPanel";
-import { useState } from "react";
 import TeamPanel from "../components/TeamPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
@@ -164,6 +163,7 @@ export default function Dashboard() {
   const containerRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const rightCollapseTimer = useRef(null);
+  const rightScrollTimer = useRef(null);
 
   // Activity / team / inbox
   const [activityLog, setActivityLog] = useState([]);
@@ -499,6 +499,26 @@ export default function Dashboard() {
     }`,
   };
 
+  const rightSections = ["Team", "Inbox", "IDE", "Summary"];
+  const handleRightScroll = (e) => {
+    if (rightCollapsed || isIntelligence || isSettings) return;
+    if (rightScrollTimer.current) {
+      return;
+    }
+    const dir = e.deltaY > 0 ? 1 : -1;
+    const idx = rightSections.indexOf(activeTool);
+    const nextIdx = Math.min(
+      rightSections.length - 1,
+      Math.max(0, idx + dir)
+    );
+    if (nextIdx !== idx) {
+      setActiveTool(rightSections[nextIdx]);
+    }
+    rightScrollTimer.current = setTimeout(() => {
+      rightScrollTimer.current = null;
+    }, 300);
+  };
+
   if (loadingUser) {
     return <div className="dashboard-loading">Loading your workspace…</div>;
   }
@@ -600,7 +620,9 @@ export default function Dashboard() {
                 Minimal
               </label>
             </div>
-            <ChatPanel user={user} roomId={roomId} />
+            <div className={`chat-container chat-${chatStyle}`}>
+              <ChatPanel user={user} roomId={roomId} />
+            </div>
           </div>
           {!isIntelligence && !isSettings && (
             <div
@@ -628,6 +650,7 @@ export default function Dashboard() {
                   setRightRatio(0);
                 }, 400);
               }}
+              onWheel={handleRightScroll}
             >
               {rightCollapsed ? (
                 <div className="right-tab" title="Expand panel">

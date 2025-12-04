@@ -94,6 +94,30 @@
   box-shadow: var(--accent-glow);
 }
 
+.chat-container .chat-wrapper {
+  transition: background var(--transition), border var(--transition), box-shadow var(--transition), backdrop-filter var(--transition);
+}
+
+.chat-container.chat-windowed .chat-wrapper {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.chat-container.chat-glass .chat-wrapper {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-strong);
+}
+
+.chat-container.chat-bare .chat-wrapper {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
 .dashboard-right-wrapper {
   position: relative;
   display: flex;
