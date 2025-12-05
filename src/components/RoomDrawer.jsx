@@ -66,18 +66,106 @@ export default function RoomDrawer({
   };
 
   const handleCreateChat = async () => {
-    if (!newChatName.trim()) return;
+    const trimmedName = newChatName.trim();
+    
+    // Log initial state
+    console.group("🔵 [CREATE CHAT] Starting");
+    console.log("Room ID:", roomId);
+    console.log('Chat name (raw):', `"${newChatName}"`);
+    console.log('Chat name (trimmed):', `"${trimmedName}"`);
+    console.log("Current chats count:", chats.length);
+    console.groupEnd();
+    
+    // Validation
+    if (!trimmedName) {
+      console.error("❌ [CREATE CHAT] Empty chat name, aborting");
+      setError("Chat name cannot be empty");
+      return;
+    }
+    
+    if (!roomId) {
+      console.error("❌ [CREATE CHAT] No room ID, aborting");
+      setError("No room selected");
+      return;
+    }
+    
     try {
       setCreating(true);
-      const chat = await createRoomChat(roomId, newChatName.trim());
-      setChats((prev) => [chat, ...prev]);
+      setError("");
+      
+      console.group("🟡 [CREATE CHAT] Calling API");
+      console.log("API URL:", `${API_BASE_URL}/api/rooms/${roomId}/chats`);
+      console.log("Payload:", { name: trimmedName });
+      
+      const chat = await createRoomChat(roomId, trimmedName);
+      
+      console.log("✅ API Response:", chat);
+      console.log("Response type:", typeof chat);
+      console.log("Response keys:", Object.keys(chat || {}));
+      console.groupEnd();
+      
+      // Validate response
+      if (!chat) {
+        console.error("❌ [CREATE CHAT] API returned null/undefined");
+        throw new Error("API returned empty response");
+      }
+      
+      // Extract chat ID with all possible field names
+      const chatId = chat.id || chat.chat_id || chat.uuid || chat.chatId;
+      
+      console.group("🟢 [CREATE CHAT] Processing response");
+      console.log("Chat object:", chat);
+      console.log("Extracted chat ID:", chatId);
+      console.log("Chat name:", chat.name);
+      console.log("Has id field?", "id" in chat);
+      console.log("Has chat_id field?", "chat_id" in chat);
+      console.log("Has uuid field?", "uuid" in chat);
+      console.groupEnd();
+      
+      if (!chatId) {
+        console.error("❌ [CREATE CHAT] No chat ID found in response");
+        console.error("Full response object:", JSON.stringify(chat, null, 2));
+        throw new Error("Created chat but missing ID in response");
+      }
+      
+      // Update local state
+      console.log("📝 [CREATE CHAT] Updating local state");
+      console.log("Adding chat to list (current count:", chats.length, ")");
+      setChats((prev) => {
+        const updated = [chat, ...prev];
+        console.log("New chats count:", updated.length);
+        return updated;
+      });
+      
       setNewChatName("");
-      setCreating(false);
-      onChatSelect(chat.id || chat.chat_id || chat.uuid);
+      console.log("✅ [CREATE CHAT] Cleared input field");
+      
+      // Select the new chat
+      console.log("📌 [CREATE CHAT] Selecting new chat:", chatId);
+      onChatSelect(chatId);
+      
+      // Close drawer
+      console.log("🚪 [CREATE CHAT] Closing drawer");
       onClose();
+      
+      setCreating(false);
+      console.log("✅ [CREATE CHAT] Complete!");
+      
     } catch (err) {
-      console.error("Failed to create chat", err);
-      setError("Could not create chat");
+      console.group("❌ [CREATE CHAT] ERROR");
+      console.error("Error object:", err);
+      console.error("Error message:", err.message);
+      console.error("Error name:", err.name);
+      
+      if (err.response) {
+        console.error("Response status:", err.response.status);
+        console.error("Response data:", err.response.data);
+      }
+      
+      console.error("Stack trace:", err.stack);
+      console.groupEnd();
+      
+      setError(`Failed to create chat: ${err.message}`);
       setCreating(false);
     }
   };
@@ -100,7 +188,21 @@ export default function RoomDrawer({
         </div>
 
         {loading && <div className="drawer-hint">Loading room…</div>}
-        {error && <div className="drawer-error">{error}</div>}
+        {error && (
+          <div
+            className="drawer-error"
+            style={{
+              padding: "8px",
+              background: "#fee",
+              border: "1px solid #c00",
+              borderRadius: "4px",
+              color: "#c00",
+              marginTop: "8px",
+            }}
+          >
+            ⚠️ {error}
+          </div>
+        )}
 
         {!loading && room && (
           <div className="room-context">
@@ -171,8 +273,15 @@ export default function RoomDrawer({
                 onChange={(e) => setNewChatName(e.target.value)}
                 placeholder="New chat name"
               />
-              <button className="btn primary" onClick={handleCreateChat} disabled={creating}>
-                Create
+              <button
+                className="btn primary"
+                onClick={() => {
+                  console.log("🖱️ CREATE BUTTON CLICKED");
+                  handleCreateChat();
+                }}
+                disabled={creating || !newChatName.trim()}
+              >
+                {creating ? "Creating..." : "Create"}
               </button>
             </div>
           )}
