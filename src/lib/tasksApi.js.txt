@@ -1,4 +1,4 @@
-// Simple API adapter for tasks + team info
+// Simple API adapter for tasks + team info + rooms + memberships
 import { API_BASE_URL } from "../config";
 
 // Always use backend (manager features)
@@ -14,11 +14,7 @@ async function j(path, opts = {}) {
 
 // ---- Team ----
 export async function fetchTeam() {
-  // Try backend; fall back to mock list
   try {
-    // Example backend ideas:
-    // - GET /team  -> [{id, name, roles: ['Coordinator'], status:'active'}]
-    // - or GET /users
     const data = await j(`/team`);
     return data?.members || [];
   } catch {
@@ -34,7 +30,6 @@ export async function fetchTeam() {
 // ---- Tasks ----
 export async function listTasks() {
   try {
-    // Example: GET /tasks -> [{id, title, description, assignee_id, status}]
     const data = await j(`/tasks`);
     return data || [];
   } catch {
@@ -44,8 +39,6 @@ export async function listTasks() {
 
 export async function createTask({ title, description, assignee_id }) {
   try {
-    // Example: POST /tasks
-    // body: {title, description, assignee_id}
     return await j(`/tasks`, {
       method: "POST",
       body: JSON.stringify({ title, description, assignee_id }),
@@ -65,7 +58,6 @@ export async function createTask({ title, description, assignee_id }) {
 
 export async function updateTaskStatus(taskId, status) {
   try {
-    // Example: PATCH /tasks/{id} body:{status}
     return await j(`/tasks/${taskId}`, {
       method: "PATCH",
       body: JSON.stringify({ status }),
@@ -85,7 +77,6 @@ export async function updateUserRole(userId, role) {
 // ---- Notifications (assignee inbox) ----
 export async function listMyNotifications(userId) {
   try {
-    // Example: GET /users/{id}/notifications
     const data = await j(`/users/${userId}/notifications`);
     return data || [];
   } catch {
@@ -95,7 +86,6 @@ export async function listMyNotifications(userId) {
 
 export async function pushTaskNotification({ assignee_id, task }) {
   try {
-    // Example: POST /users/{id}/notifications
     await j(`/users/${assignee_id}/notifications`, {
       method: "POST",
       body: JSON.stringify({
@@ -107,5 +97,225 @@ export async function pushTaskNotification({ assignee_id, task }) {
     });
   } catch {
     // no-op if backend not ready
+  }
+}
+
+// ---- Rooms ----
+export async function listRooms() {
+  try {
+    const data = await j(`/rooms`);
+    return data || [];
+  } catch (err) {
+    console.error("Failed to list rooms:", err);
+    return [];
+  }
+}
+
+export async function createRoom(roomName) {
+  try {
+    const data = await j(`/rooms`, {
+      method: "POST",
+      body: JSON.stringify({ room_name: roomName }),
+    });
+    return data;
+  } catch (err) {
+    console.error("Failed to create room:", err);
+    throw err;
+  }
+}
+
+export async function deleteRoom(roomId) {
+  try {
+    await j(`/rooms/${roomId}`, {
+      method: "DELETE",
+    });
+    return true;
+  } catch (err) {
+    console.error("Failed to delete room:", err);
+    throw err;
+  }
+}
+
+export async function getRoomDetails(roomId) {
+  try {
+    const data = await j(`/rooms/${roomId}`);
+    return data;
+  } catch (err) {
+    console.error("Failed to get room details:", err);
+    throw err;
+  } // adasa
+}
+
+// ---- Room Membership ----
+export async function getUserRooms(userId) {
+  try {
+    return await j(`/users/${userId}/rooms`);
+  } catch (err) {
+    console.error("Failed to get user rooms:", err);
+    return [];
+  }
+}
+
+export async function updateUserRooms(userId, roomIds) {
+  try {
+    return await j(`/users/${userId}/rooms`, {
+      method: "PUT",
+      body: JSON.stringify({ room_ids: roomIds }),
+    });
+  } catch (err) {
+    console.error("Failed to update user rooms:", err);
+    throw err;
+  }
+}
+
+export async function addRoomMember(roomId, userId, roleInRoom = null) {
+  try {
+    return await j(`/rooms/${roomId}/members`, {
+      method: "POST",
+      body: JSON.stringify({
+        room_id: roomId,
+        user_id: userId,
+        role_in_room: roleInRoom,
+      }),
+    });
+  } catch (err) {
+    console.error("Failed to add room member:", err);
+    throw err;
+  }
+}
+
+export async function removeRoomMember(roomId, userId) {
+  try {
+    await j(`/rooms/${roomId}/members/${userId}`, {
+      method: "DELETE",
+    });
+    return true;
+  } catch (err) {
+    console.error("Failed to remove room member:", err);
+    throw err;
+  }
+}
+
+export async function getRoomMembers(roomId) {
+  try {
+    return await j(`/rooms/${roomId}/members`);
+  } catch (err) {
+    console.error("Failed to get room members:", err);
+    return [];
+  }
+}
+
+// ---- Room chats ----
+export async function listRoomChats(roomId) {
+  try {
+    return await j(`/rooms/${roomId}/chats`);
+  } catch (err) {
+    console.error("Failed to list room chats:", err);
+    return [];
+  }
+}
+
+export async function createRoomChat(roomId, name) {
+  try {
+    return await j(`/rooms/${roomId}/chats`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    });
+  } catch (err) {
+    console.error("Failed to create room chat:", err);
+    throw err;
+  }
+}
+
+export async function getChatMessages(chatId) {
+  try {
+    return await j(`/chats/${chatId}/messages`);
+  } catch (err) {
+    console.error("Failed to load chat messages:", err);
+    throw err;
+  }
+}
+
+// ---- Inbox ----
+export async function updateInboxTask(userId, taskId, payload) {
+  try {
+    return await j(`/users/${userId}/inbox/${taskId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    console.error("Failed to update inbox task:", err);
+    throw err;
+  }
+}
+
+// ---- Org + admin helpers ----
+export async function joinOrganization(inviteCode) {
+  try {
+    return await j(`/org/join`, {
+      method: "POST",
+      body: JSON.stringify({ invite_code: inviteCode }),
+    });
+  } catch (err) {
+    console.error("Failed to join organization:", err);
+    throw err;
+  }
+}
+
+export async function createOrganization(name) {
+  try {
+    return await j(`/admin/orgs/create`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    });
+  } catch (err) {
+    console.error("Failed to create organization:", err);
+    throw err;
+  }
+}
+
+export async function listOrganizations() {
+  try {
+    return await j(`/admin/orgs`);
+  } catch (err) {
+    console.error("Failed to list organizations:", err);
+    return [];
+  }
+}
+
+// ---- Integrations ----
+export async function getIntegrationsStatus() {
+  try {
+    return await j(`/integrations/status`);
+  } catch (err) {
+    console.error("Failed to load integrations status:", err);
+    throw err;
+  }
+}
+
+export async function disconnectIntegration(provider) {
+  const map = {
+    gmail: "/integrations/google_gmail",
+    calendar: "/integrations/google_calendar",
+  };
+  const path = map[provider];
+  if (!path) throw new Error("Unknown provider");
+
+  try {
+    return await j(path, { method: "DELETE" });
+  } catch (err) {
+    console.error(`Failed to disconnect ${provider}:`, err);
+    throw err;
+  }
+}
+
+// ---- Daily brief ----
+export async function fetchDailyBrief(force = false) {
+  const qs = force ? "?force=true" : "";
+  try {
+    return await j(`/brief/daily${qs}`);
+  } catch (err) {
+    console.error("Failed to fetch daily brief:", err);
+    throw err;
   }
 }
