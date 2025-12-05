@@ -20,7 +20,8 @@ export default function RoomDrawer({
   const [chats, setChats] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [showForm, setShowForm] = useState(false); // controls visibility of the form
+  const [creating, setCreating] = useState(false); // in-flight API status
   const [newChatName, setNewChatName] = useState("");
   const [contextCollapsed, setContextCollapsed] = useState(false);
   const backdropRef = useRef(null);
@@ -67,115 +68,47 @@ export default function RoomDrawer({
   };
 
   const handleCreateChat = async () => {
+    const trimmedName = newChatName.trim();
+
+    console.log("🔵 [CREATE CHAT] Starting");
+    console.log("Chat name:", trimmedName);
+    console.log("Room ID:", roomId);
+
+    if (!trimmedName) {
+      setError("Chat name cannot be empty");
+      return;
+    }
+
+    if (!roomId) {
+      setError("No room selected");
+      return;
+    }
+
+    setCreating(true);
+    setError("");
+
     try {
-      console.log("🔵 [handleCreateChat] ENTERED FUNCTION");
-      const trimmedName = newChatName.trim();
-      console.log("🔵 [handleCreateChat] trimmedName:", `"${trimmedName}"`);
-      
-      // Log initial state
-      console.group("🔵 [CREATE CHAT] Starting");
-      console.log("Room ID:", roomId);
-      console.log('Chat name (raw):', `"${newChatName}"`);
-      console.log('Chat name (trimmed):', `"${trimmedName}"`);
-      console.log("Current chats count:", chats.length);
-      console.groupEnd();
-      
-      // Validation
-      if (!trimmedName) {
-        console.error("❌ [CREATE CHAT] Empty chat name, aborting");
-        setError("Chat name cannot be empty");
-        return;
-      }
-      
-      if (!roomId) {
-        console.error("❌ [CREATE CHAT] No room ID, aborting");
-        setError("No room selected");
-        return;
-      }
-      
-      try {
-        setCreating(true);
-        setError("");
-        
-        console.group("🟡 [CREATE CHAT] Calling API");
-        console.log("API URL:", `${API_BASE_URL}/api/rooms/${roomId}/chats`);
-        console.log("Payload:", { name: trimmedName });
-        
-        const chat = await createRoomChat(roomId, trimmedName);
-        
-        console.log("✅ API Response:", chat);
-        console.log("Response type:", typeof chat);
-        console.log("Response keys:", Object.keys(chat || {}));
-        console.groupEnd();
-        
-        // Validate response
-        if (!chat) {
-          console.error("❌ [CREATE CHAT] API returned null/undefined");
-          throw new Error("API returned empty response");
-        }
-        
-        // Extract chat ID with all possible field names
-        const chatId = chat.id || chat.chat_id || chat.uuid || chat.chatId;
-        
-        console.group("🟢 [CREATE CHAT] Processing response");
-        console.log("Chat object:", chat);
-        console.log("Extracted chat ID:", chatId);
-        console.log("Chat name:", chat.name);
-        console.log("Has id field?", "id" in chat);
-        console.log("Has chat_id field?", "chat_id" in chat);
-        console.log("Has uuid field?", "uuid" in chat);
-        console.groupEnd();
-        
-        if (!chatId) {
-          console.error("❌ [CREATE CHAT] No chat ID found in response");
-          console.error("Full response object:", JSON.stringify(chat, null, 2));
-          throw new Error("Created chat but missing ID in response");
-        }
-        
-        // Update local state
-        console.log("📝 [CREATE CHAT] Updating local state");
-        console.log("Adding chat to list (current count:", chats.length, ")");
-        setChats((prev) => {
-          const updated = [chat, ...prev];
-          console.log("New chats count:", updated.length);
-          return updated;
-        });
-        
+      console.log("🔷 [CREATE CHAT] Calling API");
+      const chat = await createRoomChat(roomId, trimmedName);
+      console.log("✅ [CREATE CHAT] Success:", chat);
+
+      setChats((prev) => [chat, ...prev]);
+
+      const chatId = chat.id || chat.chat_id || chat.uuid;
+      console.log("📌 [CREATE CHAT] Chat ID:", chatId);
+
+      if (chatId) {
+        setShowForm(false);
         setNewChatName("");
-        console.log("✅ [CREATE CHAT] Cleared input field");
-        
-        // Select the new chat
-        console.log("📌 [CREATE CHAT] Selecting new chat:", chatId);
         onChatSelect(chatId);
-        
-        // Close drawer
-        console.log("🚪 [CREATE CHAT] Closing drawer");
         onClose();
-        
-        setCreating(false);
-        console.log("✅ [CREATE CHAT] Complete!");
-        
-      } catch (err) {
-        console.group("❌ [CREATE CHAT] ERROR");
-        console.error("Error object:", err);
-        console.error("Error message:", err.message);
-        console.error("Error name:", err.name);
-        
-        if (err.response) {
-          console.error("Response status:", err.response.status);
-          console.error("Response data:", err.response.data);
-        }
-        
-        console.error("Stack trace:", err.stack);
-        console.groupEnd();
-        
-        setError(`Failed to create chat: ${err.message}`);
-        setCreating(false);
+      } else {
+        setError("Created chat but missing ID");
       }
     } catch (err) {
-      console.error("❌ [handleCreateChat] UNEXPECTED ERROR:", err);
-      console.error("Stack:", err.stack);
-      setError(`Unexpected error: ${err.message}`);
+      console.error("❌ [CREATE CHAT] Error:", err);
+      setError(`Failed: ${err.message}`);
+    } finally {
       setCreating(false);
     }
   };
@@ -279,12 +212,22 @@ export default function RoomDrawer({
         <div className="drawer-section">
           <div className="drawer-section-head">
             <h4>Chat instances</h4>
-            <button className="chip ghost" onClick={() => setCreating((v) => !v)}>
+            <button
+              className="chip ghost"
+              onClick={() => {
+                console.log("+ New clicked, toggling form");
+                setShowForm((v) => !v);
+                if (!showForm) {
+                  setNewChatName("");
+                  setError("");
+                }
+              }}
+            >
               + New
             </button>
           </div>
 
-          {creating && (
+          {showForm && (
             <div className="new-chat" onClick={() => console.log("Form div clicked")}>
               {console.log("Rendering new chat form, newChatName:", newChatName)}
               <input
@@ -296,24 +239,39 @@ export default function RoomDrawer({
                 }}
                 placeholder="New chat name"
                 onClick={() => console.log("Input clicked")}
+                autoFocus
               />
-              <button
-                className="btn primary"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  console.log("🖱️ CREATE BUTTON CLICKED");
-                  console.log("Button disabled?", creating || !newChatName.trim());
-                  console.log('newChatName:', `"${newChatName}"`);
-                  console.log("roomId:", roomId);
-                  console.log("creating state:", creating);
-                  handleCreateChat();
-                }}
-                disabled={creating || !newChatName.trim()}
-                type="button"
-              >
-                {creating ? "Creating..." : "Create"}
-              </button>
+              <div style={{ display: "flex", gap: "8px" }}>
+                <button
+                  className="btn primary"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    console.log("🖱️ CREATE BUTTON CLICKED");
+                    console.log("Button disabled?", creating || !newChatName.trim());
+                    console.log('newChatName:', `"${newChatName}"`);
+                    console.log("roomId:", roomId);
+                    console.log("creating state:", creating);
+                    handleCreateChat();
+                  }}
+                  disabled={creating || !newChatName.trim()}
+                  type="button"
+                >
+                  {creating ? "Creating..." : "Create"}
+                </button>
+                <button
+                  className="btn ghost"
+                  onClick={() => {
+                    setShowForm(false);
+                    setNewChatName("");
+                    setError("");
+                  }}
+                  disabled={creating}
+                  type="button"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           )}
 
