@@ -17,7 +17,7 @@ import RoomDrawer from "../components/RoomDrawer";
 // ----- Small helper views -----
 
 function TeamView({ user, statuses, liveLog }) {
-  const summarize = (text) => {
+  const summarize = (text) => { // a
     if (!text) return "thinking…";
     const cleaned = text.replace(/\s+/g, " ").trim();
     if (cleaned.length <= 100) return cleaned;
