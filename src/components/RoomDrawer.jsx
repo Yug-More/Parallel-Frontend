@@ -6,6 +6,7 @@ import {
   listRoomChats,
   createRoomChat,
 } from "../lib/tasksApi";
+import { API_BASE_URL } from "../config";
 
 export default function RoomDrawer({
   roomId,
@@ -58,14 +59,6 @@ export default function RoomDrawer({
     window.addEventListener("keydown", handleEsc);
     return () => window.removeEventListener("keydown", handleEsc);
   }, [isOpen, onClose]);
-  
-  console.log("[RoomDrawer] Component state:", {
-    roomId,
-    creating,
-    newChatName,
-    chatsCount: chats.length,
-    handleCreateChatDefined: typeof handleCreateChat === "function",
-  });
 
   const handleBackdropClick = (e) => {
     if (e.target === backdropRef.current) {
@@ -186,6 +179,15 @@ export default function RoomDrawer({
       setCreating(false);
     }
   };
+
+  // Debug state after handlers are defined
+  console.log("[RoomDrawer] Component state:", {
+    roomId,
+    creating,
+    newChatName,
+    chatsCount: chats.length,
+    handleCreateChatDefined: typeof handleCreateChat === "function",
+  });
 
   return (
     <div
