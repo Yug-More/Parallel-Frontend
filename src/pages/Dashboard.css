@@ -22,10 +22,9 @@
   flex-direction: column;
   overflow-y: auto; /* ← Allow scrolling in main area */
   min-height: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 8px;
+  background: transparent;
+  border: none;
+  padding: 0;
 }
 
 .dashboard-main .chat-container {
@@ -147,9 +146,8 @@
   flex-direction: column;
   height: 100%;
   transition: width var(--transition);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: transparent;
+  border: none;
 }
 
 .dashboard-right-wrapper.collapsed {
