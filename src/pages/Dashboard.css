@@ -6,7 +6,7 @@
 .dashboard-container {
   display: grid;
   grid-template-columns: 260px 1fr 280px;
-  gap: 12px;
+  gap: 10px;
   height: 100vh;
   padding: 12px;
   overflow: hidden;
@@ -22,6 +22,10 @@
   flex-direction: column;
   overflow-y: auto; /* ← Allow scrolling in main area */
   min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px;
 }
 
 .dashboard-main .chat-container {
@@ -143,6 +147,9 @@
   flex-direction: column;
   height: 100%;
   transition: width var(--transition);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .dashboard-right-wrapper.collapsed {
@@ -152,7 +159,7 @@
 .right-tab {
   position: absolute;
   top: 50%;
-  right: 0;
+  right: -10px;
   transform: translateY(-50%);
   width: 26px;
   height: 72px;
