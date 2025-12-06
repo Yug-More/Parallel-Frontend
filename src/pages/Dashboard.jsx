@@ -280,7 +280,6 @@ export default function Dashboard() {
   useEffect(() => {
     console.group("📨 [LOAD MESSAGES] Chat selection changed");
     console.log("Selected chat ID:", selectedChatId);
-    console.log("Selected room ID:", selectedRoomId);
 
     if (!selectedChatId) {
       console.log("No chat selected, clearing messages");
@@ -317,7 +316,7 @@ export default function Dashboard() {
 
     loadMessages();
     console.groupEnd();
-  }, [selectedChatId, selectedRoomId]);
+  }, [selectedChatId]);
 
   useEffect(() => {
     if (!user) return;
