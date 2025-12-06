@@ -33,21 +33,34 @@ export default function ChatPanel({
 
   // Replace history when chat changes
   useEffect(() => {
-    console.log("[ChatPanel] Initial messages received:", initialMessages?.length || 0);
+    console.log(
+      "[ChatPanel] Messages update - chatId:",
+      chatId,
+      "messages:",
+      initialMessages?.length || 0
+    );
+
+    if (!chatId) {
+      // No chat selected - show greeting
+      console.log("[ChatPanel] No chat selected, showing greeting");
+      setMessagesAndNotify([greeting], false);
+      return;
+    }
 
     if (Array.isArray(initialMessages) && initialMessages.length > 0) {
+      // Map server format to UI format
       const mapped = initialMessages.map((m) => ({
         sender: m.sender_name || m.sender || m.role || "agent",
         text: m.content || m.text || "",
         role: m.role,
       }));
+      console.log("[ChatPanel] Setting", mapped.length, "messages");
       setMessagesAndNotify(mapped, false);
-    } else if (!chatId) {
-      // Only show greeting if no chat selected
-      setMessagesAndNotify([greeting], false);
+    } else {
+      // Chat selected but no messages loaded yet - keep current state
+      console.log("[ChatPanel] Waiting for messages to load");
     }
-    // Don't clear messages if we're waiting for them to load
-  }, [chatId, initialMessages, setMessagesAndNotify]);
+  }, [chatId, initialMessages, greeting, setMessagesAndNotify]);
 
   // If user isn't loaded yet, just show a placeholder
   if (!user) {
