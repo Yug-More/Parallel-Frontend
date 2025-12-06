@@ -267,10 +267,13 @@ export async function createRoomChat(roomId, name) {
 }
 
 export async function getChatMessages(chatId) {
+  console.log("[API] getChatMessages:", chatId);
   try {
-    return await j(`/chats/${chatId}/messages`);
+    const data = await j(`/chats/${chatId}/messages`);
+    console.log("[API] getChatMessages response:", data);
+    return data;
   } catch (err) {
-    console.error("Failed to load chat messages:", err);
+    console.error("[API] getChatMessages failed:", err);
     throw err;
   }
 }

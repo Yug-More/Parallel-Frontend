@@ -278,25 +278,46 @@ export default function Dashboard() {
   }, [user]);
 
   useEffect(() => {
+    console.group("📨 [LOAD MESSAGES] Chat selection changed");
+    console.log("Selected chat ID:", selectedChatId);
+    console.log("Selected room ID:", selectedRoomId);
+
     if (!selectedChatId) {
+      console.log("No chat selected, clearing messages");
+      console.groupEnd();
       setChatMessages([]);
       return;
     }
-    const loadChat = async () => {
+
+    const loadMessages = async () => {
       try {
         setLoadingChat(true);
         setChatError("");
-        const msgs = await getChatMessages(selectedChatId);
-        setChatMessages(msgs || []);
+
+        console.log("🔷 Calling getChatMessages...");
+        const data = await getChatMessages(selectedChatId);
+
+        console.log("✅ Messages loaded:", data);
+        console.log("Message count:", data?.length || 0);
+        if (data && data.length > 0) {
+          console.log("First message:", data[0]);
+          console.log("Last message:", data[data.length - 1]);
+        }
+
+        setChatMessages(data || []);
       } catch (err) {
-        console.error("Failed to load chat messages", err);
-        setChatError("Could not load chat messages.");
+        console.error("❌ Failed to load messages:", err);
+        console.error("Error details:", err.message);
+        setChatError(`Failed to load messages: ${err.message}`);
+        setChatMessages([]);
       } finally {
         setLoadingChat(false);
       }
     };
-    loadChat();
-  }, [selectedChatId]);
+
+    loadMessages();
+    console.groupEnd();
+  }, [selectedChatId, selectedRoomId]);
 
   useEffect(() => {
     if (!user) return;
@@ -675,19 +696,37 @@ export default function Dashboard() {
                 {chatError}
               </div>
             )}
-            {loadingChat && (
-              <div className="status-bubble" style={{ marginBottom: 10 }}>
-                Loading chat…
-              </div>
-            )}
             <div className={`chat-container chat-${chatStyle}`}>
               <ChatPanel
                 user={user}
                 roomId={selectedRoomId || roomId}
                 chatId={selectedChatId}
                 initialMessages={chatMessages}
+                onMessagesUpdate={(newMessages) => {
+                  console.log("Messages updated:", newMessages.length);
+                  setChatMessages(newMessages);
+                }}
               />
             </div>
+            {loadingChat && (
+              <div style={{ padding: "20px", textAlign: "center" }}>
+                Loading messages...
+              </div>
+            )}
+            {!loadingChat &&
+              chatMessages.length === 0 &&
+              selectedChatId &&
+              !chatError && (
+                <div
+                  style={{
+                    padding: "20px",
+                    textAlign: "center",
+                    color: "var(--text-muted)",
+                  }}
+                >
+                  No messages yet. Start the conversation!
+                </div>
+              )}
           </div>
           {!isIntelligence && !isSettings && (
             <div

@@ -1,31 +1,56 @@
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useCallback } from "react";
 import "./ChatPanel.css";
 import ChatBubble from "./ChatBubble";
 import { API_BASE_URL } from "../config";
 
-export default function ChatPanel({ user, roomId, chatId, initialMessages = [] }) {
+export default function ChatPanel({
+  user,
+  roomId,
+  chatId,
+  initialMessages = [],
+  onMessagesUpdate = null,
+}) {
   const greeting = { sender: "ai", text: `Hey ${user?.name || "there"} — how can I help today?` };
-  const [messages, setMessages] = useState([greeting]);
+  const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [status, setStatus] = useState("");
   const [roomError, setRoomError] = useState("");
 
+  const setMessagesAndNotify = useCallback(
+    (updater, notify = true) => {
+      setMessages((prev) => {
+        const nextValue = typeof updater === "function" ? updater(prev) : updater;
+        const next = nextValue ?? [];
+        if (notify && typeof onMessagesUpdate === "function") {
+          onMessagesUpdate(next);
+        }
+        return next;
+      });
+    },
+    [onMessagesUpdate]
+  );
+
   // Replace history when chat changes
   useEffect(() => {
-    if (!chatId && (!initialMessages || initialMessages.length === 0)) {
-      setMessages([greeting]);
+    console.log("[ChatPanel] Initial messages received:", initialMessages?.length || 0);
+
+    if (Array.isArray(initialMessages) && initialMessages.length > 0) {
+      const mapped = initialMessages.map((m) => ({
+        sender: m.sender_name || m.sender || m.role || "agent",
+        text: m.content || m.text || "",
+        role: m.role,
+      }));
+      setMessagesAndNotify(mapped, false);
       return;
     }
-    const mapped = Array.isArray(initialMessages)
-      ? initialMessages.map((m) => ({
-          sender: m.sender_name || m.sender || m.role || "agent",
-          text: m.content || m.text || "",
-          role: m.role,
-        }))
-      : [];
-    setMessages([greeting, ...mapped]);
-  }, [chatId, initialMessages, user?.name]);
+
+    if (!chatId) {
+      setMessagesAndNotify([greeting], false);
+    } else {
+      setMessagesAndNotify([], false);
+    }
+  }, [chatId, greeting, initialMessages, setMessagesAndNotify]);
 
   // If user isn't loaded yet, just show a placeholder
   if (!user) {
@@ -46,7 +71,7 @@ export default function ChatPanel({ user, roomId, chatId, initialMessages = [] }
     }
 
     const userMessage = { sender: "user", text: input };
-    setMessages((prev) => [...prev, userMessage]);
+    setMessagesAndNotify((prev) => [...prev, userMessage]);
     setInput("");
     setTyping(true);
 
@@ -91,14 +116,14 @@ export default function ChatPanel({ user, roomId, chatId, initialMessages = [] }
       const lastAssistant = reversed.find((m) => m.role === "assistant");
       const assistantMsg = coordinator || lastAssistant;
 
-      setMessages((prev) => [
+      setMessagesAndNotify((prev) => [
         ...prev,
         assistantMsg || { sender: "agent", text: "Okay, noted.", role: "assistant" },
       ]);
       setStatus("");
     } catch (err) {
       setStatus(`Error: ${err?.message || "Request failed"}`);
-      setMessages((prev) => [
+      setMessagesAndNotify((prev) => [
         ...prev,
         { sender: "ai", text: "Something went wrong. Try again." },
       ]);
