@@ -8,7 +8,7 @@ import TeamPanel from "../components/TeamPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
 import NotificationsPanel from "../components/NotificationsPanel";
-import { fetchTeam, updateInboxTask, getChatMessages } from "../lib/tasksApi";
+import { fetchTeam, updateInboxTask, getChatMessages, listRoomChats } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
 import SettingsPage from "./SettingsPage";
@@ -165,6 +165,7 @@ export default function Dashboard() {
   const [dragging, setDragging] = useState(false);
   const rightCollapseTimer = useRef(null);
   const rightScrollTimer = useRef(null);
+  const messagesEffectInitial = useRef(true);
 
   // Activity / team / inbox
   const [activityLog, setActivityLog] = useState([]);
@@ -278,13 +279,15 @@ export default function Dashboard() {
   }, [user]);
 
   useEffect(() => {
-    console.group("📨 [LOAD MESSAGES] Chat selection changed");
-    console.log("Selected chat ID:", selectedChatId);
+    console.group("📨 [LOAD MESSAGES] Effect triggered");
+    console.log("selectedChatId:", selectedChatId);
+    console.log("Is this initial mount?", messagesEffectInitial.current);
 
     if (!selectedChatId) {
       console.log("No chat selected, clearing messages");
       console.groupEnd();
       setChatMessages([]);
+      messagesEffectInitial.current = false;
       return;
     }
 
@@ -316,7 +319,40 @@ export default function Dashboard() {
 
     loadMessages();
     console.groupEnd();
-  }, [selectedChatId]);
+    messagesEffectInitial.current = false;
+  }, [selectedChatId, messagesEffectInitial]);
+
+  useEffect(() => {
+    if (selectedChatId || !roomId) return;
+
+    let cancelled = false;
+    const autoSelectChat = async () => {
+      try {
+        console.group("📨 [AUTOSELECT CHAT] No chat selected on load");
+        console.log("Room ID:", roomId);
+        const chats = await listRoomChats(roomId);
+        console.log("Chats fetched:", chats?.length || 0);
+        const first = Array.isArray(chats) ? chats[0] : null;
+        const firstId = first?.id || first?.chat_id || first?.uuid;
+        if (firstId && !cancelled) {
+          console.log("Selecting first chat:", firstId);
+          setSelectedChatId(firstId);
+        } else {
+          console.log("No chats available to auto-select");
+        }
+      } catch (err) {
+        console.error("Failed to auto-select chat", err);
+      } finally {
+        console.groupEnd();
+      }
+    };
+
+    autoSelectChat();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [roomId, selectedChatId]);
 
   useEffect(() => {
     if (!user) return;
