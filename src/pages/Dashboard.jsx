@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./Dashboard.css";
 import Sidebar from "../components/Sidebar";
@@ -176,7 +176,7 @@ export default function Dashboard() {
   const [selectedRoomId, setSelectedRoomId] = useState(null);
   const [roomDrawerOpen, setRoomDrawerOpen] = useState(false);
   const [selectedChatId, setSelectedChatId] = useState(null);
-  const [chatMessages, setChatMessages] = useState([]);
+  const [messagesByChat, setMessagesByChat] = useState({});
   const [loadingChat, setLoadingChat] = useState(false);
   const [chatError, setChatError] = useState("");
 
@@ -286,7 +286,7 @@ export default function Dashboard() {
     if (!selectedChatId) {
       console.log("No chat selected, clearing messages");
       console.groupEnd();
-      setChatMessages([]);
+      setMessagesByChat({});
       messagesEffectInitial.current = false;
       return;
     }
@@ -295,6 +295,11 @@ export default function Dashboard() {
       try {
         setLoadingChat(true);
         setChatError("");
+        // Clear current chat slot while loading to avoid bleed
+        setMessagesByChat((prev) => ({
+          ...prev,
+          [selectedChatId]: [],
+        }));
 
         console.log("🔷 Calling getChatMessages...");
         const data = await getChatMessages(selectedChatId);
@@ -306,12 +311,18 @@ export default function Dashboard() {
           console.log("Last message:", data[data.length - 1]);
         }
 
-        setChatMessages(data || []);
+        setMessagesByChat((prev) => ({
+          ...prev,
+          [selectedChatId]: data || [],
+        }));
       } catch (err) {
         console.error("❌ Failed to load messages:", err);
         console.error("Error details:", err.message);
         setChatError(`Failed to load messages: ${err.message}`);
-        setChatMessages([]);
+        setMessagesByChat((prev) => ({
+          ...prev,
+          [selectedChatId]: [],
+        }));
       } finally {
         setLoadingChat(false);
       }
@@ -320,7 +331,7 @@ export default function Dashboard() {
     loadMessages();
     console.groupEnd();
     messagesEffectInitial.current = false;
-  }, [selectedChatId, messagesEffectInitial]);
+  }, [selectedChatId]);
 
   useEffect(() => {
     if (selectedChatId || !roomId) return;
@@ -596,6 +607,22 @@ export default function Dashboard() {
     }`,
   };
 
+  const currentMessages = selectedChatId
+    ? messagesByChat[selectedChatId] || []
+    : [];
+
+  const handleMessagesUpdate = useCallback(
+    (newMessages) => {
+      if (!selectedChatId) return;
+      console.log("Messages updated:", (newMessages || []).length);
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [selectedChatId]: newMessages || [],
+      }));
+    },
+    [selectedChatId]
+  );
+
   const rightSections = ["Team", "Inbox", "IDE", "Summary"];
   const handleRightScroll = (e) => {
     if (rightCollapsed || isIntelligence || isSettings) return;
@@ -736,11 +763,8 @@ export default function Dashboard() {
                 user={user}
                 roomId={selectedRoomId || roomId}
                 chatId={selectedChatId}
-                initialMessages={chatMessages}
-                onMessagesUpdate={(newMessages) => {
-                  console.log("Messages updated:", newMessages.length);
-                  setChatMessages(newMessages);
-                }}
+                initialMessages={currentMessages}
+                onMessagesUpdate={handleMessagesUpdate}
               />
             </div>
             {loadingChat && (
@@ -749,7 +773,7 @@ export default function Dashboard() {
               </div>
             )}
             {!loadingChat &&
-              chatMessages.length === 0 &&
+              currentMessages.length === 0 &&
               selectedChatId &&
               !chatError && (
                 <div

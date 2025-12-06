@@ -10,7 +10,13 @@ export default function ChatPanel({
   initialMessages = [],
   onMessagesUpdate = null,
 }) {
-  const greeting = { sender: "ai", text: `Hey ${user?.name || "there"} — how can I help today?` };
+  const greeting = useMemo(
+    () => ({
+      sender: "ai",
+      text: `Hey ${user?.name || "there"} — how can I help today?`,
+    }),
+    [user?.name]
+  );
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
