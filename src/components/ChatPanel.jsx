@@ -54,18 +54,31 @@ export default function ChatPanel({
     }
 
     if (Array.isArray(initialMessages) && initialMessages.length > 0) {
-      console.log("[ChatPanel] Loading", initialMessages.length, "messages for chat", chatId);
+      console.log('[ChatPanel] Loading', initialMessages.length, 'messages for chat', chatId);
+      
+      // Filter to only current user's conversation
+      const filtered = initialMessages.filter((m) => {
+        // Show all assistant messages
+        if (m.role === 'assistant' || m.role === 'system') return true;
+        
+        // For user messages, only show current user's
+        if (m.role === 'user') {
+          const userId = m.sender_id?.replace('user:', '');
+          return userId === user?.id;
+        }
+        
+        return false;
+      });
+      
+      console.log('[ChatPanel] Filtered to', filtered.length, 'messages for user', user?.id);
+      
       // Map server format to UI format
-      // const mapped = initialMessages.map((m) => ({
-      //   sender: m.sender_name || m.sender || m.role || "agent",
-      //   text: m.content || m.text || "",
-      //   role: m.role,
-      // }));
-      const mapped = initialMessages.map((m) => ({
-        sender: m.role === 'user' ? 'user' : 'ai',  // Use role to determine sender
+      const mapped = filtered.map((m) => ({
+        sender: m.role === 'user' ? 'user' : 'ai',
         text: m.content || m.text || '',
         role: m.role,
       }));
+      
       setMessagesAndNotify(mapped, false);
     } else {
       // Chat selected but no messages yet - CLEAR to show loading state
