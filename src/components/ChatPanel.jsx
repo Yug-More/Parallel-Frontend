@@ -56,9 +56,14 @@ export default function ChatPanel({
     if (Array.isArray(initialMessages) && initialMessages.length > 0) {
       console.log("[ChatPanel] Loading", initialMessages.length, "messages for chat", chatId);
       // Map server format to UI format
+      // const mapped = initialMessages.map((m) => ({
+      //   sender: m.sender_name || m.sender || m.role || "agent",
+      //   text: m.content || m.text || "",
+      //   role: m.role,
+      // }));
       const mapped = initialMessages.map((m) => ({
-        sender: m.sender_name || m.sender || m.role || "agent",
-        text: m.content || m.text || "",
+        sender: m.role === 'user' ? 'user' : 'ai',  // Use role to determine sender
+        text: m.content || m.text || '',
         role: m.role,
       }));
       setMessagesAndNotify(mapped, false);
