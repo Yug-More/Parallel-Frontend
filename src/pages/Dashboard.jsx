@@ -398,10 +398,26 @@ export default function Dashboard() {
     };
     setActivityLog((prev) => [entry, ...prev].slice(0, 6));
 
-    const baseMembers = teamMembers.length ? teamMembers : [user];
+    const roomMembers =
+      (Array.isArray(roomData?.members) && roomData.members.length > 0
+        ? roomData.members
+        : teamMembers.length > 0
+        ? teamMembers
+        : [user]
+      ).filter(Boolean);
 
-    const statuses = baseMembers.map((m) => {
-      const isSelf = m.id === user.id;
+    const seen = new Set();
+    const uniqueMembers = [];
+    for (const m of roomMembers) {
+      const key = m.id || m.user_id || m.userId || m.email || m.name;
+      if (key && seen.has(key)) continue;
+      if (key) seen.add(key);
+      uniqueMembers.push(m);
+    }
+
+    const statuses = uniqueMembers.map((m) => {
+      const memberId = m.id || m.user_id || m.userId;
+      const isSelf = memberId && memberId === user.id;
       const displayName = m.name || m.email || "Teammate";
       const primaryRole =
         (Array.isArray(m.roles) && m.roles[0]) || m.role || "Teammate";
@@ -414,7 +430,7 @@ export default function Dashboard() {
     });
 
     setTeamStatuses(statuses);
-  }, [activeTool, user, teamMembers]);
+  }, [activeTool, user, teamMembers, roomData]);
 
   useEffect(() => {
     if (!roomId) return;
