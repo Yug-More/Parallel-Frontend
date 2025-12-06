@@ -278,31 +278,23 @@ export default function Dashboard() {
     return () => clearInterval(id);
   }, [user]);
 
-  useEffect(() => {
-    console.group("📨 [LOAD MESSAGES] Effect triggered");
-    console.log("selectedChatId:", selectedChatId);
-    console.log("Is this initial mount?", messagesEffectInitial.current);
-
-    if (!selectedChatId) {
-      console.log("No chat selected, clearing messages");
-      console.groupEnd();
-      setMessagesByChat({});
-      messagesEffectInitial.current = false;
-      return;
-    }
-
-    const loadMessages = async () => {
+  const loadMessagesForChat = useCallback(
+    async (chatId) => {
+      if (!chatId) return;
+      console.group("📨 [LOAD MESSAGES] Fetching history");
+      console.log("chatId:", chatId);
+      console.log("Is this initial mount?", messagesEffectInitial.current);
       try {
         setLoadingChat(true);
         setChatError("");
         // Clear current chat slot while loading to avoid bleed
         setMessagesByChat((prev) => ({
           ...prev,
-          [selectedChatId]: [],
+          [chatId]: [],
         }));
 
         console.log("🔷 Calling getChatMessages...");
-        const data = await getChatMessages(selectedChatId);
+        const data = await getChatMessages(chatId);
 
         console.log("✅ Messages loaded:", data);
         console.log("Message count:", data?.length || 0);
@@ -313,7 +305,7 @@ export default function Dashboard() {
 
         setMessagesByChat((prev) => ({
           ...prev,
-          [selectedChatId]: data || [],
+          [chatId]: data || [],
         }));
       } catch (err) {
         console.error("❌ Failed to load messages:", err);
@@ -321,17 +313,30 @@ export default function Dashboard() {
         setChatError(`Failed to load messages: ${err.message}`);
         setMessagesByChat((prev) => ({
           ...prev,
-          [selectedChatId]: [],
+          [chatId]: [],
         }));
       } finally {
         setLoadingChat(false);
+        console.groupEnd();
+        messagesEffectInitial.current = false;
       }
-    };
+    },
+    []
+  );
 
-    loadMessages();
-    console.groupEnd();
-    messagesEffectInitial.current = false;
-  }, [selectedChatId]);
+  useEffect(() => {
+    if (!selectedChatId) {
+      console.group("📨 [LOAD MESSAGES] Effect triggered");
+      console.log("selectedChatId:", selectedChatId);
+      console.log("No chat selected, clearing messages");
+      console.groupEnd();
+      setMessagesByChat({});
+      messagesEffectInitial.current = false;
+      return;
+    }
+
+    loadMessagesForChat(selectedChatId);
+  }, [selectedChatId, loadMessagesForChat]);
 
   useEffect(() => {
     if (selectedChatId || !roomId) return;
@@ -348,6 +353,8 @@ export default function Dashboard() {
         if (firstId && !cancelled) {
           console.log("Selecting first chat:", firstId);
           setSelectedChatId(firstId);
+          // Fetch immediately so backend sees the request even before effect reruns
+          await loadMessagesForChat(firstId);
         } else {
           console.log("No chats available to auto-select");
         }
@@ -363,7 +370,7 @@ export default function Dashboard() {
     return () => {
       cancelled = true;
     };
-  }, [roomId, selectedChatId]);
+  }, [roomId, selectedChatId, loadMessagesForChat]);
 
   useEffect(() => {
     if (!user) return;
