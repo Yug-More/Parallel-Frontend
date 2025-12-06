@@ -297,15 +297,17 @@ export default function Dashboard() {
         const data = await getChatMessages(chatId);
 
         console.log("✅ Messages loaded:", data);
-        console.log("Message count:", data?.length || 0);
-        if (data && data.length > 0) {
-          console.log("First message:", data[0]);
-          console.log("Last message:", data[data.length - 1]);
+        // FIX: Backend returns {chat: {...}, messages: [...]}
+        const messages = data?.messages || [];
+        console.log("Message count:", messages.length);
+        if (messages.length > 0) {
+          console.log("First message:", messages[0]);
+          console.log("Last message:", messages[messages.length - 1]);
         }
 
         setMessagesByChat((prev) => ({
           ...prev,
-          [chatId]: data || [],
+          [chatId]: messages,
         }));
       } catch (err) {
         console.error("❌ Failed to load messages:", err);
