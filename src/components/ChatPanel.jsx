@@ -42,15 +42,12 @@ export default function ChatPanel({
         role: m.role,
       }));
       setMessagesAndNotify(mapped, false);
-      return;
-    }
-
-    if (!chatId) {
+    } else if (!chatId) {
+      // Only show greeting if no chat selected
       setMessagesAndNotify([greeting], false);
-    } else {
-      setMessagesAndNotify([], false);
     }
-  }, [chatId, greeting, initialMessages, setMessagesAndNotify]);
+    // Don't clear messages if we're waiting for them to load
+  }, [chatId, initialMessages, setMessagesAndNotify]);
 
   // If user isn't loaded yet, just show a placeholder
   if (!user) {

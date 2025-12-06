@@ -3,13 +3,30 @@ import { API_BASE_URL } from "../config";
 
 // Always use backend (manager features)
 async function j(path, opts = {}) {
-  const res = await fetch(`${API_BASE_URL}/api${path}`, {
+  const url = `${API_BASE_URL}/api${path}`;
+  console.log(`[API] ${opts.method || "GET"} ${url}`);
+
+  const res = await fetch(url, {
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     ...opts,
   });
-  if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
-  return res.status === 204 ? null : res.json();
+  console.log(`[API] Response status: ${res.status} ${res.statusText}`);
+
+  if (!res.ok) {
+    const errorText = await res.text().catch(() => res.statusText);
+    console.error(`[API] Error response: ${errorText}`);
+    throw new Error(`${res.status}: ${errorText}`);
+  }
+
+  if (res.status === 204) {
+    console.log("[API] No content (204)");
+    return null;
+  }
+
+  const data = await res.json();
+  console.log("[API] Response data:", data);
+  return data;
 }
 
 // ---- Team ----
@@ -216,22 +233,47 @@ export async function listRoomChats(roomId) {
 }
 
 export async function createRoomChat(roomId, name) {
+  console.group("🔷 [API] createRoomChat");
+  console.log("Room ID:", roomId);
+  console.log("Chat name:", name);
+  console.log("API Base URL:", API_BASE_URL);
+
+  const url = `${API_BASE_URL}/api/rooms/${roomId}/chats`;
+  console.log("Full URL:", url);
+
+  const payload = { name };
+  console.log("Payload:", JSON.stringify(payload, null, 2));
+
   try {
-    return await j(`/rooms/${roomId}/chats`, {
+    const response = await j(`/rooms/${roomId}/chats`, {
       method: "POST",
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(payload),
     });
+
+    console.log("✅ API Success");
+    console.log("Response:", response);
+    console.log("Response type:", typeof response);
+    console.log("Response keys:", Object.keys(response || {}));
+    console.groupEnd();
+
+    return response;
   } catch (err) {
-    console.error("Failed to create room chat:", err);
+    console.error("❌ API Error");
+    console.error("Error:", err);
+    console.error("Error message:", err.message);
+    console.groupEnd();
     throw err;
   }
 }
 
 export async function getChatMessages(chatId) {
+  console.log("[API] getChatMessages:", chatId);
   try {
-    return await j(`/chats/${chatId}/messages`);
+    const data = await j(`/chats/${chatId}/messages`);
+    console.log("[API] getChatMessages response:", data);
+    return data;
   } catch (err) {
-    console.error("Failed to load chat messages:", err);
+    console.error("[API] getChatMessages failed:", err);
     throw err;
   }
 }
