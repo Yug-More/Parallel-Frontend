@@ -198,7 +198,13 @@ export default function ChatPanel({
       return;
     }
 
-    const userMessage = { sender: "user", text: input };
+    const userMessage = {
+      sender: "user",
+      text: input,
+      role: "user",
+      user_id: user.id,
+      sender_id: `user:${user.id}`,
+    };
     setMessagesAndNotify((prev) => [...prev, userMessage]);
     setInput("");
     setTyping(true);
