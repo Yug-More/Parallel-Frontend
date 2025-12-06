@@ -278,6 +278,19 @@ export async function getChatMessages(chatId) {
   }
 }
 
+// Resolve the agent for a given user (auto-creates if missing)
+export async function getUserAgent(userId) {
+  console.log("[API] getUserAgent:", userId);
+  try {
+    const data = await j(`/users/${userId}/agent`);
+    console.log("[API] getUserAgent response:", data);
+    return data;
+  } catch (err) {
+    console.error("[API] getUserAgent failed:", err);
+    throw err;
+  }
+}
+
 // ---- Inbox ----
 export async function updateInboxTask(userId, taskId, payload) {
   try {

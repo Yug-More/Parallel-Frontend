@@ -2,6 +2,7 @@ import { useMemo, useState, useEffect, useCallback } from "react";
 import "./ChatPanel.css";
 import ChatBubble from "./ChatBubble";
 import { API_BASE_URL } from "../config";
+import { getUserAgent } from "../lib/tasksApi";
 
 export default function ChatPanel({
   user,
@@ -22,6 +23,7 @@ export default function ChatPanel({
   const [typing, setTyping] = useState(false);
   const [status, setStatus] = useState("");
   const [roomError, setRoomError] = useState("");
+  const [agentId, setAgentId] = useState(null);
 
   const setMessagesAndNotify = useCallback(
     (updater, notify = true) => {
@@ -37,14 +39,57 @@ export default function ChatPanel({
     [onMessagesUpdate]
   );
 
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+
+    const loadAgent = async () => {
+      try {
+        console.log("[ChatPanel] Fetching agent for user:", user.id);
+        const data = await getUserAgent(user.id);
+        if (cancelled) return;
+        const nextAgentId = data?.agent_id || null;
+        console.log("[ChatPanel] Resolved agent_id:", nextAgentId);
+        setAgentId(nextAgentId);
+      } catch (err) {
+        if (!cancelled) {
+          console.error("[ChatPanel] Failed to load agent", err);
+        }
+      }
+    };
+
+    loadAgent();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
   // Replace history when chat changes
   useEffect(() => {
     console.log(
       "[ChatPanel] Chat/messages changed - chatId:",
       chatId,
       "initialMessages:",
-      initialMessages?.length || 0
+      initialMessages?.length || 0,
+      "agentId:",
+      agentId
     );
+
+    const allowMessage = (m) => {
+      if (!m) return false;
+      const sender = m.sender_id || m.sender || "";
+      const senderUserId = sender.startsWith("user:") ? sender.replace("user:", "") : null;
+      const isUserMsg =
+        m.role === "user" &&
+        ((m.user_id && user?.id && m.user_id === user.id) ||
+          (senderUserId && user?.id && senderUserId === user.id));
+      const agentMatches =
+        agentId &&
+        (m.agent_id === agentId || sender === agentId || sender === `agent:${agentId}`);
+      const isAssistantMsg =
+        (m.role === "assistant" || m.role === "system") && (!agentId || agentMatches);
+      return isUserMsg || isAssistantMsg;
+    };
 
     // ALWAYS clear / reset when chatId changes
     if (!chatId) {
@@ -53,39 +98,27 @@ export default function ChatPanel({
       return;
     }
 
-    if (Array.isArray(initialMessages) && initialMessages.length > 0) {
-      console.log('[ChatPanel] Loading', initialMessages.length, 'messages for chat', chatId);
-      
-      // Filter to only current user's conversation
-      const filtered = initialMessages.filter((m) => {
-        // Show all assistant messages
-        if (m.role === 'assistant' || m.role === 'system') return true;
-        
-        // For user messages, only show current user's
-        if (m.role === 'user') {
-          const userId = m.sender_id?.replace('user:', '');
-          return userId === user?.id;
-        }
-        
-        return false;
-      });
-      
-      console.log('[ChatPanel] Filtered to', filtered.length, 'messages for user', user?.id);
-      
+    const inbound = Array.isArray(initialMessages)
+      ? initialMessages.filter(allowMessage)
+      : [];
+
+    if (inbound.length > 0) {
+      console.log("[ChatPanel] Loading", inbound.length, "messages for chat", chatId);
+
       // Map server format to UI format
-      const mapped = filtered.map((m) => ({
-        sender: m.role === 'user' ? 'user' : 'ai',
-        text: m.content || m.text || '',
+      const mapped = inbound.map((m) => ({
+        sender: m.role === "user" ? "user" : "ai",
+        text: m.content || m.text || "",
         role: m.role,
       }));
-      
+
       setMessagesAndNotify(mapped, false);
     } else {
       // Chat selected but no messages yet - CLEAR to show loading state
       console.log("[ChatPanel] Clearing messages while waiting for chat", chatId);
       setMessagesAndNotify([], false);
     }
-  }, [chatId, initialMessages, greeting, setMessagesAndNotify]);
+  }, [chatId, initialMessages, greeting, agentId, user?.id]);
 
   // If user isn't loaded yet, just show a placeholder
   if (!user) {
