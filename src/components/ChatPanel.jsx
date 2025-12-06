@@ -207,23 +207,22 @@ export default function ChatPanel({
 
       const data = await res.json();
       
-      // NEW: Don't map server messages - just take the assistant response
-      // The backend already returns the correct assistant message for this user
+      // Backend returns the full conversation including user message + assistant response
+      // We've already added the user message optimistically, so just add the assistant response
       const serverMessages = (data.messages || []).filter(m => m.role === 'assistant');
       
       if (serverMessages.length > 0) {
         // Just take the last assistant message
         const lastAssistant = serverMessages[serverMessages.length - 1];
-        setMessagesAndNotify((prev) => [
-          ...prev,
-          { sender: "ai", text: lastAssistant.content, role: "assistant" },
-        ]);
+        const assistantMsg = { sender: "ai", text: lastAssistant.content, role: "assistant" };
+        
+        setMessagesAndNotify((prev) => [...prev, assistantMsg], true); // <-- notify=true updates Dashboard
       } else {
         // Fallback
         setMessagesAndNotify((prev) => [
           ...prev,
           { sender: "ai", text: "Okay, noted.", role: "assistant" },
-        ]);
+        ], true);
       }
       
       setStatus("");
