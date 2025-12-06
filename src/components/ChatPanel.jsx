@@ -2,7 +2,6 @@ import { useMemo, useState, useEffect, useCallback } from "react";
 import "./ChatPanel.css";
 import ChatBubble from "./ChatBubble";
 import { API_BASE_URL } from "../config";
-import { getUserAgent } from "../lib/tasksApi";
 
 export default function ChatPanel({
   user,
@@ -23,7 +22,6 @@ export default function ChatPanel({
   const [typing, setTyping] = useState(false);
   const [status, setStatus] = useState("");
   const [roomError, setRoomError] = useState("");
-  const [agentId, setAgentId] = useState(null);
 
   const setMessagesAndNotify = useCallback(
     (updater, notify = true) => {
@@ -39,57 +37,14 @@ export default function ChatPanel({
     [onMessagesUpdate]
   );
 
-  useEffect(() => {
-    if (!user?.id) return;
-    let cancelled = false;
-
-    const loadAgent = async () => {
-      try {
-        console.log("[ChatPanel] Fetching agent for user:", user.id);
-        const data = await getUserAgent(user.id);
-        if (cancelled) return;
-        const nextAgentId = data?.agent_id || null;
-        console.log("[ChatPanel] Resolved agent_id:", nextAgentId);
-        setAgentId(nextAgentId);
-      } catch (err) {
-        if (!cancelled) {
-          console.error("[ChatPanel] Failed to load agent", err);
-        }
-      }
-    };
-
-    loadAgent();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
-
   // Replace history when chat changes
   useEffect(() => {
     console.log(
       "[ChatPanel] Chat/messages changed - chatId:",
       chatId,
       "initialMessages:",
-      initialMessages?.length || 0,
-      "agentId:",
-      agentId
+      initialMessages?.length || 0
     );
-
-    const allowMessage = (m) => {
-      if (!m) return false;
-      const sender = m.sender_id || m.sender || "";
-      const senderUserId = sender.startsWith("user:") ? sender.replace("user:", "") : null;
-      const isUserMsg =
-        m.role === "user" &&
-        ((m.user_id && user?.id && m.user_id === user.id) ||
-          (senderUserId && user?.id && senderUserId === user.id));
-      const agentMatches =
-        agentId &&
-        (m.agent_id === agentId || sender === agentId || sender === `agent:${agentId}`);
-      const isAssistantMsg =
-        (m.role === "assistant" || m.role === "system") && (!agentId || agentMatches);
-      return isUserMsg || isAssistantMsg;
-    };
 
     // ALWAYS clear / reset when chatId changes
     if (!chatId) {
@@ -98,15 +53,43 @@ export default function ChatPanel({
       return;
     }
 
-    const inbound = Array.isArray(initialMessages)
-      ? initialMessages.filter(allowMessage)
-      : [];
-
-    if (inbound.length > 0) {
-      console.log("[ChatPanel] Loading", inbound.length, "messages for chat", chatId);
+    if (Array.isArray(initialMessages) && initialMessages.length > 0) {
+      console.log("[ChatPanel] Received", initialMessages.length, "messages from backend");
+      
+      // Filter to only current user's messages
+      // Backend should have added user_id field to all messages
+      const filtered = initialMessages.filter((m) => {
+        // If backend added user_id, use that (simplest)
+        if (m.user_id) {
+          const matches = m.user_id === user?.id;
+          console.log(`[ChatPanel] Message user_id=${m.user_id}, current user=${user?.id}, match=${matches}`);
+          return matches;
+        }
+        
+        // Fallback: Check sender_id for user messages
+        if (m.role === 'user') {
+          const sender = m.sender_id || '';
+          const senderUserId = sender.startsWith('user:') ? sender.replace('user:', '') : null;
+          const matches = senderUserId === user?.id;
+          console.log(`[ChatPanel] User message from ${senderUserId}, current user=${user?.id}, match=${matches}`);
+          return matches;
+        }
+        
+        // For assistant messages without user_id, show all (temporary)
+        // This shouldn't happen if backend is correctly adding user_id
+        console.log(`[ChatPanel] Assistant message without user_id - showing (role=${m.role})`);
+        return m.role === 'assistant' || m.role === 'system';
+      });
+      
+      console.log("[ChatPanel] Filtered to", filtered.length, "messages for user", user?.id);
+      
+      if (filtered.length === 0) {
+        console.warn("[ChatPanel] No messages passed filter! Check if backend is adding user_id field");
+        console.log("[ChatPanel] Sample message:", initialMessages[0]);
+      }
 
       // Map server format to UI format
-      const mapped = inbound.map((m) => ({
+      const mapped = filtered.map((m) => ({
         sender: m.role === "user" ? "user" : "ai",
         text: m.content || m.text || "",
         role: m.role,
@@ -115,10 +98,10 @@ export default function ChatPanel({
       setMessagesAndNotify(mapped, false);
     } else {
       // Chat selected but no messages yet - CLEAR to show loading state
-      console.log("[ChatPanel] Clearing messages while waiting for chat", chatId);
+      console.log("[ChatPanel] No messages or waiting for messages, clearing");
       setMessagesAndNotify([], false);
     }
-  }, [chatId, initialMessages, greeting, agentId, user?.id]);
+  }, [chatId, initialMessages, greeting, user?.id, setMessagesAndNotify]);
 
   // If user isn't loaded yet, just show a placeholder
   if (!user) {
