@@ -84,49 +84,73 @@ export default function ChatPanel({
       return;
     }
 
+    // CRITICAL: Wait for agentId to load before filtering messages
+    // This prevents showing ALL messages (including teammates') during race condition
+    if (!agentId) {
+      console.log("[ChatPanel] Waiting for agentId to load before showing messages...");
+      setMessagesAndNotify([], false);
+      return;
+    }
+
     if (Array.isArray(initialMessages) && initialMessages.length > 0) {
       console.log("[ChatPanel] Received", initialMessages.length, "messages from backend");
       
       // Filter to only current user's messages
+      // HANDLES BOTH FORMATS: Backend (sender_id, content) and Frontend (optimistic updates)
       const filtered = initialMessages.filter((m) => {
         // USER MESSAGES: Check if sent by current user
         if (m.role === 'user') {
-          // Option 1: Backend added user_id field
-          if (m.user_id) {
+          // Backend format: Check user_id field
+          if (m.user_id !== undefined) {
             const matches = m.user_id === user?.id;
-            console.log(`[ChatPanel] User msg: user_id=${m.user_id}, match=${matches}`);
+            console.log(`[ChatPanel] User msg (backend): user_id=${m.user_id}, match=${matches}`);
             return matches;
           }
           
-          // Option 2: Parse sender_id
-          const sender = m.sender_id || '';
-          const senderUserId = sender.startsWith('user:') ? sender.replace('user:', '') : null;
-          const matches = senderUserId === user?.id;
-          console.log(`[ChatPanel] User msg: sender_id=${sender}, match=${matches}`);
-          return matches;
+          // Backend format: Parse sender_id
+          const senderId = m.sender_id || '';
+          if (senderId) {
+            const senderUserId = senderId.startsWith('user:') ? senderId.replace('user:', '') : senderId;
+            const matches = senderUserId === user?.id;
+            console.log(`[ChatPanel] User msg (backend): sender_id=${senderId}, match=${matches}`);
+            return matches;
+          }
+          
+          // Frontend format: sender="user" means it's from current user (optimistic update)
+          if (m.sender === 'user') {
+            console.log(`[ChatPanel] User msg (frontend): sender='user', accepting as current user`);
+            return true;
+          }
+          
+          // Fallback: Accept all user messages if we can't determine ownership
+          // This handles edge cases during migration
+          console.log(`[ChatPanel] User msg: No identifying fields, accepting (migration fallback)`);
+          return true;
         }
         
         // ASSISTANT MESSAGES: Check if from current user's agent
         if (m.role === 'assistant' || m.role === 'system') {
-          // Option 1: Backend added user_id field (preferred)
-          if (m.user_id) {
+          // Backend format: Check user_id field (preferred - added by backend fix)
+          if (m.user_id !== undefined) {
             const matches = m.user_id === user?.id;
-            console.log(`[ChatPanel] Assistant msg: user_id=${m.user_id}, match=${matches}`);
+            console.log(`[ChatPanel] Assistant msg (backend): user_id=${m.user_id}, match=${matches}`);
             return matches;
           }
           
-          // Option 2: Check if sender_id matches user's agent
-          if (agentId) {
-            const sender = m.sender_id || '';
-            const matches = sender === `agent:${agentId}` || sender === agentId || sender === 'system';
-            console.log(`[ChatPanel] Assistant msg: sender_id=${sender}, agentId=${agentId}, match=${matches}`);
+          // Backend format: Check if sender_id matches user's agent
+          const senderId = m.sender_id || '';
+          if (senderId) {
+            const matches = senderId === `agent:${agentId}` || senderId === agentId || senderId === 'system';
+            console.log(`[ChatPanel] Assistant msg (backend): sender_id=${senderId}, agentId=${agentId}, match=${matches}`);
             return matches;
           }
           
-          // If we don't have agentId yet, temporarily show all assistant messages
-          // (This handles the race condition where messages load before agent)
-          console.log(`[ChatPanel] Assistant msg: No agentId yet, showing temporarily`);
-          return true;
+          // Frontend format: sender="ai" means it's from an agent
+          // For optimistic updates, we trust it's the current user's agent
+          if (m.sender === 'ai') {
+            console.log(`[ChatPanel] Assistant msg (frontend): sender='ai', accepting as current user's agent`);
+            return true;
+          }
         }
         
         return false;
@@ -135,28 +159,28 @@ export default function ChatPanel({
       console.log("[ChatPanel] Filtered to", filtered.length, "messages for user", user?.id);
       
       if (filtered.length === 0 && initialMessages.length > 0) {
-        console.warn("[ChatPanel] No messages passed filter!");
+        console.warn("[ChatPanel] ⚠️ No messages passed filter!");
         console.log("[ChatPanel] Sample message:", initialMessages[0]);
         console.log("[ChatPanel] Current user.id:", user?.id);
         console.log("[ChatPanel] Current agentId:", agentId);
       }
 
-      // Map server format to UI format
+      // Map to UI format (handle both backend and frontend formats)
       const mapped = filtered.map((m) => ({
         sender: m.role === "user" ? "user" : "ai",
-        text: m.content || m.text || "",
+        text: m.content || m.text || "",  // Backend uses 'content', frontend uses 'text'
         role: m.role,
       }));
 
       setMessagesAndNotify(mapped, false);
     } else {
       // Chat selected but no messages yet
-      console.log("[ChatPanel] No messages or waiting for messages, clearing");
+      console.log("[ChatPanel] No messages or waiting for messages");
       setMessagesAndNotify([], false);
     }
   }, [chatId, initialMessages, greeting, user?.id, agentId, setMessagesAndNotify]);
 
-  // If user isn't loaded yet, just show a placeholder
+  // If user isn't loaded yet, show placeholder
   if (!user) {
     return (
       <div className="chat-wrapper">
@@ -207,18 +231,22 @@ export default function ChatPanel({
 
       const data = await res.json();
       
-      // Backend returns the full conversation including user message + assistant response
-      // We've already added the user message optimistically, so just add the assistant response
+      // Backend returns full conversation including user message + assistant response
+      // We've already added user message optimistically, so just add assistant response
       const serverMessages = (data.messages || []).filter(m => m.role === 'assistant');
       
       if (serverMessages.length > 0) {
-        // Just take the last assistant message
         const lastAssistant = serverMessages[serverMessages.length - 1];
-        const assistantMsg = { sender: "ai", text: lastAssistant.content, role: "assistant" };
+        const assistantMsg = { 
+          sender: "ai", 
+          text: lastAssistant.content, 
+          role: "assistant" 
+        };
         
-        setMessagesAndNotify((prev) => [...prev, assistantMsg], true); // <-- notify=true updates Dashboard
+        // notify=true updates Dashboard so it doesn't need to refetch
+        setMessagesAndNotify((prev) => [...prev, assistantMsg], true);
       } else {
-        // Fallback
+        // Fallback if no assistant message
         setMessagesAndNotify((prev) => [
           ...prev,
           { sender: "ai", text: "Okay, noted.", role: "assistant" },
@@ -231,7 +259,7 @@ export default function ChatPanel({
       setMessagesAndNotify((prev) => [
         ...prev,
         { sender: "ai", text: "Something went wrong. Try again." },
-      ]);
+      ], true);
     } finally {
       setTyping(false);
     }
