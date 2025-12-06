@@ -191,3 +191,29 @@
   transform: translateY(-1px);
   box-shadow: var(--shadow-strong);
 }
+
+/* Team live log spacing */
+.team-live-log-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.team-live-log-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.team-live-log-name {
+  font-weight: 700;
+}
+
+.team-live-log-text {
+  color: var(--text-secondary);
+}
