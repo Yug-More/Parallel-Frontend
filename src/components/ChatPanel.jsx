@@ -61,7 +61,7 @@ export default function ChatPanel({
       console.log("[ChatPanel] Clearing messages while waiting for chat", chatId);
       setMessagesAndNotify([], false);
     }
-  }, [chatId, initialMessages, greeting, setMessagesAndNotify]);
+  }, [chatId, initialMessages, greeting]);
 
   // If user isn't loaded yet, just show a placeholder
   if (!user) {
