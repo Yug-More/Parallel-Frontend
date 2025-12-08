@@ -106,8 +106,19 @@ export default function DailyBrief() {
       }
 
       const data = await response.json();
-      setDebugContext(data);
-      setShowDebug(true);
+      console.log("🔍 DEBUG CONTEXT:", data);
+
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `debug-context-${Date.now()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      alert("Debug context downloaded! Check your Downloads folder.");
     } catch (err) {
       console.error("Failed to fetch debug context:", err);
       alert("Failed to load debug context. Check console for details.");
@@ -164,9 +175,9 @@ export default function DailyBrief() {
             className="auth-button"
             style={{ width: "auto", padding: "10px 14px", marginLeft: 8 }}
             onClick={fetchDebugContext}
-            title="View raw AI context"
+            title="Download raw AI context"
           >
-            🔍 Debug
+            📥 Download Debug
           </button>
         </div>
 
