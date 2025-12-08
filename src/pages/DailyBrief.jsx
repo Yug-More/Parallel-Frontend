@@ -7,6 +7,7 @@ import PersonalBrief from "../components/brief/PersonalBrief";
 import OrgBrief from "../components/brief/OrgBrief";
 import OutboundBrief from "../components/brief/OutboundBrief";
 import Timeline from "../components/brief/Timeline";
+import DebugContextModal from "../components/brief/DebugContextModal";
 
 const tabs = [
   { id: "personal", label: "Personal" },
@@ -22,6 +23,8 @@ export default function DailyBrief() {
   const [loadingBrief, setLoadingBrief] = useState(false);
   const [loadingStatus, setLoadingStatus] = useState(false);
   const [activeTab, setActiveTab] = useState("personal");
+  const [showDebug, setShowDebug] = useState(false);
+  const [debugContext, setDebugContext] = useState(null);
 
   // auth gate
   useEffect(() => {
@@ -88,6 +91,20 @@ export default function DailyBrief() {
     }
   };
 
+  const fetchDebugContext = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/brief/debug-context`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch debug context");
+      const data = await res.json();
+      setDebugContext(data);
+      setShowDebug(true);
+    } catch (err) {
+      console.error("Failed to fetch debug context:", err);
+    }
+  };
+
   useEffect(() => {
     loadStatus();
   }, []);
@@ -133,6 +150,14 @@ export default function DailyBrief() {
             disabled={loadingBrief}
           >
             {loadingBrief ? "Refreshing…" : "Refresh"}
+          </button>
+          <button
+            className="auth-button"
+            style={{ width: "auto", padding: "10px 14px", marginLeft: 8 }}
+            onClick={fetchDebugContext}
+            title="View raw AI context"
+          >
+            🔍 Debug
           </button>
         </div>
 
@@ -226,6 +251,12 @@ export default function DailyBrief() {
           </>
         )}
       </div>
+      {showDebug && (
+        <DebugContextModal
+          context={debugContext}
+          onClose={() => setShowDebug(false)}
+        />
+      )}
     </div>
   );
 }
