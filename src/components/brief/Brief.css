@@ -71,6 +71,41 @@
   color: var(--text-muted);
 }
 
+.brief-item.clickable {
+  transition: all 0.2s ease;
+  position: relative;
+  cursor: pointer;
+}
+
+.brief-item.clickable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  background: #f9fafb;
+}
+
+.item-action {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  font-size: 18px;
+  opacity: 0.6;
+}
+
+.brief-item.clickable:hover .item-action {
+  opacity: 1;
+}
+
+.item-content .item-title {
+  font-weight: 700;
+}
+
+.item-content .item-detail,
+.item-deadline {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
 .brief-skeleton {
   margin-top: 12px;
 }

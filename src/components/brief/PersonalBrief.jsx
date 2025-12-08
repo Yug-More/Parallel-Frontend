@@ -34,24 +34,36 @@ function BriefSection({ title, items }) {
       <div className="brief-card-title">{title}</div>
       {list.length === 0 && <div className="brief-empty">No items.</div>}
       {list.map((item, idx) => (
-        <div key={idx} className="brief-item">
-          <div className="brief-item-title">
-            {item.title || item.subject || "Item"}
-          </div>
-          {item.detail && <div className="brief-item-sub">{item.detail}</div>}
-          {item.snippet && <div className="brief-item-sub">{item.snippet}</div>}
-          {item.link && (
-            <a
-              href={item.link}
-              target="_blank"
-              rel="noreferrer"
-              className="brief-link"
-            >
-              Open
-            </a>
-          )}
-        </div>
+        <BriefItem key={idx} item={item} />
       ))}
+    </div>
+  );
+}
+
+function BriefItem({ item = {} }) {
+  const handleClick = () => {
+    if (item.link) {
+      window.open(item.link, "_blank");
+    }
+  };
+
+  return (
+    <div
+      className={`brief-item ${item.link ? "clickable" : ""}`}
+      onClick={handleClick}
+      style={{ cursor: item.link ? "pointer" : "default" }}
+    >
+      <div className="item-content">
+        <div className="item-title">{item.title || item.subject || "Item"}</div>
+        {item.detail && <div className="item-detail">{item.detail}</div>}
+        {item.snippet && <div className="item-detail">{item.snippet}</div>}
+        {item.deadline && <div className="item-deadline">⏰ {item.deadline}</div>}
+      </div>
+      {item.link && (
+        <div className="item-action">
+          {item.source_type === "email" ? "📧" : "📅"}
+        </div>
+      )}
     </div>
   );
 }

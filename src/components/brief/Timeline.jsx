@@ -121,20 +121,37 @@ function TaskSection({ title, items, tone }) {
       <h4 className={`section-title ${tone || ""}`}>{title}</h4>
       <div className="task-list">
         {items.map((item, idx) => (
-          <TaskCard key={idx} task={item} />
+          <TaskCard key={idx} item={item} variant={tone} />
         ))}
       </div>
     </div>
   );
 }
 
-function TaskCard({ task }) {
+function TaskCard({ item = {}, variant }) {
+  const handleClick = () => {
+    if (item?.source?.link) {
+      window.open(item.source.link, "_blank");
+    }
+  };
+
   return (
-    <div className="task-card">
-      <div className="task-title">{task.title || "Task"}</div>
-      {task.detail && <div className="task-detail">{task.detail}</div>}
-      {task.deadline && <div className="task-deadline">⏰ {task.deadline}</div>}
-      {task.date && !task.deadline && <div className="task-deadline">📅 {task.date}</div>}
+    <div
+      className={`task-card task-${variant || ""} ${
+        item?.source?.link ? "clickable" : ""
+      }`}
+      onClick={handleClick}
+      style={{ cursor: item?.source?.link ? "pointer" : "default" }}
+    >
+      <div className="task-title">{item.title || "Task"}</div>
+      {item.detail && <div className="task-detail">{item.detail}</div>}
+      {item.deadline && <div className="task-deadline">⏰ {item.deadline}</div>}
+      {item.date && <div className="task-deadline">📅 {item.date}</div>}
+      {item?.source?.link && (
+        <div className="task-source-icon">
+          {item.source.type === "email" ? "📧" : "📅"}
+        </div>
+      )}
     </div>
   );
 }

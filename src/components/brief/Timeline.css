@@ -135,6 +135,7 @@
   transition: transform var(--transition), box-shadow var(--transition);
   border-left-width: 4px;
   border-left-style: solid;
+  position: relative;
 }
 
 .task-card:hover {
@@ -151,6 +152,29 @@
   font-size: 13px;
   color: var(--text-muted);
   margin-top: 4px;
+}
+
+.task-card.clickable {
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.task-card.clickable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  background: #f9fafb;
+}
+
+.task-source-icon {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 18px;
+  opacity: 0.6;
+}
+
+.task-card.clickable:hover .task-source-icon {
+  opacity: 1;
 }
 
 .progress-bar {
