@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./Auth.css";
 import { API_BASE_URL } from "../config";
@@ -26,6 +26,8 @@ export default function DailyBrief() {
   const [showDebug, setShowDebug] = useState(false);
   const [debugContext, setDebugContext] = useState(null);
   const [syncing, setSyncing] = useState(false);
+  const userIsActive = useRef(false);
+  const lastInteraction = useRef(Date.now());
 
   // auth gate
   useEffect(() => {
@@ -90,11 +92,20 @@ export default function DailyBrief() {
         return;
       }
 
-      setBrief(data.brief || data);
+      setBrief((prev) => {
+        if (data.syncing && prev) {
+          return {
+            ...prev,
+            ...(data.brief || data),
+            _timestamp: Date.now(),
+          };
+        }
+        return data.brief || data;
+      });
       setSyncing(Boolean(data.syncing));
       setLoadingBrief(false);
 
-      if (data.syncing) {
+      if (data.syncing && !userIsActive.current) {
         setTimeout(() => loadBrief(false), 5000);
       }
     } catch (err) {
@@ -143,6 +154,31 @@ export default function DailyBrief() {
 
   useEffect(() => {
     loadStatus();
+  }, []);
+
+  // Track user interactions to pause polling while user is active/reading
+  useEffect(() => {
+    const handleInteraction = () => {
+      lastInteraction.current = Date.now();
+      userIsActive.current = true;
+      setTimeout(() => {
+        if (Date.now() - lastInteraction.current > 5000) {
+          userIsActive.current = false;
+        }
+      }, 5000);
+    };
+
+    window.addEventListener("click", handleInteraction);
+    window.addEventListener("keydown", handleInteraction);
+    window.addEventListener("mousemove", handleInteraction);
+    window.addEventListener("touchstart", handleInteraction);
+
+    return () => {
+      window.removeEventListener("click", handleInteraction);
+      window.removeEventListener("keydown", handleInteraction);
+      window.removeEventListener("mousemove", handleInteraction);
+      window.removeEventListener("touchstart", handleInteraction);
+    };
   }, []);
 
   const formatDate = (str) => {
