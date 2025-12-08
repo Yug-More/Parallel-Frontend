@@ -6,6 +6,7 @@ import { getIntegrationsStatus, fetchDailyBrief } from "../lib/tasksApi";
 import PersonalBrief from "../components/brief/PersonalBrief";
 import OrgBrief from "../components/brief/OrgBrief";
 import OutboundBrief from "../components/brief/OutboundBrief";
+import Timeline from "../components/brief/Timeline";
 
 const tabs = [
   { id: "personal", label: "Personal" },
@@ -210,7 +211,12 @@ export default function DailyBrief() {
 
             <div style={{ marginTop: 12 }}>
               {activeTab === "personal" && (
-                <PersonalBrief data={brief.personal} />
+                <>
+                  <PersonalBrief data={brief.personal} />
+                  {brief.personal?.timeline && (
+                    <Timeline data={brief.personal.timeline} />
+                  )}
+                </>
               )}
               {activeTab === "org" && <OrgBrief data={brief.org} />}
               {activeTab === "outbound" && (
