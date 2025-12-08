@@ -1,8 +1,12 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import "./Timeline.css";
 
 export default function Timeline({ data = {} }) {
   const [expanded, setExpanded] = useState("1d"); // default expand today
+  useEffect(() => {
+    console.log("[Timeline] Timeline data:", data);
+    console.log("[Timeline] 1D items:", data?.["1d"]);
+  }, [data]);
 
   const timeframes = useMemo(
     () => [
@@ -129,27 +133,32 @@ function TaskSection({ title, items, tone }) {
 }
 
 function TaskCard({ item = {}, variant }) {
+  const getItemLink = (it) => it.link || it.source?.link || null;
+  const link = getItemLink(item);
   const handleClick = () => {
-    if (item?.source?.link) {
-      window.open(item.source.link, "_blank");
+    if (link) {
+      window.open(link, "_blank");
     }
   };
 
   return (
     <div
       className={`task-card task-${variant || ""} ${
-        item?.source?.link ? "clickable" : ""
+        link ? "clickable" : ""
       }`}
       onClick={handleClick}
-      style={{ cursor: item?.source?.link ? "pointer" : "default" }}
+      style={{ cursor: link ? "pointer" : "default" }}
     >
       <div className="task-title">{item.title || "Task"}</div>
       {item.detail && <div className="task-detail">{item.detail}</div>}
       {item.deadline && <div className="task-deadline">⏰ {item.deadline}</div>}
       {item.date && <div className="task-deadline">📅 {item.date}</div>}
-      {item?.source?.link && (
+      <span style={{ color: "red", fontSize: "10px" }}>
+        {link ? "✓ has link" : "✗ no link"}
+      </span>
+      {link && (
         <div className="task-source-icon">
-          {item.source.type === "email" ? "📧" : "📅"}
+          {item.source?.type === "email" ? "📧" : "📅"}
         </div>
       )}
     </div>

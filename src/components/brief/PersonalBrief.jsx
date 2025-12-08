@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import "./Brief.css";
 
 // export default function PersonalBrief({ data = {} }) {
@@ -13,6 +14,11 @@ import "./Brief.css";
 // }
 
 export default function PersonalBrief({ data = {} }) {
+  useEffect(() => {
+    console.log("[PersonalBrief] Unread emails:", data?.unread_emails);
+    console.log("[PersonalBrief] Sample email with link:", data?.unread_emails?.[0]);
+  }, [data]);
+
   return (
     <div className="brief-grid">
       <BriefSection title="Top Priorities" items={data.priorities} />
@@ -41,27 +47,33 @@ function BriefSection({ title, items }) {
 }
 
 function BriefItem({ item = {} }) {
+  const getItemLink = (it) => it.link || it.source?.link || null;
+  const link = getItemLink(item);
+
   const handleClick = () => {
-    if (item.link) {
-      window.open(item.link, "_blank");
+    if (link) {
+      window.open(link, "_blank");
     }
   };
 
   return (
     <div
-      className={`brief-item ${item.link ? "clickable" : ""}`}
+      className={`brief-item ${link ? "clickable" : ""}`}
       onClick={handleClick}
-      style={{ cursor: item.link ? "pointer" : "default" }}
+      style={{ cursor: link ? "pointer" : "default" }}
     >
       <div className="item-content">
         <div className="item-title">{item.title || item.subject || "Item"}</div>
         {item.detail && <div className="item-detail">{item.detail}</div>}
         {item.snippet && <div className="item-detail">{item.snippet}</div>}
         {item.deadline && <div className="item-deadline">⏰ {item.deadline}</div>}
+        <span style={{ color: "red", fontSize: "10px" }}>
+          {link ? "✓ has link" : "✗ no link"}
+        </span>
       </div>
-      {item.link && (
+      {link && (
         <div className="item-action">
-          {item.source_type === "email" ? "📧" : "📅"}
+          {item.source_type === "email" || item.source?.type === "email" ? "📧" : "📅"}
         </div>
       )}
     </div>
