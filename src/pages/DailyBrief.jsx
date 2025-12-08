@@ -93,15 +93,24 @@ export default function DailyBrief() {
 
   const fetchDebugContext = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/brief/debug-context`, {
+      const response = await fetch("https://api.parallelos.ai/api/brief/debug-context", {
+        method: "GET",
         credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
       });
-      if (!res.ok) throw new Error("Failed to fetch debug context");
-      const data = await res.json();
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
       setDebugContext(data);
       setShowDebug(true);
     } catch (err) {
       console.error("Failed to fetch debug context:", err);
+      alert("Failed to load debug context. Check console for details.");
     }
   };
 
