@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./Auth.css";
 import { API_BASE_URL } from "../config";
-import { getIntegrationsStatus, fetchDailyBrief } from "../lib/tasksApi";
+import { getIntegrationsStatus } from "../lib/tasksApi";
 import PersonalBrief from "../components/brief/PersonalBrief";
 import OrgBrief from "../components/brief/OrgBrief";
 import OutboundBrief from "../components/brief/OutboundBrief";
@@ -25,6 +25,7 @@ export default function DailyBrief() {
   const [activeTab, setActiveTab] = useState("personal");
   const [showDebug, setShowDebug] = useState(false);
   const [debugContext, setDebugContext] = useState(null);
+  const [syncing, setSyncing] = useState(false);
 
   // auth gate
   useEffect(() => {
@@ -74,20 +75,35 @@ export default function DailyBrief() {
     setError("");
     setMissing([]);
     try {
-      const data = await fetchDailyBrief(force);
+      const response = await fetch(
+        `https://api.parallelos.ai/api/brief/daily?force=${force}`,
+        { credentials: "include" }
+      );
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+
       if (data?.error === "missing_integrations") {
         setMissing(data.missing || ["Gmail", "Calendar"]);
         setBrief(null);
+        setSyncing(false);
+        setLoadingBrief(false);
         return;
       }
-      setBrief(data);
+
+      setBrief(data.brief || data);
+      setSyncing(Boolean(data.syncing));
+      setLoadingBrief(false);
+
+      if (data.syncing) {
+        setTimeout(() => loadBrief(false), 5000);
+      }
     } catch (err) {
-      console.error("Brief fetch failed", err);
+      console.error("Failed to fetch brief:", err);
       setError(
         "Could not load your daily brief. Ensure Gmail and Calendar are connected in Settings."
       );
-    } finally {
       setLoadingBrief(false);
+      setSyncing(false);
     }
   };
 
@@ -163,22 +179,29 @@ export default function DailyBrief() {
                 : ""}
             </p>
           </div>
-          <button
-            className="auth-button"
-            style={{ width: "auto", padding: "10px 14px" }}
-            onClick={() => loadBrief(true)}
-            disabled={loadingBrief}
-          >
-            {loadingBrief ? "Refreshing…" : "Refresh"}
-          </button>
-          <button
-            className="auth-button"
-            style={{ width: "auto", padding: "10px 14px", marginLeft: 8 }}
-            onClick={fetchDebugContext}
-            title="Download raw AI context"
-          >
-            📥 Download Debug
-          </button>
+          <div className="brief-actions">
+            {syncing && (
+              <span className="syncing-badge">
+                <span className="spinner" /> Syncing...
+              </span>
+            )}
+            <button
+              className="auth-button"
+              style={{ width: "auto", padding: "10px 14px" }}
+              onClick={() => loadBrief(true)}
+              disabled={loadingBrief}
+            >
+              {loadingBrief ? "Refreshing…" : "Refresh"}
+            </button>
+            <button
+              className="auth-button"
+              style={{ width: "auto", padding: "10px 14px", marginLeft: 8 }}
+              onClick={fetchDebugContext}
+              title="Download raw AI context"
+            >
+              📥 Download Debug
+            </button>
+          </div>
         </div>
 
         {error && <div className="auth-status">{error}</div>}
