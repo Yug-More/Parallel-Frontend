@@ -8,6 +8,7 @@ import OrgBrief from "../components/brief/OrgBrief";
 import OutboundBrief from "../components/brief/OutboundBrief";
 import Timeline from "../components/brief/Timeline";
 import DebugContextModal from "../components/brief/DebugContextModal";
+import CompletedSidebar from "../components/brief/CompletedSidebar";
 
 const tabs = [
   { id: "personal", label: "Personal" },
@@ -28,6 +29,16 @@ export default function DailyBrief() {
   const [syncing, setSyncing] = useState(false);
   const userIsActive = useRef(false);
   const lastInteraction = useRef(Date.now());
+  const [completedItems, setCompletedItems] = useState([]);
+  const [completingItem, setCompletingItem] = useState(null);
+  const [dismissedItems, setDismissedItems] = useState([]);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const isSameItem = (a, b) => {
+    if (!a || !b) return false;
+    if (a.source_id && b.source_id && a.source_id === b.source_id) return true;
+    return a.title === b.title && a.source_type === b.source_type;
+  };
 
   // auth gate
   useEffect(() => {
@@ -118,6 +129,41 @@ export default function DailyBrief() {
     }
   };
 
+  const handleComplete = async (item) => {
+    if (!item) return;
+    setCompletingItem(item);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    try {
+      await fetch("https://api.parallelos.ai/api/brief/items/complete", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: item.title,
+          source_id: item.source_id,
+          source_type: item.source_type,
+        }),
+      });
+      setCompletedItems((prev) => [item, ...prev]);
+      setDismissedItems((prev) => [...prev, item]);
+      setTimeout(() => loadBrief(false), 300);
+    } catch (err) {
+      console.error("Failed to mark complete:", err);
+    } finally {
+      setCompletingItem(null);
+    }
+  };
+
+  const handleDelete = (item) => {
+    if (!item) return;
+    setDismissedItems((prev) => [...prev, item]);
+  };
+
+  const handleUndo = (item) => {
+    setCompletedItems((prev) => prev.filter((c) => !isSameItem(c, item)));
+    setDismissedItems((prev) => prev.filter((c) => !isSameItem(c, item)));
+  };
+
   const fetchDebugContext = async () => {
     try {
       const response = await fetch("https://api.parallelos.ai/api/brief/debug-context", {
@@ -155,6 +201,40 @@ export default function DailyBrief() {
   useEffect(() => {
     loadStatus();
   }, []);
+
+  const isDismissed = (item) => dismissedItems.some((d) => isSameItem(d, item));
+
+  const filterList = (list) => (Array.isArray(list) ? list.filter((i) => !isDismissed(i)) : []);
+
+  const filteredTimeline = useMemo(() => {
+    const tl = brief?.personal?.timeline || {};
+    const keys = ["1d", "7d", "28d"];
+    const out = {};
+    keys.forEach((k) => {
+      const section = tl[k];
+      if (!section) return;
+      const filtered = {};
+      Object.entries(section).forEach(([key, val]) => {
+        filtered[key] = Array.isArray(val) ? filterList(val) : val;
+      });
+      out[k] = filtered;
+    });
+    return out;
+  }, [brief, dismissedItems]);
+
+  const filteredPersonal = useMemo(() => {
+    const p = brief?.personal || {};
+    return {
+      ...p,
+      priorities: filterList(p.priorities),
+      unread_emails: filterList(p.unread_emails),
+      upcoming_meetings: filterList(p.upcoming_meetings),
+      calendar: filterList(p.calendar),
+      mentions: filterList(p.mentions),
+      actions: filterList(p.actions),
+      timeline: filteredTimeline,
+    };
+  }, [brief, filteredTimeline, dismissedItems]);
 
   // Track user interactions to pause polling while user is active/reading
   useEffect(() => {
@@ -316,9 +396,19 @@ export default function DailyBrief() {
             <div style={{ marginTop: 12 }}>
               {activeTab === "personal" && (
                 <>
-                  <PersonalBrief data={brief.personal} />
-                  {brief.personal?.timeline && (
-                    <Timeline data={brief.personal.timeline} />
+                  <PersonalBrief
+                    data={filteredPersonal}
+                    onComplete={handleComplete}
+                    onDelete={handleDelete}
+                    completingItem={completingItem}
+                  />
+                  {filteredPersonal.timeline && (
+                    <Timeline
+                      data={filteredPersonal.timeline}
+                      onComplete={handleComplete}
+                      onDelete={handleDelete}
+                      completingItem={completingItem}
+                    />
                   )}
                 </>
               )}
@@ -335,6 +425,17 @@ export default function DailyBrief() {
           context={debugContext}
           onClose={() => setShowDebug(false)}
         />
+      )}
+      <CompletedSidebar
+        items={completedItems}
+        isOpen={sidebarOpen}
+        onToggle={() => setSidebarOpen((o) => !o)}
+        onUndo={handleUndo}
+      />
+      {!sidebarOpen && completedItems.length > 0 && (
+        <button className="completed-toggle" onClick={() => setSidebarOpen(true)}>
+          ✓ {completedItems.length} Completed
+        </button>
       )}
     </div>
   );
