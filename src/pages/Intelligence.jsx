@@ -15,6 +15,12 @@ export default function Intelligence() {
   const [completedItems, setCompletedItems] = useState([]);
   const [messagesByChat, setMessagesByChat] = useState({});
   const [currentMessages, setCurrentMessages] = useState([]);
+  const [lastSeenAssistantMessageId, setLastSeenAssistantMessageId] = useState(null);
+  const [hasNewAssistantMessages, setHasNewAssistantMessages] = useState(false);
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
+  const [messagesByChat, setMessagesByChat] = useState({});
+  const [currentMessages, setCurrentMessages] = useState([]);
 
   useEffect(() => {
     const loadMe = async () => {
@@ -64,11 +70,17 @@ export default function Intelligence() {
         { credentials: "include" }
       );
       const msgs = await res.json();
+      const normalizedMsgs = Array.isArray(msgs) ? msgs : [];
       setMessagesByChat((prev) => ({
         ...prev,
-        [personalChatId]: Array.isArray(msgs) ? msgs : [],
+        [personalChatId]: normalizedMsgs,
       }));
-      setCurrentMessages(Array.isArray(msgs) ? msgs : []);
+      setCurrentMessages(normalizedMsgs);
+      if (normalizedMsgs.length > 0 && !lastSeenAssistantMessageId) {
+        const lastId = normalizedMsgs[normalizedMsgs.length - 1]?.id;
+        setLastSeenAssistantMessageId(lastId || null);
+        setHasNewAssistantMessages(false);
+      }
     } catch (err) {
       console.error("Failed to load assistant messages:", err);
     }
@@ -88,6 +100,7 @@ export default function Intelligence() {
               <h2>Parallel</h2>
               <p>Your AI Chief of Staff</p>
             </div>
+            {hasNewAssistantMessages && <span className="assistant-unread-dot" />}
           </div>
           <div className="assistant-chat-wrap">
             <ChatPanel
@@ -101,6 +114,20 @@ export default function Intelligence() {
                   [personalChatId]: msgs || [],
                 }));
                 setCurrentMessages(msgs || []);
+                if (Array.isArray(msgs) && msgs.length > 0) {
+                  const lastMsg = msgs[msgs.length - 1];
+                  const lastId = lastMsg?.id;
+                  const isAssistant = lastMsg?.role === "assistant";
+                  const isProactive = lastMsg?.metadata?.type === "proactive";
+                  if (lastId && lastId !== lastSeenAssistantMessageId && (isAssistant || isProactive)) {
+                    setHasNewAssistantMessages(true);
+                    if (isProactive && (lastMsg?.metadata?.trigger === "urgent_email" || lastMsg?.metadata?.trigger === "approaching_deadline")) {
+                      if (toastTimer.current) clearTimeout(toastTimer.current);
+                      setToast({ id: lastId, text: "New urgent assistant update" });
+                      toastTimer.current = setTimeout(() => setToast(null), 3500);
+                    }
+                  }
+                }
               }}
             />
           </div>
@@ -123,6 +150,11 @@ export default function Intelligence() {
         <button className="completed-toggle" onClick={() => setSidebarOpen(true)}>
           ✓ {completedItems.length} Completed
         </button>
+      )}
+      {toast && (
+        <div className="intelligence-toast">
+          {toast.text}
+        </div>
       )}
     </div>
   );

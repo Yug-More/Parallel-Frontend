@@ -326,7 +326,12 @@ export default function ChatPanel({
     <div className="chat-wrapper">
       <div className="chat-scroll">
         {messages.map((m, i) => (
-          <ChatBubble key={i} sender={m.sender} text={m.text} />
+          <ChatBubble
+            key={i}
+            sender={m.sender}
+            text={m.text}
+            metadata={m.metadata}
+          />
         ))}
         {roomError && (
           <div className="status-bubble error">

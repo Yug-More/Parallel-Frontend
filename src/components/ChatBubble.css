@@ -19,6 +19,18 @@
   font-weight: 600;
 }
 
+.proactive-label {
+  font-size: 11px;
+  color: #f97316;
+  font-weight: 700;
+  margin-bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
 /* Markdown formatting */
 .chat-bubble p,
 .chat-bubble ul,
