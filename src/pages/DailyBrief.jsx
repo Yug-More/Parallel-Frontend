@@ -9,6 +9,7 @@ import OutboundBrief from "../components/brief/OutboundBrief";
 import Timeline from "../components/brief/Timeline";
 import DebugContextModal from "../components/brief/DebugContextModal";
 import CompletedSidebar from "../components/brief/CompletedSidebar";
+import Recommendations from "../components/brief/Recommendations";
 
 const tabs = [
   { id: "personal", label: "Personal" },
@@ -33,6 +34,8 @@ export default function DailyBrief() {
   const [completingItem, setCompletingItem] = useState(null);
   const [dismissedItems, setDismissedItems] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [canonicalPlan, setCanonicalPlan] = useState(null);
+  const [recommendations, setRecommendations] = useState([]);
 
   const isSameItem = (a, b) => {
     if (!a || !b) return false;
@@ -102,6 +105,9 @@ export default function DailyBrief() {
         setLoadingBrief(false);
         return;
       }
+
+      setCanonicalPlan(data.canonical || null);
+      setRecommendations(data.recommendations || []);
 
       setBrief((prev) => {
         if (data.syncing && prev) {
@@ -206,8 +212,10 @@ export default function DailyBrief() {
 
   const filterList = (list) => (Array.isArray(list) ? list.filter((i) => !isDismissed(i)) : []);
 
+  const activeBrief = canonicalPlan || brief;
+
   const filteredTimeline = useMemo(() => {
-    const tl = brief?.personal?.timeline || {};
+    const tl = activeBrief?.personal?.timeline || {};
     const keys = ["1d", "7d", "28d"];
     const out = {};
     keys.forEach((k) => {
@@ -223,7 +231,7 @@ export default function DailyBrief() {
   }, [brief, dismissedItems]);
 
   const filteredPersonal = useMemo(() => {
-    const p = brief?.personal || {};
+    const p = activeBrief?.personal || {};
     return {
       ...p,
       priorities: filterList(p.priorities),
@@ -372,7 +380,7 @@ export default function DailyBrief() {
           </div>
         )}
 
-        {brief && (
+        {activeBrief && (
           <>
             <div className="brief-tabs" style={{ marginTop: 12 }}>
               {tabs.map((t) => (
@@ -393,14 +401,43 @@ export default function DailyBrief() {
               />
             </div>
 
-            <div style={{ marginTop: 12 }}>
-              {activeTab === "personal" && (
-                <>
-                  <PersonalBrief
-                    data={filteredPersonal}
-                    onComplete={handleComplete}
-                    onDelete={handleDelete}
-                    completingItem={completingItem}
+              <div style={{ marginTop: 12 }}>
+                {activeTab === "personal" && (
+                  <>
+                    <Recommendations
+                      recommendations={recommendations}
+                      onAccept={async (idx) => {
+                        try {
+                          await fetch("https://api.parallelos.ai/api/brief/recommendations/accept", {
+                            method: "POST",
+                            credentials: "include",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ recommendation_index: idx }),
+                          });
+                          loadBrief(false);
+                        } catch (err) {
+                          console.error("Failed to accept recommendation:", err);
+                        }
+                      }}
+                      onDismiss={async (idx) => {
+                        try {
+                          await fetch("https://api.parallelos.ai/api/brief/recommendations/dismiss", {
+                            method: "POST",
+                            credentials: "include",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ recommendation_index: idx }),
+                          });
+                          loadBrief(false);
+                        } catch (err) {
+                          console.error("Failed to dismiss recommendation:", err);
+                        }
+                      }}
+                    />
+                    <PersonalBrief
+                      data={filteredPersonal}
+                      onComplete={handleComplete}
+                      onDelete={handleDelete}
+                      completingItem={completingItem}
                   />
                   {filteredPersonal.timeline && (
                     <Timeline
@@ -412,13 +449,13 @@ export default function DailyBrief() {
                   )}
                 </>
               )}
-              {activeTab === "org" && <OrgBrief data={brief.org} />}
-              {activeTab === "outbound" && (
-                <OutboundBrief data={brief.outbound} />
-              )}
-            </div>
-          </>
-        )}
+                {activeTab === "org" && <OrgBrief data={activeBrief.org} />}
+                {activeTab === "outbound" && (
+                  <OutboundBrief data={activeBrief.outbound} />
+                )}
+              </div>
+            </>
+          )}
       </div>
       {showDebug && (
         <DebugContextModal

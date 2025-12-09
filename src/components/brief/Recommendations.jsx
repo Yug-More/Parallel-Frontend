@@ -1,0 +1,49 @@
+import "./Recommendations.css";
+
+export default function Recommendations({ recommendations = [], onAccept = () => {}, onDismiss = () => {} }) {
+  if (!Array.isArray(recommendations) || recommendations.length === 0) return null;
+
+  return (
+    <div className="recommendations-section">
+      <div className="recommendations-header">
+        <h3>⚡ New Recommendations</h3>
+        <p className="rec-count">
+          {recommendations.length} suggestion{recommendations.length !== 1 ? "s" : ""}
+        </p>
+      </div>
+
+      <div className="recommendations-list">
+        {recommendations.map((rec, index) => (
+          <div key={index} className="recommendation-card">
+            <div className="rec-content">
+              <div className="rec-title">{rec.item?.title || "Suggestion"}</div>
+              {rec.item?.detail && <div className="rec-detail">{rec.item.detail}</div>}
+              {rec.reason && <div className="rec-reason">{rec.reason}</div>}
+              <div className="rec-meta">
+                {rec.timeframe && <span className="rec-badge timeframe">{rec.timeframe}</span>}
+                {rec.section && <span className="rec-badge section">{rec.section}</span>}
+              </div>
+            </div>
+
+            <div className="rec-actions">
+              <button
+                className="rec-btn accept"
+                onClick={() => onAccept(index)}
+                title="Add to your plan"
+              >
+                ✓ Accept
+              </button>
+              <button
+                className="rec-btn dismiss"
+                onClick={() => onDismiss(index)}
+                title="Dismiss this suggestion"
+              >
+                ✕ Dismiss
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
