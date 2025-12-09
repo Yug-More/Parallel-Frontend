@@ -13,7 +13,13 @@ import "./Brief.css";
 //   );
 // }
 
-export default function PersonalBrief({ data = {}, onComplete = () => {}, onDelete = () => {}, completingItem = null }) {
+export default function PersonalBrief({
+  data = {},
+  onComplete = () => {},
+  onDelete = () => {},
+  completingItem = null,
+  showApprovedBadge = false,
+}) {
   useEffect(() => {
     console.log("[PersonalBrief] Unread emails:", data?.unread_emails);
     console.log("[PersonalBrief] Sample email with link:", data?.unread_emails?.[0]);
@@ -21,17 +27,18 @@ export default function PersonalBrief({ data = {}, onComplete = () => {}, onDele
 
   return (
     <div className="brief-grid">
-      <BriefSection title="Top Priorities" items={data.priorities} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} />
-      <BriefSection title="Unread Email Summary" items={data.unread_emails} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} />
+      <BriefSection title="Top Priorities" items={data.priorities} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
+      <BriefSection title="Unread Email Summary" items={data.unread_emails} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
       <BriefSection 
         title="Upcoming Meetings" 
         items={data.upcoming_meetings || data.calendar || []}  // ✅ Fallback
         onComplete={onComplete}
         onDelete={onDelete}
         completingItem={completingItem}
+        showApprovedBadge={showApprovedBadge}
       />
-      <BriefSection title="Mentions & Follow-ups" items={data.mentions || []} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} />
-      <BriefSection title="Suggested Next Actions" items={data.actions} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} />
+      <BriefSection title="Mentions & Follow-ups" items={data.mentions || []} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
+      <BriefSection title="Suggested Next Actions" items={data.actions} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
     </div>
   );
 }
@@ -64,20 +71,20 @@ function useLongPress(callback, ms = 800) {
   };
 }
 
-function BriefSection({ title, items, onComplete, onDelete, completingItem }) {
+function BriefSection({ title, items, onComplete, onDelete, completingItem, showApprovedBadge }) {
   const list = Array.isArray(items) ? items : [];
   return (
     <div className="brief-card">
       <div className="brief-card-title">{title}</div>
       {list.length === 0 && <div className="brief-empty">No items.</div>}
       {list.map((item, idx) => (
-        <BriefItem key={idx} item={item} onComplete={onComplete} onDelete={onDelete} isCompleting={isSameItem(item, completingItem)} />
+        <BriefItem key={idx} item={item} onComplete={onComplete} onDelete={onDelete} isCompleting={isSameItem(item, completingItem)} showApprovedBadge={showApprovedBadge} />
       ))}
     </div>
   );
 }
 
-function BriefItem({ item = {}, onComplete = () => {}, onDelete = () => {}, isCompleting }) {
+function BriefItem({ item = {}, onComplete = () => {}, onDelete = () => {}, isCompleting, showApprovedBadge = false }) {
   const getItemLink = (it) => it.link || it.source?.link || null;
   const link = getItemLink(item);
   const longPressProps = useLongPress(() => onComplete(item));
@@ -114,6 +121,7 @@ function BriefItem({ item = {}, onComplete = () => {}, onDelete = () => {}, isCo
         {item.detail && <div className="item-detail">{item.detail}</div>}
         {item.snippet && <div className="item-detail">{item.snippet}</div>}
         {item.deadline && <div className="item-deadline">⏰ {item.deadline}</div>}
+        {showApprovedBadge && <span className="approved-badge">✓ Approved</span>}
       </div>
       {link && (
         <div className="item-action">

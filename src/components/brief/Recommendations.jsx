@@ -5,8 +5,19 @@ export default function Recommendations({
   onAccept = () => {},
   onDismiss = () => {},
   processingIndex = null,
+  showEmptyState = false,
 }) {
-  if (!Array.isArray(recommendations) || recommendations.length === 0) return null;
+  if (!Array.isArray(recommendations) || recommendations.length === 0) {
+    return showEmptyState ? (
+      <div className="recommendations-section">
+        <div className="recommendations-header">
+          <h3>⚡ New Recommendations</h3>
+          <p className="rec-count">0 pending</p>
+        </div>
+        <div className="rec-empty">No new AI suggestions right now.</div>
+      </div>
+    ) : null;
+  }
 
   return (
     <div className="recommendations-section">

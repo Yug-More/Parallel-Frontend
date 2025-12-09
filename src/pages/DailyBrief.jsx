@@ -421,56 +421,61 @@ export default function DailyBrief() {
             <div style={{ marginTop: 12 }}>
               {activeTab === "personal" && (
                 <>
-                  <Recommendations
-                    recommendations={recommendations}
-                    processingIndex={processingRec}
-                    onAccept={async (idx) => {
-                      setProcessingRec(idx);
-                      try {
-                        await fetch("https://api.parallelos.ai/api/brief/recommendations/accept", {
-                          method: "POST",
-                          credentials: "include",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ recommendation_index: idx }),
-                        });
-                        loadBrief(false);
-                      } catch (err) {
-                        console.error("Failed to accept recommendation:", err);
-                      } finally {
-                        setProcessingRec(null);
+                    <Recommendations
+                      recommendations={recommendations}
+                      processingIndex={processingRec}
+                      onAccept={async (idx) => {
+                        setProcessingRec(idx);
+                        try {
+                          await fetch("https://api.parallelos.ai/api/brief/recommendations/accept", {
+                            method: "POST",
+                            credentials: "include",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ recommendation_index: idx }),
+                          });
+                          setRecommendations((prev) => prev.filter((_, i) => i !== idx));
+                          loadBrief(false);
+                        } catch (err) {
+                          console.error("Failed to accept recommendation:", err);
+                        } finally {
+                          setProcessingRec(null);
                       }
                     }}
-                    onDismiss={async (idx) => {
-                      setProcessingRec(idx);
-                      try {
-                        await fetch("https://api.parallelos.ai/api/brief/recommendations/dismiss", {
-                          method: "POST",
-                          credentials: "include",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ recommendation_index: idx }),
-                        });
-                        loadBrief(false);
-                      } catch (err) {
-                        console.error("Failed to dismiss recommendation:", err);
-                      } finally {
-                        setProcessingRec(null);
-                      }
-                    }}
-                  />
-                  <PersonalBrief
-                    data={filteredPersonal}
-                    onComplete={handleComplete}
-                    onDelete={handleDelete}
-                    completingItem={completingItem}
-                  />
-                  {filteredPersonal.timeline && (
-                    <Timeline
-                      data={filteredPersonal.timeline}
+                      onDismiss={async (idx) => {
+                        setProcessingRec(idx);
+                        try {
+                          await fetch("https://api.parallelos.ai/api/brief/recommendations/dismiss", {
+                            method: "POST",
+                            credentials: "include",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ recommendation_index: idx }),
+                          });
+                          setRecommendations((prev) => prev.filter((_, i) => i !== idx));
+                          loadBrief(false);
+                        } catch (err) {
+                          console.error("Failed to dismiss recommendation:", err);
+                        } finally {
+                          setProcessingRec(null);
+                        }
+                      }}
+                      showEmptyState
+                    />
+                    <PersonalBrief
+                      data={filteredPersonal}
                       onComplete={handleComplete}
                       onDelete={handleDelete}
                       completingItem={completingItem}
+                      showApprovedBadge
                     />
-                  )}
+                    {filteredPersonal.timeline && (
+                      <Timeline
+                        data={filteredPersonal.timeline}
+                        onComplete={handleComplete}
+                        onDelete={handleDelete}
+                        completingItem={completingItem}
+                        showApprovedBadge
+                      />
+                    )}
                 </>
               )}
               {activeTab === "org" && <OrgBrief data={activeBrief.org} />}

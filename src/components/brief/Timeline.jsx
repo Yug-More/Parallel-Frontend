@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import "./Timeline.css";
 
-export default function Timeline({ data = {}, onComplete = () => {}, onDelete = () => {}, completingItem = null }) {
+export default function Timeline({ data = {}, onComplete = () => {}, onDelete = () => {}, completingItem = null, showApprovedBadge = false }) {
   const [expanded, setExpanded] = useState("1d"); // default expand today
   useEffect(() => {
     console.log("[Timeline] Timeline data:", data);
@@ -42,7 +42,7 @@ export default function Timeline({ data = {}, onComplete = () => {}, onDelete = 
   );
 }
 
-function TimeframeCard({ timeframe, data, isExpanded, onToggle, onComplete, onDelete, completingItem }) {
+function TimeframeCard({ timeframe, data, isExpanded, onToggle, onComplete, onDelete, completingItem, showApprovedBadge }) {
   const taskCount = getTotalTaskCount(data);
   const progress = calculateProgress(data);
 
@@ -71,13 +71,13 @@ function TimeframeCard({ timeframe, data, isExpanded, onToggle, onComplete, onDe
       {isExpanded && (
         <div className="timeframe-content">
           {timeframe.key === "1d" && (
-            <OneDayView data={data} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} />
+            <OneDayView data={data} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
           )}
           {timeframe.key === "7d" && (
-            <SevenDayView data={data} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} />
+            <SevenDayView data={data} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
           )}
           {timeframe.key === "28d" && (
-            <TwentyEightDayView data={data} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} />
+            <TwentyEightDayView data={data} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
           )}
         </div>
       )}
@@ -85,39 +85,39 @@ function TimeframeCard({ timeframe, data, isExpanded, onToggle, onComplete, onDe
   );
 }
 
-function OneDayView({ data, onComplete, onDelete, completingItem }) {
+function OneDayView({ data, onComplete, onDelete, completingItem, showApprovedBadge }) {
   return (
     <div className="day-view">
       {data.critical?.length > 0 && (
-        <TaskSection title="🔥 CRITICAL" items={data.critical} tone="critical" onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} />
+        <TaskSection title="🔥 CRITICAL" items={data.critical} tone="critical" onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
       )}
       {data.high_priority?.length > 0 && (
-        <TaskSection title="⚡ HIGH PRIORITY" items={data.high_priority} tone="high" onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} />
+        <TaskSection title="⚡ HIGH PRIORITY" items={data.high_priority} tone="high" onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
       )}
       {!hasTasks(data) && <div className="timeline-empty">No critical tasks today ✨</div>}
     </div>
   );
 }
 
-function SevenDayView({ data, onComplete, onDelete, completingItem }) {
+function SevenDayView({ data, onComplete, onDelete, completingItem, showApprovedBadge }) {
   return (
     <div className="week-view">
       {data.milestones?.length > 0 && (
-        <TaskSection title="🎯 MILESTONES" items={data.milestones} tone="milestone" onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} />
+        <TaskSection title="🎯 MILESTONES" items={data.milestones} tone="milestone" onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
       )}
       {data.upcoming?.length > 0 && (
-        <TaskSection title="📅 UPCOMING" items={data.upcoming} tone="upcoming" onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} />
+        <TaskSection title="📅 UPCOMING" items={data.upcoming} tone="upcoming" onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
       )}
       {!hasTasks(data) && <div className="timeline-empty">Nothing scheduled for this week.</div>}
     </div>
   );
 }
 
-function TwentyEightDayView({ data, onComplete, onDelete, completingItem }) {
+function TwentyEightDayView({ data, onComplete, onDelete, completingItem, showApprovedBadge }) {
   return (
     <div className="month-view">
       {data.goals?.length > 0 && (
-        <TaskSection title="🌟 BIG GOALS" items={data.goals} tone="goal" onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} />
+        <TaskSection title="🌟 BIG GOALS" items={data.goals} tone="goal" onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
       )}
       {data.progress && <ProgressSection progress={data.progress} />}
       {!hasTasks(data) && !data.progress && (
@@ -155,7 +155,7 @@ function useLongPress(callback, ms = 800) {
   };
 }
 
-function TaskSection({ title, items, tone, onComplete, onDelete, completingItem }) {
+function TaskSection({ title, items, tone, onComplete, onDelete, completingItem, showApprovedBadge }) {
   if (!Array.isArray(items) || items.length === 0) return null;
   return (
     <div className="task-section">
@@ -169,6 +169,7 @@ function TaskSection({ title, items, tone, onComplete, onDelete, completingItem 
             onComplete={onComplete}
             onDelete={onDelete}
             isCompleting={isSameItem(item, completingItem)}
+            showApprovedBadge={showApprovedBadge}
           />
         ))}
       </div>
@@ -176,7 +177,7 @@ function TaskSection({ title, items, tone, onComplete, onDelete, completingItem 
   );
 }
 
-function TaskCard({ item = {}, variant, onComplete = () => {}, onDelete = () => {}, isCompleting }) {
+function TaskCard({ item = {}, variant, onComplete = () => {}, onDelete = () => {}, isCompleting, showApprovedBadge = false }) {
   const getItemLink = (it) => it.link || it.source?.link || null;
   const link = getItemLink(item);
   const handleClick = () => {
@@ -213,6 +214,7 @@ function TaskCard({ item = {}, variant, onComplete = () => {}, onDelete = () => 
       {item.detail && <div className="task-detail">{item.detail}</div>}
       {item.deadline && <div className="task-deadline">⏰ {item.deadline}</div>}
       {item.date && <div className="task-deadline">📅 {item.date}</div>}
+      {showApprovedBadge && <span className="approved-badge approved-task">✓ Approved</span>}
       {link && (
         <div className="task-source-icon">
           {item.source?.type === "email" ? "📧" : "📅"}
