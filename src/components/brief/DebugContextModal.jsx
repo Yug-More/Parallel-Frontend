@@ -4,7 +4,7 @@ export default function DebugContextModal({ context = {}, onClose }) {
   const [tab, setTab] = useState("emails");
 
   const dataSources = context.data_sources || {};
-  const raw = context.raw_context || {};
+  const raw = context.raw_context || {}; // asdsadsa
 
   return (
     <div className="debug-modal-overlay" onClick={onClose}>
@@ -61,7 +61,7 @@ export default function DebugContextModal({ context = {}, onClose }) {
             }}
           >
             💾 Download JSON
-          </button>
+          </button> 
         </div>
       </div>
     </div>
