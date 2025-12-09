@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { formatDistanceToNow } from "date-fns";
 import { useNavigate } from "react-router-dom";
 import "./Auth.css";
 import { API_BASE_URL } from "../config";
@@ -36,6 +37,8 @@ export default function DailyBrief() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [canonicalPlan, setCanonicalPlan] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
+  const [lastAiSync, setLastAiSync] = useState(null);
+  const [processingRec, setProcessingRec] = useState(null);
 
   const isSameItem = (a, b) => {
     if (!a || !b) return false;
@@ -108,6 +111,7 @@ export default function DailyBrief() {
 
       setCanonicalPlan(data.canonical || null);
       setRecommendations(data.recommendations || []);
+      setLastAiSync(data.last_ai_sync || null);
 
       setBrief((prev) => {
         if (data.syncing && prev) {
@@ -228,7 +232,7 @@ export default function DailyBrief() {
       out[k] = filtered;
     });
     return out;
-  }, [brief, dismissedItems]);
+  }, [activeBrief, dismissedItems]);
 
   const filteredPersonal = useMemo(() => {
     const p = activeBrief?.personal || {};
@@ -242,7 +246,7 @@ export default function DailyBrief() {
       actions: filterList(p.actions),
       timeline: filteredTimeline,
     };
-  }, [brief, filteredTimeline, dismissedItems]);
+  }, [activeBrief, filteredTimeline, dismissedItems]);
 
   // Track user interactions to pause polling while user is active/reading
   useEffect(() => {
@@ -268,6 +272,14 @@ export default function DailyBrief() {
       window.removeEventListener("touchstart", handleInteraction);
     };
   }, []);
+
+  if (loadingBrief && !activeBrief) {
+    return <div className="brief-loading">Loading your brief...</div>;
+  }
+
+  if (!activeBrief && !loadingBrief) {
+    return <div className="brief-loading">Setting up your plan...</div>;
+  }
 
   const formatDate = (str) => {
     if (!str) return "";
@@ -302,6 +314,11 @@ export default function DailyBrief() {
                 ? ` • Generated ${formatDate(brief.generated_at)}`
                 : ""}
             </p>
+            {lastAiSync && (
+              <p className="sync-status">
+                Last synced: {formatDistanceToNow(new Date(lastAiSync), { addSuffix: true })}
+              </p>
+            )}
           </div>
           <div className="brief-actions">
             {syncing && (
@@ -401,43 +418,50 @@ export default function DailyBrief() {
               />
             </div>
 
-              <div style={{ marginTop: 12 }}>
-                {activeTab === "personal" && (
-                  <>
-                    <Recommendations
-                      recommendations={recommendations}
-                      onAccept={async (idx) => {
-                        try {
-                          await fetch("https://api.parallelos.ai/api/brief/recommendations/accept", {
-                            method: "POST",
-                            credentials: "include",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ recommendation_index: idx }),
-                          });
-                          loadBrief(false);
-                        } catch (err) {
-                          console.error("Failed to accept recommendation:", err);
-                        }
-                      }}
-                      onDismiss={async (idx) => {
-                        try {
-                          await fetch("https://api.parallelos.ai/api/brief/recommendations/dismiss", {
-                            method: "POST",
-                            credentials: "include",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ recommendation_index: idx }),
-                          });
-                          loadBrief(false);
-                        } catch (err) {
-                          console.error("Failed to dismiss recommendation:", err);
-                        }
-                      }}
-                    />
-                    <PersonalBrief
-                      data={filteredPersonal}
-                      onComplete={handleComplete}
-                      onDelete={handleDelete}
-                      completingItem={completingItem}
+            <div style={{ marginTop: 12 }}>
+              {activeTab === "personal" && (
+                <>
+                  <Recommendations
+                    recommendations={recommendations}
+                    processingIndex={processingRec}
+                    onAccept={async (idx) => {
+                      setProcessingRec(idx);
+                      try {
+                        await fetch("https://api.parallelos.ai/api/brief/recommendations/accept", {
+                          method: "POST",
+                          credentials: "include",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ recommendation_index: idx }),
+                        });
+                        loadBrief(false);
+                      } catch (err) {
+                        console.error("Failed to accept recommendation:", err);
+                      } finally {
+                        setProcessingRec(null);
+                      }
+                    }}
+                    onDismiss={async (idx) => {
+                      setProcessingRec(idx);
+                      try {
+                        await fetch("https://api.parallelos.ai/api/brief/recommendations/dismiss", {
+                          method: "POST",
+                          credentials: "include",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ recommendation_index: idx }),
+                        });
+                        loadBrief(false);
+                      } catch (err) {
+                        console.error("Failed to dismiss recommendation:", err);
+                      } finally {
+                        setProcessingRec(null);
+                      }
+                    }}
+                  />
+                  <PersonalBrief
+                    data={filteredPersonal}
+                    onComplete={handleComplete}
+                    onDelete={handleDelete}
+                    completingItem={completingItem}
                   />
                   {filteredPersonal.timeline && (
                     <Timeline
@@ -449,13 +473,13 @@ export default function DailyBrief() {
                   )}
                 </>
               )}
-                {activeTab === "org" && <OrgBrief data={activeBrief.org} />}
-                {activeTab === "outbound" && (
-                  <OutboundBrief data={activeBrief.outbound} />
-                )}
-              </div>
-            </>
-          )}
+              {activeTab === "org" && <OrgBrief data={activeBrief.org} />}
+              {activeTab === "outbound" && (
+                <OutboundBrief data={activeBrief.outbound} />
+              )}
+            </div>
+          </>
+        )}
       </div>
       {showDebug && (
         <DebugContextModal

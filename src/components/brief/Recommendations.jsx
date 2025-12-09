@@ -1,6 +1,11 @@
 import "./Recommendations.css";
 
-export default function Recommendations({ recommendations = [], onAccept = () => {}, onDismiss = () => {} }) {
+export default function Recommendations({
+  recommendations = [],
+  onAccept = () => {},
+  onDismiss = () => {},
+  processingIndex = null,
+}) {
   if (!Array.isArray(recommendations) || recommendations.length === 0) return null;
 
   return (
@@ -8,7 +13,8 @@ export default function Recommendations({ recommendations = [], onAccept = () =>
       <div className="recommendations-header">
         <h3>⚡ New Recommendations</h3>
         <p className="rec-count">
-          {recommendations.length} suggestion{recommendations.length !== 1 ? "s" : ""}
+          {recommendations.length} pending
+          {recommendations.length > 5 ? " • Scroll to see all" : ""}
         </p>
       </div>
 
@@ -29,16 +35,18 @@ export default function Recommendations({ recommendations = [], onAccept = () =>
               <button
                 className="rec-btn accept"
                 onClick={() => onAccept(index)}
+                disabled={processingIndex === index}
                 title="Add to your plan"
               >
-                ✓ Accept
+                {processingIndex === index ? "…" : "✓ Accept"}
               </button>
               <button
                 className="rec-btn dismiss"
                 onClick={() => onDismiss(index)}
+                disabled={processingIndex === index}
                 title="Dismiss this suggestion"
               >
-                ✕ Dismiss
+                {processingIndex === index ? "…" : "✕ Dismiss"}
               </button>
             </div>
           </div>
