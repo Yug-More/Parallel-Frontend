@@ -1,72 +1,91 @@
-import { useState, useEffect, useMemo } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import "./Auth.css";
+import { useEffect, useState } from "react";
 import "./Intelligence.css";
+import ChatPanel from "../components/ChatPanel";
 import DailyBrief from "./DailyBrief";
-import OrgMap from "./OrgMap";
-import Outbound from "./Outbound";
-
-const tabs = [
-  { id: "personal", label: "Personal", to: "personal" },
-  { id: "org", label: "Organization", to: "org" },
-  { id: "outbound", label: "Outbound", to: "outbound" },
-];
+import CompletedSidebar from "../components/brief/CompletedSidebar";
+import { API_BASE_URL } from "../config";
 
 export default function Intelligence() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [active, setActive] = useState("personal");
+  const [user, setUser] = useState(null);
+  const [loadingUser, setLoadingUser] = useState(true);
+  const [personalChatId, setPersonalChatId] = useState(null);
+  const [personalRoomId, setPersonalRoomId] = useState(null);
+  const [loadingChat, setLoadingChat] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [completedItems, setCompletedItems] = useState([]);
 
   useEffect(() => {
-    const parts = location.pathname.split("/").filter(Boolean);
-    const last = parts[parts.length - 1];
-    if (tabs.find((t) => t.id === last)) {
-      setActive(last);
-    }
-  }, [location.pathname]);
+    const loadMe = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/me`, { credentials: "include" });
+        if (!res.ok) throw new Error("Not authenticated");
+        const data = await res.json();
+        setUser({ id: data.id, name: data.name || data.email || "You" });
+      } catch (err) {
+        console.error("Failed to load user", err);
+      } finally {
+        setLoadingUser(false);
+      }
+    };
+    loadMe();
+  }, []);
 
-  const content = useMemo(() => {
-    if (active === "org") return <OrgMap />;
-    if (active === "outbound") return <Outbound />;
-    return <DailyBrief />;
-  }, [active]);
+  useEffect(() => {
+    const fetchPersonalAssistantChat = async () => {
+      try {
+        const response = await fetch("https://api.parallelos.ai/api/assistant/chat", {
+          credentials: "include",
+        });
+        const data = await response.json();
+        setPersonalRoomId(data.room_id);
+        setPersonalChatId(data.chat_id);
+      } catch (err) {
+        console.error("Failed to fetch personal assistant chat:", err);
+      } finally {
+        setLoadingChat(false);
+      }
+    };
+    fetchPersonalAssistantChat();
+  }, []);
+
+  if (loadingUser || loadingChat) {
+    return <div className="intelligence-loading">Loading your assistant…</div>;
+  }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <div>
-          <h2>Intelligence</h2>
-          <p className="subhead">
-            Personal, organization, and outbound insights.
-          </p>
+    <div className="intelligence-container">
+      <div className="intelligence-split">
+        <div className="assistant-panel">
+          <div className="assistant-header">
+            <span className="assistant-icon">⭐</span>
+            <div className="assistant-title">
+              <h2>Parallel</h2>
+              <p>Your AI Chief of Staff</p>
+            </div>
+          </div>
+          <div className="assistant-chat-wrap">
+            <ChatPanel user={user} roomId={personalRoomId} chatId={personalChatId} />
+          </div>
+        </div>
+
+        <div className="brief-panel">
+          <DailyBrief />
         </div>
       </div>
 
-      <div className="int-tabs">
-        {tabs.map((t) => (
-          <NavLink
-            key={t.id}
-            to={t.to}
-            className={({ isActive }) =>
-              `int-tab ${isActive || active === t.id ? "active" : ""}`
-            }
-            onClick={() => {
-              setActive(t.id);
-              navigate(t.to, { replace: true });
-            }}
-          >
-            {t.label}
-          </NavLink>
-        ))}
-      </div>
-
-      <div style={{ marginTop: 8 }}>{content}</div>
+      <CompletedSidebar
+        items={completedItems}
+        isOpen={sidebarOpen}
+        onToggle={() => setSidebarOpen((o) => !o)}
+        onUndo={(item) =>
+          setCompletedItems((prev) => prev.filter((c) => c !== item))
+        }
+      />
+      {!sidebarOpen && completedItems.length > 0 && (
+        <button className="completed-toggle" onClick={() => setSidebarOpen(true)}>
+          ✓ {completedItems.length} Completed
+        </button>
+      )}
     </div>
   );
 }
