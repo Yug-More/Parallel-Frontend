@@ -13,6 +13,8 @@ export default function Intelligence() {
   const [loadingChat, setLoadingChat] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [completedItems, setCompletedItems] = useState([]);
+  const [messagesByChat, setMessagesByChat] = useState({});
+  const [currentMessages, setCurrentMessages] = useState([]);
 
   useEffect(() => {
     const loadMe = async () => {
@@ -48,6 +50,30 @@ export default function Intelligence() {
     fetchPersonalAssistantChat();
   }, []);
 
+  useEffect(() => {
+    if (personalChatId) {
+      loadChatMessages();
+    }
+  }, [personalChatId]);
+
+  const loadChatMessages = async () => {
+    if (!personalChatId) return;
+    try {
+      const res = await fetch(
+        `https://api.parallelos.ai/api/chats/${personalChatId}/messages`,
+        { credentials: "include" }
+      );
+      const msgs = await res.json();
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [personalChatId]: Array.isArray(msgs) ? msgs : [],
+      }));
+      setCurrentMessages(Array.isArray(msgs) ? msgs : []);
+    } catch (err) {
+      console.error("Failed to load assistant messages:", err);
+    }
+  };
+
   if (loadingUser || loadingChat) {
     return <div className="intelligence-loading">Loading your assistant…</div>;
   }
@@ -64,7 +90,19 @@ export default function Intelligence() {
             </div>
           </div>
           <div className="assistant-chat-wrap">
-            <ChatPanel user={user} roomId={personalRoomId} chatId={personalChatId} />
+            <ChatPanel
+              user={user}
+              roomId={personalRoomId}
+              chatId={personalChatId}
+              initialMessages={currentMessages}
+              onMessagesUpdate={(msgs) => {
+                setMessagesByChat((prev) => ({
+                  ...prev,
+                  [personalChatId]: msgs || [],
+                }));
+                setCurrentMessages(msgs || []);
+              }}
+            />
           </div>
         </div>
 
