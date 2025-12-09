@@ -217,9 +217,13 @@ export default function DailyBrief() {
   const filterList = (list) => (Array.isArray(list) ? list.filter((i) => !isDismissed(i)) : []);
 
   const activeBrief = canonicalPlan || brief;
+  const personalData = useMemo(
+    () => canonicalPlan?.personal || canonicalPlan || brief?.personal || {},
+    [canonicalPlan, brief]
+  );
 
   const filteredTimeline = useMemo(() => {
-    const tl = activeBrief?.personal?.timeline || {};
+    const tl = personalData?.timeline || {};
     const keys = ["1d", "7d", "28d"];
     const out = {};
     keys.forEach((k) => {
@@ -232,10 +236,10 @@ export default function DailyBrief() {
       out[k] = filtered;
     });
     return out;
-  }, [activeBrief, dismissedItems]);
+  }, [personalData, dismissedItems]);
 
   const filteredPersonal = useMemo(() => {
-    const p = activeBrief?.personal || {};
+    const p = personalData || {};
     return {
       ...p,
       priorities: filterList(p.priorities),
@@ -246,7 +250,7 @@ export default function DailyBrief() {
       actions: filterList(p.actions),
       timeline: filteredTimeline,
     };
-  }, [activeBrief, filteredTimeline, dismissedItems]);
+  }, [personalData, filteredTimeline, dismissedItems]);
 
   // Track user interactions to pause polling while user is active/reading
   useEffect(() => {
@@ -476,8 +480,8 @@ export default function DailyBrief() {
                         showApprovedBadge
                       />
                     )}
-                </>
-              )}
+                  </>
+                )}
               {activeTab === "org" && <OrgBrief data={activeBrief.org} />}
               {activeTab === "outbound" && (
                 <OutboundBrief data={activeBrief.outbound} />
