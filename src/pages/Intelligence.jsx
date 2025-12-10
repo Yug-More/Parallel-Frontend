@@ -24,6 +24,7 @@ export default function Intelligence() {
   const [historyItems, setHistoryItems] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const reloadHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -113,7 +114,7 @@ export default function Intelligence() {
 
   return (
     <div className="intelligence-container">
-      <div className="intelligence-layout">
+      <div className={`intelligence-layout ${historyOpen ? "" : "history-collapsed"}`}>
         <div className="assistant-panel">
           <div className="assistant-header">
             <span className="assistant-icon">⭐</span>
@@ -158,16 +159,19 @@ export default function Intelligence() {
           <DailyBrief onHistoryChange={reloadHistory} />
         </div>
 
-        <div className="history-panel">
-          <HistorySidebar
-            inline
-            isOpen
-            items={historyItems}
-            loading={historyLoading}
-            error={historyError}
-            onClose={() => {}}
-          />
-        </div>
+        {historyOpen && (
+          <div className="history-panel">
+            <HistorySidebar
+              inline
+              isOpen
+              showClose
+              items={historyItems}
+              loading={historyLoading}
+              error={historyError}
+              onClose={() => setHistoryOpen(false)}
+            />
+          </div>
+        )}
       </div>
 
       <CompletedSidebar
@@ -181,6 +185,11 @@ export default function Intelligence() {
       {!sidebarOpen && completedItems.length > 0 && (
         <button className="completed-toggle" onClick={() => setSidebarOpen(true)}>
           ✓ {completedItems.length} Completed
+        </button>
+      )}
+      {!historyOpen && (
+        <button className="history-toggle" onClick={() => setHistoryOpen(true)}>
+          📜 History
         </button>
       )}
       {toast && (

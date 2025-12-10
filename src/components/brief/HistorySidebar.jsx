@@ -15,6 +15,7 @@ export default function HistorySidebar({
   loading: loadingProp = null,
   error: errorProp = null,
   inline = false,
+  showClose = false,
 }) {
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [items, setItems] = useState(itemsProp || []);
@@ -110,7 +111,7 @@ export default function HistorySidebar({
           </div>
         </div>
 
-        {!inline && (
+        {(showClose || !inline) && (
           <button className="sidebar-close-btn" onClick={onClose} title="Close history">
             ×
           </button>
