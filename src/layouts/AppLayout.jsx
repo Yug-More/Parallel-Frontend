@@ -69,7 +69,7 @@ export default function AppLayout() {
   // After login/signup, we want to re-run the /me logic,
   // so instead of forcing "dashboard" just reload /app.
   const goDashboard = () => {
-    window.location.href = "/app/intelligence/personal";
+    window.location.reload();
   };
 
   // If an admin has no org yet, poll /api/me until backend creates it

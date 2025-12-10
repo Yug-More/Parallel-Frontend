@@ -114,8 +114,6 @@ export default function App() {
         {/* Settings / Integrations (standalone fallback; main is via /app) */}
         <Route path="/settings" element={<Navigate to="/app/settings" replace />} />
 
-        {/* Default app landing -> Intelligence */}
-        <Route path="/app" element={<Navigate to="/app/intelligence/personal" replace />} />
         {/* Entire app under /app */}
         <Route path="/app/*" element={<DashboardApp />} />
       </Routes>

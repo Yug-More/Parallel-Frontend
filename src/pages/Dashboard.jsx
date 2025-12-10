@@ -577,14 +577,7 @@ export default function Dashboard() {
   }, [sidebarCollapsed]);
 
   const location = useLocation();
-  const isIntelligence = location.pathname.startsWith("/app/intelligence");
   const isSettings = location.pathname.startsWith("/app/settings");
-
-  useEffect(() => {
-    if (isIntelligence || isSettings) {
-      setActiveTool("");
-    }
-  }, [isIntelligence, isSettings]);
 
   useEffect(() => {
     const move = (e) => {
@@ -616,7 +609,7 @@ export default function Dashboard() {
 
   const handleNavSelect = (label) => {
     setActiveTool(label);
-    if (isIntelligence || isSettings) {
+    if (isSettings) {
       navigate("/app");
     }
   };
@@ -723,7 +716,15 @@ export default function Dashboard() {
         selectedChatId={selectedChatId}
       />
 
-      {isIntelligence ? (
+      {isSettings ? (
+        <div style={{ gridColumn: "span 2", width: "100%", padding: 12 }}>
+          <SettingsPage />
+        </div>
+      ) : activeTool === "Manager" ? (
+        <div style={{ gridColumn: "span 2", width: "100%" }}>
+          <Manager currentUser={user} />
+        </div>
+      ) : activeTool === "Intelligence" ? (
         <div
           style={{
             gridColumn: "span 2",
@@ -734,14 +735,6 @@ export default function Dashboard() {
           }}
         >
           <Intelligence />
-        </div>
-      ) : isSettings ? (
-        <div style={{ gridColumn: "span 2", width: "100%", padding: 12 }}>
-          <SettingsPage />
-        </div>
-      ) : activeTool === "Manager" ? (
-        <div style={{ gridColumn: "span 2", width: "100%" }}>
-          <Manager currentUser={user} />
         </div>
       ) : (
         <>

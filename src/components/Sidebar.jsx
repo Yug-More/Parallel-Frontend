@@ -20,10 +20,11 @@ export default function Sidebar({
 }) {
   const isPlatformAdmin = currentUser?.is_platform_admin === true;
   const navItems = [
-    { label: "Intelligence", route: "/app/intelligence/personal" },
     { label: "Manager" },
+    { label: "Team" },
     { label: "Inbox" },
     { label: "IDE" },
+    { label: "Intelligence" },
     { label: "Settings", route: "/app/settings" },
   ];
 
