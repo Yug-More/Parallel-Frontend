@@ -180,6 +180,7 @@ export default function Dashboard() {
   const [messagesByChat, setMessagesByChat] = useState({});
   const [loadingChat, setLoadingChat] = useState(false);
   const [chatError, setChatError] = useState("");
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
 
   const handleRoomClick = (room) => {
     const id = room?.id || room?.room_id;
@@ -567,7 +568,7 @@ export default function Dashboard() {
     if (activeTool === "History")
       return (
         <div className="dashboard-right">
-          <HistoryPanel />
+          <HistoryPanel refreshToken={historyRefreshKey} />
         </div>
       );
 
@@ -624,6 +625,8 @@ export default function Dashboard() {
       navigate("/app");
     }
   };
+
+  const bumpHistory = () => setHistoryRefreshKey((k) => k + 1);
 
   const containerClass = sidebarCollapsed
     ? "dashboard-container collapsed"
@@ -745,7 +748,7 @@ export default function Dashboard() {
             maxHeight: "100vh",
           }}
         >
-          <Intelligence />
+          <Intelligence onHistoryChange={bumpHistory} />
         </div>
       ) : (
         <>

@@ -1,62 +1,80 @@
 import { useEffect, useState } from "react";
 import "./HistoryPanel.css";
+import { fetchBriefHistory } from "../../lib/tasksApi";
 
-export default function HistoryPanel() {
-  const [executions, setExecutions] = useState([]);
+export default function HistoryPanel({ refreshToken = 0 }) {
+  const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetchHistory = async () => {
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
       try {
-        const response = await fetch("https://api.parallelos.ai/api/automation/history", {
-          credentials: "include",
-        });
-        const data = await response.json();
-        setExecutions(data?.executions || []);
+        const data = await fetchBriefHistory({ action: "all", limit: 100 });
+        if (cancelled) return;
+        setItems(data?.items || data || []);
       } catch (err) {
-        console.error("Failed to fetch history:", err);
+        if (!cancelled) {
+          console.error("Failed to fetch history:", err);
+          setError("Failed to load history");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
-    fetchHistory();
-  }, []);
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshToken]);
+
+  const renderItem = (item) => {
+    const isCompleted = item.action === "completed";
+    return (
+      <div key={item.id || item.title} className="history-item">
+        <div className="item-icon" style={{ background: isCompleted ? "#10b981" : "#ef4444" }}>
+          {isCompleted ? "✓" : "✕"}
+        </div>
+        <div className="item-content">
+          <div className="item-title">{item.title || "Untitled"}</div>
+          {item.description && <div className="item-detail">{item.description}</div>}
+          <div className="item-meta">
+            {item.section && <span>{item.section}</span>}
+            {item.timeframe && <span style={{ marginLeft: 8 }}>{item.timeframe}</span>}
+            {item.created_at && (
+              <span style={{ marginLeft: 8 }}>
+                {new Date(item.created_at).toLocaleString()}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="history-panel">
       <div className="panel-header">
         <h3>Activity History</h3>
-        <p className="panel-subtitle">Completed tasks & automations</p>
+        <p className="panel-subtitle">Completed & deleted items</p>
       </div>
 
       {loading ? (
         <div className="panel-loading">Loading history...</div>
+      ) : error ? (
+        <div className="panel-loading">{error}</div>
       ) : (
         <div className="history-list">
-          {executions.length === 0 ? (
+          {items.length === 0 ? (
             <div className="empty-state">
               <p>No activity yet</p>
-              <p className="empty-subtitle">Completed tasks will appear here</p>
+              <p className="empty-subtitle">Completed and deleted items will appear here</p>
             </div>
           ) : (
-            executions.map((exec) => (
-              <div key={exec.id} className="history-item">
-                <div className="item-icon">
-                  {exec.status === "success" ? "✓" : "✗"}
-                </div>
-                <div className="item-content">
-                  <div className="item-title">{exec.workflow_name}</div>
-                  <div className="item-meta">
-                    {exec.triggered_at ? new Date(exec.triggered_at).toLocaleString() : "—"}
-                  </div>
-                  {exec.time_saved_seconds && (
-                    <div className="time-saved">
-                      ⏱️ Saved {Math.round(exec.time_saved_seconds / 60)} min
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))
+            items.map(renderItem)
           )}
         </div>
       )}

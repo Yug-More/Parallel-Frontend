@@ -4,7 +4,7 @@ import ChatPanel from "../components/ChatPanel";
 import DailyBrief from "./DailyBrief";
 import { API_BASE_URL } from "../config";
 
-export default function Intelligence() {
+export default function Intelligence({ onHistoryChange = () => {} }) {
   const [user, setUser] = useState(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [personalChatId, setPersonalChatId] = useState(null);
@@ -133,7 +133,7 @@ export default function Intelligence() {
         </div>
 
         <div className="brief-panel">
-          <DailyBrief />
+          <DailyBrief onHistoryChange={onHistoryChange} />
         </div>
       </div>
 

@@ -168,7 +168,25 @@ export default function DailyBrief({ onHistoryChange = () => {} }) {
   const handleDelete = (item) => {
     if (!item) return;
     setDismissedItems((prev) => [...prev, item]);
-    onHistoryChange();
+    const deleteItem = async () => {
+      try {
+        await fetch("https://api.parallelos.ai/api/brief/items/delete", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: item.title,
+            source_id: item.source_id,
+            source_type: item.source_type,
+          }),
+        });
+        setTimeout(() => loadBrief(false), 300);
+        onHistoryChange();
+      } catch (err) {
+        console.error("Failed to delete item:", err);
+      }
+    };
+    deleteItem();
   };
 
   const handleUndo = (item) => {
