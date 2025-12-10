@@ -643,7 +643,7 @@ export default function Dashboard() {
 
   const rightSections = ["Team", "Inbox", "IDE", "Summary"];
   const handleRightScroll = (e) => {
-    if (rightCollapsed || isIntelligence || isSettings) return;
+    if (rightCollapsed || isSettings) return;
     if (rightScrollTimer.current) {
       return;
     }
@@ -805,7 +805,7 @@ export default function Dashboard() {
                 </div>
               )}
           </div>
-          {!isIntelligence && !isSettings && (
+          {!isSettings && (
             <div
               className={`dashboard-right-wrapper ${
                 rightCollapsed ? "collapsed" : ""
