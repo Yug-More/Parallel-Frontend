@@ -25,6 +25,20 @@ export default function Intelligence() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState(null);
 
+  const reloadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const data = await fetchBriefHistory();
+      setHistoryItems(data?.items || data || []);
+      setHistoryError(null);
+    } catch (err) {
+      console.error("Failed to load history:", err);
+      setHistoryError("Failed to load history");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     const loadMe = async () => {
       try {
@@ -92,20 +106,6 @@ export default function Intelligence() {
       console.error("Failed to load assistant messages:", err);
     }
   };
-
-  const reloadHistory = useCallback(async () => {
-    setHistoryLoading(true);
-    try {
-      const data = await fetchBriefHistory();
-      setHistoryItems(data?.items || data || []);
-      setHistoryError(null);
-    } catch (err) {
-      console.error("Failed to load history:", err);
-      setHistoryError("Failed to load history");
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, []);
 
   if (loadingUser || loadingChat) {
     return <div className="intelligence-loading">Loading your assistant…</div>;
