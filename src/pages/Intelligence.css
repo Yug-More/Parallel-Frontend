@@ -7,16 +7,12 @@
 
 .intelligence-layout {
   display: grid;
-  grid-template-columns: 1.6fr 1.8fr 1.1fr;
+  grid-template-columns: 1.6fr 2fr;
   gap: 16px;
   width: 100%;
   height: calc(100vh - 80px);
   padding: 12px;
   box-sizing: border-box;
-}
-
-.intelligence-layout.history-collapsed {
-  grid-template-columns: 1.6fr 2fr;
 }
 
 .assistant-panel {
