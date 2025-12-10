@@ -140,7 +140,4 @@ export default function Intelligence() {
       {toast && <div className="intelligence-toast">{toast.text}</div>}
     </div>
   );
-      {toast && <div className="intelligence-toast">{toast.text}</div>}
-    </div>
-  );
 }
