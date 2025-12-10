@@ -9,6 +9,7 @@ import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
 import NotificationsPanel from "../components/NotificationsPanel";
 import { fetchTeam, updateInboxTask, getChatMessages, listRoomChats } from "../lib/tasksApi";
+import HistoryPanel from "../components/history/HistoryPanel";
 import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
 import SettingsPage from "./SettingsPage";
@@ -380,6 +381,8 @@ export default function Dashboard() {
     const label =
       activeTool === "IDE"
         ? "Development"
+        : activeTool === "History"
+        ? "Activity history"
         : activeTool === "Inbox"
         ? "Inbox review"
         : activeTool === "Team"
@@ -554,11 +557,19 @@ export default function Dashboard() {
         </div>
       );
 
-    if (activeTool === "IDE") return (
-      <div className="dashboard-right">
-        <IdeView />
-      </div>
-    );
+    if (activeTool === "IDE")
+      return (
+        <div className="dashboard-right">
+          <IdeView />
+        </div>
+      );
+
+    if (activeTool === "History")
+      return (
+        <div className="dashboard-right">
+          <HistoryPanel />
+        </div>
+      );
 
     return (
       <div className="dashboard-right">
@@ -641,7 +652,7 @@ export default function Dashboard() {
     [selectedChatId]
   );
 
-  const rightSections = ["Team", "Inbox", "IDE", "Summary"];
+  const rightSections = ["Team", "Inbox", "IDE", "History", "Summary"];
   const handleRightScroll = (e) => {
     if (rightCollapsed || isSettings) return;
     if (rightScrollTimer.current) {

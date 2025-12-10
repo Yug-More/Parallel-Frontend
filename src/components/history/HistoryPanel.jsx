@@ -6,23 +6,21 @@ export default function HistoryPanel() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const fetchHistory = async () => {
+      try {
+        const response = await fetch("https://api.parallelos.ai/api/automation/history", {
+          credentials: "include",
+        });
+        const data = await response.json();
+        setExecutions(data?.executions || []);
+      } catch (err) {
+        console.error("Failed to fetch history:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchHistory();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const fetchHistory = async () => {
-    try {
-      const response = await fetch("https://api.parallelos.ai/api/automation/history", {
-        credentials: "include",
-      });
-      const data = await response.json();
-      setExecutions(data?.executions || []);
-      setLoading(false);
-    } catch (err) {
-      console.error("Failed to fetch history:", err);
-      setLoading(false);
-    }
-  };
 
   return (
     <div className="history-panel">

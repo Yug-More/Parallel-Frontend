@@ -10,7 +10,7 @@ import OutboundBrief from "../components/brief/OutboundBrief";
 import Timeline from "../components/brief/Timeline";
 import DebugContextModal from "../components/brief/DebugContextModal";
 import Recommendations from "../components/brief/Recommendations";
-import HistoryPanel from "../components/history/HistoryPanel";
+import CompletedSidebar from "../components/brief/CompletedSidebar";
 
 const tabs = [
   { id: "personal", label: "Personal" },
@@ -35,7 +35,6 @@ export default function DailyBrief({ onHistoryChange = () => {} }) {
   const [completingItem, setCompletingItem] = useState(null);
   const [dismissedItems, setDismissedItems] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarTab, setSidebarTab] = useState("completed");
   const [canonicalPlan, setCanonicalPlan] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
   const [lastAiSync, setLastAiSync] = useState(null);
@@ -499,85 +498,16 @@ export default function DailyBrief({ onHistoryChange = () => {} }) {
           onClose={() => setShowDebug(false)}
         />
       )}
-      <div
-        className={`completed-sidebar ${sidebarOpen ? "open" : ""}`}
-        onWheel={(e) => {
-          const tabs = ["completed", "history"];
-          const currentIdx = tabs.indexOf(sidebarTab);
-          if (currentIdx === -1) return;
-          const dir = e.deltaY > 0 ? 1 : -1;
-          const nextIdx = Math.min(tabs.length - 1, Math.max(0, currentIdx + dir));
-          if (nextIdx !== currentIdx) {
-            setSidebarTab(tabs[nextIdx]);
-          }
-        }}
-      >
-        <div className="sidebar-header" style={{ alignItems: "center" }}>
-          <div className="history-tabs">
-            <button
-              className={`history-tab ${sidebarTab === "completed" ? "active" : ""}`}
-              onClick={() => setSidebarTab("completed")}
-            >
-              Completed
-              <span className="history-count">{completedItems.length}</span>
-            </button>
-            <button
-              className={`history-tab ${sidebarTab === "history" ? "active" : ""}`}
-              onClick={() => setSidebarTab("history")}
-            >
-              History
-            </button>
-          </div>
-          <button className="sidebar-close-btn" onClick={() => setSidebarOpen(false)}>
-            ×
-          </button>
-        </div>
-
-        {sidebarTab === "completed" ? (
-          <div className="completed-list">
-            {completedItems.length === 0 ? (
-              <p className="empty-state">No completed items yet</p>
-            ) : (
-              completedItems.map((item, i) => (
-                <div key={i} className="completed-item">
-                  <div className="item-title completed">{item.title || "Item"}</div>
-                  <button className="undo-btn" onClick={() => handleUndo(item)}>
-                    ↶ Undo
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        ) : (
-          <div className="history-panel-wrapper">
-            <HistoryPanel />
-          </div>
-        )}
-      </div>
-
-      {!sidebarOpen && (
-        <div style={{ position: "fixed", right: 20, top: 90, display: "flex", flexDirection: "column", gap: 8, zIndex: 120 }}>
-          {completedItems.length > 0 && (
-            <button
-              className="completed-toggle"
-              onClick={() => {
-                setSidebarTab("completed");
-                setSidebarOpen(true);
-              }}
-            >
-              ✓ {completedItems.length} Completed
-            </button>
-          )}
-          <button
-            className="history-toggle"
-            onClick={() => {
-              setSidebarTab("history");
-              setSidebarOpen(true);
-            }}
-          >
-            📜 History
-          </button>
-        </div>
+      <CompletedSidebar
+        items={completedItems}
+        isOpen={sidebarOpen}
+        onToggle={() => setSidebarOpen((o) => !o)}
+        onUndo={handleUndo}
+      />
+      {!sidebarOpen && completedItems.length > 0 && (
+        <button className="completed-toggle" onClick={() => setSidebarOpen(true)}>
+          ✓ {completedItems.length} Completed
+        </button>
       )}
     </div>
   );

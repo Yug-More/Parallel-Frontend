@@ -81,27 +81,6 @@
   overflow: hidden;
 }
 
-.history-toggle {
-  position: fixed;
-  right: 20px;
-  bottom: 120px;
-  background: #111827;
-  color: white;
-  border: none;
-  padding: 10px 14px;
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  cursor: pointer;
-  z-index: 140;
-  font-weight: 600;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.history-toggle:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
-}
-
 .intelligence-loading {
   display: flex;
   align-items: center;
