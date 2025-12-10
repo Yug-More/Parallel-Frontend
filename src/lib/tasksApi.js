@@ -374,3 +374,17 @@ export async function fetchDailyBrief(force = false) {
     throw err;
   }
 }
+
+// ---- Brief history (completed / deleted items) ----
+export async function fetchBriefHistory({ action = "all", limit = 50 } = {}) {
+  const params = new URLSearchParams();
+  if (action) params.set("action", action);
+  if (limit) params.set("limit", String(limit));
+
+  try {
+    return await j(`/brief/items/history?${params.toString()}`);
+  } catch (err) {
+    console.error("Failed to fetch brief history:", err);
+    throw err;
+  }
+}

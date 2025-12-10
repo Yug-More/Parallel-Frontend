@@ -4,6 +4,7 @@ import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/parallel-logo.png";
 import "./Sidebar.css";
 import { listRooms, createRoom } from "../lib/tasksApi";
+import HistorySidebar from "./brief/HistorySidebar";
 
 export default function Sidebar({
   active = "Team",
@@ -19,11 +20,10 @@ export default function Sidebar({
 }) {
   const isPlatformAdmin = currentUser?.is_platform_admin === true;
   const navItems = [
+    { label: "Intelligence", route: "/app/intelligence/personal" },
     { label: "Manager" },
-    { label: "Team" },
     { label: "Inbox" },
     { label: "IDE" },
-    { label: "Intelligence", route: "/app/intelligence/personal" },
     { label: "Settings", route: "/app/settings" },
   ];
 
@@ -34,6 +34,7 @@ export default function Sidebar({
   const [loading, setLoading] = useState(false);
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [newRoomName, setNewRoomName] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   // Load rooms on mount
   useEffect(() => {
@@ -112,6 +113,14 @@ export default function Sidebar({
               </button>
             )
           )}
+          <button
+            className="sidebar-btn ghost"
+            onClick={() => setHistoryOpen(true)}
+            title="History (completed / deleted)"
+            type="button"
+          >
+            <span className="nav-text">History</span>
+          </button>
           {isPlatformAdmin && (
             <NavLink
               to="/admin"
@@ -237,6 +246,8 @@ export default function Sidebar({
           <span className="nav-text">Logout</span>
         </button>
       </div>
+
+      <HistorySidebar isOpen={historyOpen} onClose={() => setHistoryOpen(false)} />
     </div>
   );
 }

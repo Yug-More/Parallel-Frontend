@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import "./Intelligence.css";
 import ChatPanel from "../components/ChatPanel";
 import DailyBrief from "./DailyBrief";
 import CompletedSidebar from "../components/brief/CompletedSidebar";
+import HistorySidebar from "../components/brief/HistorySidebar";
+import { fetchBriefHistory } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
 
 export default function Intelligence() {
@@ -19,8 +21,9 @@ export default function Intelligence() {
   const [hasNewAssistantMessages, setHasNewAssistantMessages] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
-  const [messagesByChat, setMessagesByChat] = useState({});
-  const [currentMessages, setCurrentMessages] = useState([]);
+  const [historyItems, setHistoryItems] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(null);
 
   useEffect(() => {
     const loadMe = async () => {
@@ -62,6 +65,10 @@ export default function Intelligence() {
     }
   }, [personalChatId]);
 
+  useEffect(() => {
+    reloadHistory();
+  }, [reloadHistory]);
+
   const loadChatMessages = async () => {
     if (!personalChatId) return;
     try {
@@ -86,13 +93,27 @@ export default function Intelligence() {
     }
   };
 
+  const reloadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const data = await fetchBriefHistory();
+      setHistoryItems(data?.items || data || []);
+      setHistoryError(null);
+    } catch (err) {
+      console.error("Failed to load history:", err);
+      setHistoryError("Failed to load history");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
   if (loadingUser || loadingChat) {
     return <div className="intelligence-loading">Loading your assistant…</div>;
   }
 
   return (
     <div className="intelligence-container">
-      <div className="intelligence-split">
+      <div className="intelligence-layout">
         <div className="assistant-panel">
           <div className="assistant-header">
             <span className="assistant-icon">⭐</span>
@@ -134,7 +155,18 @@ export default function Intelligence() {
         </div>
 
         <div className="brief-panel">
-          <DailyBrief />
+          <DailyBrief onHistoryChange={reloadHistory} />
+        </div>
+
+        <div className="history-panel">
+          <HistorySidebar
+            inline
+            isOpen
+            items={historyItems}
+            loading={historyLoading}
+            error={historyError}
+            onClose={() => {}}
+          />
         </div>
       </div>
 

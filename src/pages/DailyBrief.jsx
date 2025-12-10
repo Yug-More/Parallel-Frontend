@@ -18,7 +18,7 @@ const tabs = [
   { id: "outbound", label: "Outbound" },
 ];
 
-export default function DailyBrief() {
+export default function DailyBrief({ onHistoryChange = () => {} }) {
   const navigate = useNavigate();
   const [brief, setBrief] = useState(null);
   const [missing, setMissing] = useState([]);
@@ -157,6 +157,7 @@ export default function DailyBrief() {
       setCompletedItems((prev) => [item, ...prev]);
       setDismissedItems((prev) => [...prev, item]);
       setTimeout(() => loadBrief(false), 300);
+      onHistoryChange();
     } catch (err) {
       console.error("Failed to mark complete:", err);
     } finally {
@@ -167,6 +168,7 @@ export default function DailyBrief() {
   const handleDelete = (item) => {
     if (!item) return;
     setDismissedItems((prev) => [...prev, item]);
+    onHistoryChange();
   };
 
   const handleUndo = (item) => {
