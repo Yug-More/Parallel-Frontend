@@ -353,7 +353,7 @@ export default function DailyBrief({ onHistoryChange = () => {} }) {
             <button
               className="auth-button"
               style={{ width: "auto", padding: "10px 14px" }}
-              onClick={() => loadBrief(true)}
+              onClick={() => loadBrief(false)}
               disabled={loadingBrief}
             >
               {loadingBrief ? "Refreshing…" : "Refresh"}
