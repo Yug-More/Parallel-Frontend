@@ -39,6 +39,7 @@ export default function Recommendations({
               <div className="rec-meta">
                 {rec.timeframe && <span className="rec-badge timeframe">{rec.timeframe}</span>}
                 {rec.section && <span className="rec-badge section">{rec.section}</span>}
+                {rec.signature && <span className="rec-badge section">sig:{rec.signature}</span>}
               </div>
             </div>
 

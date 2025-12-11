@@ -25,6 +25,7 @@ export default function DailyBrief({
   externalLoading = false,
   externalOnRefresh = null,
   externalRefreshing = false,
+  externalReloadCanon = null,
 }) {
   const navigate = useNavigate();
   const [brief, setBrief] = useState(null);
@@ -169,7 +170,13 @@ export default function DailyBrief({
       });
       setCompletedItems((prev) => [item, ...prev]);
       setDismissedItems((prev) => [...prev, item]);
-      setTimeout(() => loadBrief(), 300);
+      setTimeout(() => {
+        if (externalReloadCanon) {
+          externalReloadCanon();
+        } else {
+          loadBrief();
+        }
+      }, 300);
       onHistoryChange();
     } catch (err) {
       console.error("Failed to mark complete:", err);
@@ -194,7 +201,13 @@ export default function DailyBrief({
             source_type: item.source_type,
           }),
         });
-        setTimeout(() => loadBrief(), 300);
+        setTimeout(() => {
+          if (externalReloadCanon) {
+            externalReloadCanon();
+          } else {
+            loadBrief();
+          }
+        }, 300);
         onHistoryChange();
       } catch (err) {
         console.error("Failed to delete item:", err);
@@ -479,33 +492,55 @@ export default function DailyBrief({
                       recommendations={externalRecommendations ?? recommendations}
                       processingIndex={processingRec}
                       onAccept={async (idx) => {
+                        const recs = externalRecommendations ?? recommendations;
+                        const rec = recs?.[idx];
                         setProcessingRec(idx);
                         try {
                           await fetch("https://api.parallelos.ai/api/brief/recommendations/accept", {
                             method: "POST",
                             credentials: "include",
                             headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ recommendation_index: idx }),
+                            body: JSON.stringify({
+                              recommendation_index: idx,
+                              signature: rec?.signature,
+                            }),
                           });
-                          setRecommendations((prev) => prev.filter((_, i) => i !== idx));
-                          loadBrief(false);
+                          if (!externalRecommendations) {
+                            setRecommendations((prev) => prev.filter((_, i) => i !== idx));
+                          }
+                          if (externalReloadCanon) {
+                            await externalReloadCanon();
+                          } else {
+                            await loadBrief();
+                          }
                         } catch (err) {
                           console.error("Failed to accept recommendation:", err);
                         } finally {
                           setProcessingRec(null);
-                      }
-                    }}
+                        }
+                      }}
                       onDismiss={async (idx) => {
+                        const recs = externalRecommendations ?? recommendations;
+                        const rec = recs?.[idx];
                         setProcessingRec(idx);
                         try {
                           await fetch("https://api.parallelos.ai/api/brief/recommendations/dismiss", {
                             method: "POST",
                             credentials: "include",
                             headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ recommendation_index: idx }),
+                            body: JSON.stringify({
+                              recommendation_index: idx,
+                              signature: rec?.signature,
+                            }),
                           });
-                          setRecommendations((prev) => prev.filter((_, i) => i !== idx));
-                          loadBrief(false);
+                          if (!externalRecommendations) {
+                            setRecommendations((prev) => prev.filter((_, i) => i !== idx));
+                          }
+                          if (externalReloadCanon) {
+                            await externalReloadCanon();
+                          } else {
+                            await loadBrief();
+                          }
                         } catch (err) {
                           console.error("Failed to dismiss recommendation:", err);
                         } finally {

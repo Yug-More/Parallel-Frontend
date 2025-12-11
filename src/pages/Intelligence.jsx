@@ -262,6 +262,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
             externalLoading={loadingBrief}
             externalOnRefresh={handleRefresh}
             externalRefreshing={refreshing}
+            externalReloadCanon={loadCanon}
           />
         </div>
       </div>

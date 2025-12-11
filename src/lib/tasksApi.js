@@ -364,17 +364,6 @@ export async function disconnectIntegration(provider) {
   }
 }
 
-// ---- Daily brief ----
-export async function fetchDailyBrief(force = false) {
-  const qs = force ? "?force=true" : "";
-  try {
-    return await j(`/brief/daily${qs}`);
-  } catch (err) {
-    console.error("Failed to fetch daily brief:", err);
-    throw err;
-  }
-}
-
 // ---- Brief history (completed / deleted items) ----
 export async function fetchBriefHistory({ action = "all", limit = 50 } = {}) {
   const params = new URLSearchParams();
