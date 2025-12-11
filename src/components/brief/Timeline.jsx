@@ -1,8 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import "./Timeline.css";
 
-export default function Timeline({ data = {}, onComplete = () => {}, onDelete = () => {}, completingItem = null, showApprovedBadge = false }) {
-  const [expanded, setExpanded] = useState("1d"); // default expand today
+export default function Timeline({ data = {}, onComplete = () => {}, onDelete = () => {}, onUpdate = () => {}, completingItem = null, showApprovedBadge = false, editingTask, editedValues, onEditStart, onEditChange, onEditCancel, onEditSave }) {
   useEffect(() => {
     console.log("[Timeline] Timeline data:", data);
     console.log("[Timeline] 1D items:", data?.["1d"]);
@@ -31,11 +30,16 @@ export default function Timeline({ data = {}, onComplete = () => {}, onDelete = 
           key={tf.key}
           timeframe={tf}
           data={data?.[tf.key] || {}}
-          isExpanded={expanded === tf.key}
-          onToggle={() => setExpanded(expanded === tf.key ? null : tf.key)}
           onComplete={onComplete}
           onDelete={onDelete}
+          onUpdate={onUpdate}
           completingItem={completingItem}
+          editingTask={editingTask}
+          editedValues={editedValues}
+          onEditStart={onEditStart}
+          onEditChange={onEditChange}
+          onEditCancel={onEditCancel}
+          onEditSave={onEditSave}
         />
       ))}
     </div>
@@ -47,8 +51,8 @@ function TimeframeCard({ timeframe, data, isExpanded, onToggle, onComplete, onDe
   const progress = calculateProgress(data);
 
   return (
-    <div className={`timeframe-card ${isExpanded ? "expanded" : ""}`}>
-      <button className="timeframe-header" onClick={onToggle}>
+    <div className={`timeframe-card expanded`}>
+      <div className="timeframe-header">
         <div className="timeframe-label">
           <span className="timeframe-key">
             {timeframe.icon} {timeframe.label}
@@ -62,15 +66,10 @@ function TimeframeCard({ timeframe, data, isExpanded, onToggle, onComplete, onDe
             {taskCount} {taskCount === 1 ? "task" : "tasks"}
           </span>
         </div>
+      </div>
 
-        <span className="expand-icon" aria-hidden="true">
-          {isExpanded ? "▼" : "▶"}
-        </span>
-      </button>
-
-      {isExpanded && (
-        <div className="timeframe-content">
-          {timeframe.key === "1d" && (
+      <div className="timeframe-content">
+        {timeframe.key === "1d" && (
             <OneDayView data={data} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
           )}
           {timeframe.key === "7d" && (
@@ -79,8 +78,7 @@ function TimeframeCard({ timeframe, data, isExpanded, onToggle, onComplete, onDe
           {timeframe.key === "28d" && (
             <TwentyEightDayView data={data} onComplete={onComplete} onDelete={onDelete} completingItem={completingItem} showApprovedBadge={showApprovedBadge} />
           )}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

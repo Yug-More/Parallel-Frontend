@@ -358,7 +358,7 @@ export default function DailyBrief({
     <div className="auth-container" style={{ padding: 0 }}>
       <div
         className="auth-card glass"
-        style={{ width: "100%", maxWidth: 960, textAlign: "left", padding: 24 }}
+        style={{ width: "100%", maxWidth: 1200, textAlign: "left", padding: 24 }}
       >
         <div
           style={{
@@ -549,13 +549,17 @@ export default function DailyBrief({
                       }}
                       showEmptyState
                     />
-                    <PersonalBrief
-                      data={filteredPersonal}
-                      onComplete={handleComplete}
-                      onDelete={handleDelete}
-                      completingItem={completingItem}
-                      showApprovedBadge
-                    />
+                    <div className="timeline-hero-header">
+                      <h2 className="timeline-hero-title">Timeline</h2>
+                      <button
+                        className="ai-handled"
+                        onClick={() => {}}
+                        type="button"
+                        title="AI handled count (coming soon)"
+                      >
+                        🤖 AI handled 0 tasks today
+                      </button>
+                    </div>
                     {filteredPersonal.timeline && (
                       <Timeline
                         data={filteredPersonal.timeline}
