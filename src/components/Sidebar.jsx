@@ -4,6 +4,7 @@ import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/parallel-logo.png";
 import "./Sidebar.css";
 import { listRooms, createRoom } from "../lib/tasksApi";
+import MentionInput from "./common/MentionInput";
 
 export default function Sidebar({
   active = "Team",
@@ -21,7 +22,7 @@ export default function Sidebar({
   const navItems = [
     { label: "Manager" },
     { label: "Team" },
-    { label: "Inbox" },
+    { label: "Notifications" },
     { label: "IDE" },
     { label: "History" },
     { label: "Intelligence" },
@@ -35,6 +36,7 @@ export default function Sidebar({
   const [loading, setLoading] = useState(false);
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [newRoomName, setNewRoomName] = useState("");
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   // Load rooms on mount
   useEffect(() => {
@@ -70,6 +72,24 @@ export default function Sidebar({
       alert("Failed to create room. Please try again.");
     }
   };
+
+  useEffect(() => {
+    const fetchUnread = async () => {
+      try {
+        const res = await fetch("/api/notifications/unread-count", {
+          credentials: "include",
+          headers: { Authorization: `Bearer ${localStorage.getItem("token") || ""}` },
+        });
+        const data = await res.json();
+        setUnreadNotifications(data?.count || 0);
+      } catch (err) {
+        console.error("Failed to fetch unread notifications", err);
+      }
+    };
+    fetchUnread();
+    const interval = setInterval(fetchUnread, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   return (
     <div
@@ -110,6 +130,11 @@ export default function Sidebar({
                 title={item.label}
               >
                 <span className="nav-text">{item.label}</span>
+                {item.label === "Notifications" && unreadNotifications > 0 && (
+                  <span className="nav-badge">
+                    {unreadNotifications > 9 ? "9+" : unreadNotifications}
+                  </span>
+                )}
               </button>
             )
           )}
@@ -147,20 +172,11 @@ export default function Sidebar({
 
           {creatingRoom && (
             <form onSubmit={handleCreateRoom} style={{ padding: "8px 0" }}>
-              <input
-                type="text"
+              <MentionInput
                 value={newRoomName}
-                onChange={(e) => setNewRoomName(e.target.value)}
+                onChange={setNewRoomName}
                 placeholder="Room name..."
-                autoFocus
-                style={{
-                  width: "100%",
-                  padding: "6px 8px",
-                  fontSize: "13px",
-                  border: "1px solid var(--color-border)",
-                  borderRadius: "4px",
-                  marginBottom: "4px"
-                }}
+                className="room-input"
               />
               <div style={{ display: "flex", gap: "4px" }}>
                 <button

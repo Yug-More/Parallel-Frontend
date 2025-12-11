@@ -1,42 +1,107 @@
 import { useEffect, useState } from "react";
-import { listMyNotifications, updateTaskStatus } from "../lib/tasksApi";
 
-export default function NotificationsPanel({ user }) {
-  const [items, setItems] = useState([]);
+export default function NotificationsPanel() {
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let canceled = false;
-    const load = async () => {
-      const res = await listMyNotifications(user.id);
-      if (!canceled) setItems(res);
-    };
-    load();
-    const id = setInterval(load, 6000);
-    return () => { canceled = true; clearInterval(id); };
-  }, [user.id]);
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 30000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const act = async (taskId, status) => {
-    await updateTaskStatus(taskId, status);
+  const fetchNotifications = async () => {
+    try {
+      const res = await fetch("/api/notifications?limit=50", {
+        credentials: "include",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        },
+      });
+      const data = await res.json();
+      setNotifications(data?.notifications || []);
+    } catch (err) {
+      console.error("Error fetching notifications:", err);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  if (!items.length) return null;
+  const markAsRead = async (id) => {
+    try {
+      await fetch(`/api/notifications/${id}/mark-read`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        },
+      });
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+      );
+    } catch (err) {
+      console.error("Error marking notification read:", err);
+    }
+  };
+
+  const iconFor = (type) => {
+    const map = {
+      agent_message: "🤖",
+      meeting_reminder: "📅",
+      urgent_email: "📧",
+    };
+    return map[type] || "🔔";
+  };
+
+  const formatTime = (ts) => {
+    if (!ts) return "";
+    const date = new Date(ts);
+    const diffMs = Date.now() - date.getTime();
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins}m ago`;
+    if (mins < 1440) return `${Math.floor(mins / 60)}h ago`;
+    return date.toLocaleDateString();
+  };
+
+  if (loading && notifications.length === 0) {
+    return (
+      <div className="notifications-panel">
+        <div className="notifications-loading">Loading notifications…</div>
+      </div>
+    );
+  }
 
   return (
-    <div className="glass" style={{padding:14, borderRadius:"var(--radius)", border:"1px solid var(--border)"}}>
-      <div style={{fontWeight:700, marginBottom:8}}>Notifications</div>
-      {items.map(n => (
-        <div key={n.id} style={{border:"1px solid var(--border)", borderRadius:"var(--radius-sm)", padding:10, marginBottom:8}}>
-          <div style={{fontWeight:600}}>{n.title || "Task Assigned"}</div>
-          <div style={{opacity:.8, fontSize:13, margin:"6px 0"}}>{n.message}</div>
-          {n.task_id && (
-            <div style={{display:"flex", gap:8}}>
-              <button className="btn" onClick={()=>act(n.task_id, "in_progress")}>Mark In Progress</button>
-              <button className="btn" onClick={()=>act(n.task_id, "complete")}>Complete</button>
-              <button className="btn" onClick={()=>act(n.task_id, "report")}>Report</button>
+    <div className="notifications-panel">
+      <div className="notifications-header">
+        <h2>Notifications</h2>
+      </div>
+      <div className="notifications-body">
+        {notifications.length === 0 ? (
+          <div className="notifications-empty">No notifications</div>
+        ) : (
+          notifications.map((n) => (
+            <div
+              key={n.id}
+              className={`notification-row ${n.read ? "read" : "unread"}`}
+            >
+              <span className="notification-icon">{iconFor(n.type)}</span>
+              <div className="notification-main">
+                <div className="notification-title">{n.title}</div>
+                <div className="notification-message">{n.message}</div>
+                <div className="notification-meta">
+                  <span>{formatTime(n.created_at)}</span>
+                  {!n.read && (
+                    <button onClick={() => markAsRead(n.id)}>Mark read</button>
+                  )}
+                </div>
+              </div>
             </div>
-          )}
-        </div>
-      ))}
+          ))
+        )}
+      </div>
     </div>
   );
 }

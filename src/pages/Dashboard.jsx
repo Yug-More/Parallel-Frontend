@@ -551,10 +551,10 @@ export default function Dashboard() {
         </div>
       );
 
-    if (activeTool === "Inbox")
+    if (activeTool === "Notifications")
       return (
         <div className="dashboard-right">
-          <InboxView inbox={inbox} onTogglePin={togglePin} />
+          <NotificationsPanel user={user} />
         </div>
       );
 
@@ -655,7 +655,7 @@ export default function Dashboard() {
     [selectedChatId]
   );
 
-  const rightSections = ["Team", "Inbox", "IDE", "History", "Summary"];
+  const rightSections = ["Team", "Notifications", "IDE", "History", "Summary"];
   const handleRightScroll = (e) => {
     if (rightCollapsed || isSettings) return;
     if (rightScrollTimer.current) {

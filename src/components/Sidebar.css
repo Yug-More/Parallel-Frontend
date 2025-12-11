@@ -140,6 +140,17 @@
   background: rgba(255, 255, 255, 0.05);
 }
 
+.nav-badge {
+  margin-left: auto;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 2px 6px;
+  line-height: 1;
+}
+
 .sidebar-btn.collapse {
   text-align: center;
 }
@@ -155,6 +166,17 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.room-input {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 13px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  margin-bottom: 4px;
+  background: #fff;
+  color: var(--text);
 }
 
 .section-label {
