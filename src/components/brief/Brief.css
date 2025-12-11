@@ -283,6 +283,38 @@
   background: #2563eb;
 }
 
+.empty-state-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #eef2ff;
+  color: #1f2937;
+  margin: 12px 0;
+}
+
+.empty-state-banner h3 {
+  margin: 0 0 4px 0;
+  font-size: 16px;
+}
+
+.empty-state-banner p {
+  margin: 0;
+  color: #4b5563;
+  font-size: 14px;
+}
+
+.link-button {
+  border: none;
+  background: transparent;
+  color: #3b82f6;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .history-sidebar .sidebar-header {
   align-items: flex-start;
 }

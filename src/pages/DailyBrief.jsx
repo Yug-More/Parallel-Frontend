@@ -4,9 +4,6 @@ import { useNavigate } from "react-router-dom";
 import "./Auth.css";
 import { API_BASE_URL } from "../config";
 import { getIntegrationsStatus } from "../lib/tasksApi";
-import PersonalBrief from "../components/brief/PersonalBrief";
-import OrgBrief from "../components/brief/OrgBrief";
-import OutboundBrief from "../components/brief/OutboundBrief";
 import Timeline from "../components/brief/Timeline";
 import DebugContextModal from "../components/brief/DebugContextModal";
 import Recommendations from "../components/brief/Recommendations";
@@ -26,6 +23,8 @@ export default function DailyBrief({
   externalOnRefresh = null,
   externalRefreshing = false,
   externalReloadCanon = null,
+  onboardingStatus = null,
+  onOpenOnboarding = () => {},
 }) {
   const navigate = useNavigate();
   const [brief, setBrief] = useState(null);
@@ -305,6 +304,25 @@ export default function DailyBrief({
     };
   }, [personalData, filteredTimeline, dismissedItems]);
 
+  const heroTimeline = useMemo(() => {
+    const tl = filteredPersonal?.timeline || {};
+    const mapSection = (section) => ({
+      critical: section?.critical || section?.high_priority || [],
+      high: section?.high_priority || section?.milestones || [],
+      normal:
+        section?.normal ||
+        section?.low ||
+        section?.upcoming ||
+        section?.goals ||
+        [],
+    });
+    return {
+      today: mapSection(tl["1d"] || tl.today || {}),
+      this_week: mapSection(tl["7d"] || tl.this_week || {}),
+      this_month: mapSection(tl["28d"] || tl.this_month || {}),
+    };
+  }, [filteredPersonal?.timeline]);
+
   // Track user interactions to pause polling while user is active/reading
   useEffect(() => {
     const handleInteraction = () => {
@@ -488,6 +506,22 @@ export default function DailyBrief({
             <div style={{ marginTop: 12 }}>
               {activeTab === "personal" && (
                 <>
+                  {onboardingStatus &&
+                    !onboardingStatus.onboarding_complete &&
+                    (!onboardingStatus.gmail_connected || !onboardingStatus.calendar_connected) && (
+                      <div className="empty-state-banner">
+                        <div>
+                          <h3>Connect your tools to get started</h3>
+                          <p>
+                            Parallel needs access to your Gmail and Calendar to create intelligent
+                            task recommendations.
+                          </p>
+                        </div>
+                        <button className="link-button" onClick={onOpenOnboarding}>
+                          Complete setup →
+                        </button>
+                      </div>
+                    )}
                     <Recommendations
                       recommendations={externalRecommendations ?? recommendations}
                       processingIndex={processingRec}
@@ -560,15 +594,11 @@ export default function DailyBrief({
                         🤖 AI handled 0 tasks today
                       </button>
                     </div>
-                    {filteredPersonal.timeline && (
-                      <Timeline
-                        data={filteredPersonal.timeline}
-                        onComplete={handleComplete}
-                        onDelete={handleDelete}
-                        completingItem={completingItem}
-                        showApprovedBadge
-                      />
-                    )}
+                    <Timeline
+                      items={heroTimeline}
+                      onComplete={handleComplete}
+                      onDelete={handleDelete}
+                    />
                   </>
                 )}
               {activeTab === "org" && <OrgBrief data={activeBrief.org} />}

@@ -3,10 +3,13 @@ import "./Intelligence.css";
 import ChatPanel from "../components/ChatPanel";
 import DailyBrief from "./DailyBrief";
 import { API_BASE_URL } from "../config";
+import OnboardingOverlay from "../components/onboarding/OnboardingOverlay";
 
 export default function Intelligence({ onHistoryChange = () => {} }) {
   const [user, setUser] = useState(null);
   const [loadingUser, setLoadingUser] = useState(true);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [onboardingStatus, setOnboardingStatus] = useState(null);
   const [personalChatId, setPersonalChatId] = useState(null);
   const [personalRoomId, setPersonalRoomId] = useState(null);
   const [loadingChat, setLoadingChat] = useState(true);
@@ -38,6 +41,22 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     };
     loadMe();
   }, []);
+
+  const checkOnboardingStatus = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/onboarding/status`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to load onboarding status");
+      const data = await res.json();
+      setOnboardingStatus(data);
+      if (!data.onboarding_complete) {
+        setShowOnboarding(true);
+      }
+    } catch (err) {
+      console.error("Failed to check onboarding status", err);
+    }
+  };
 
   useEffect(() => {
     const fetchPersonalAssistantChat = async () => {
@@ -115,6 +134,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
 
   useEffect(() => {
     loadCanon();
+    checkOnboardingStatus();
   }, []);
 
   const handleRefresh = async () => {
@@ -134,6 +154,28 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
       console.error("[Canon] Failed to refresh:", error);
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleOnboardingComplete = async () => {
+    setShowOnboarding(false);
+    setOnboardingStatus((prev) => ({ ...(prev || {}), onboarding_complete: true }));
+    await loadCanon();
+    await checkOnboardingStatus();
+  };
+
+  const handleOnboardingSkip = async () => {
+    try {
+      await fetch(`${API_BASE_URL}/api/onboarding/skip`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+      });
+    } catch (err) {
+      console.error("Failed to mark onboarding skip", err);
+    } finally {
+      setShowOnboarding(false);
+      setOnboardingStatus((prev) => ({ ...(prev || {}), onboarding_complete: true }));
     }
   };
 
@@ -191,6 +233,13 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
 
   return (
     <div className="intelligence-container">
+      {showOnboarding && (
+        <OnboardingOverlay
+          user={user}
+          onComplete={handleOnboardingComplete}
+          onSkip={handleOnboardingSkip}
+        />
+      )}
       <div className="intelligence-layout">
         <div className="assistant-panel">
           <div className="assistant-header">
@@ -263,6 +312,8 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
             externalOnRefresh={handleRefresh}
             externalRefreshing={refreshing}
             externalReloadCanon={loadCanon}
+            onboardingStatus={onboardingStatus}
+            onOpenOnboarding={() => setShowOnboarding(true)}
           />
         </div>
       </div>
