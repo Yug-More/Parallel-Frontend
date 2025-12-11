@@ -18,7 +18,9 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   const toastTimer = useRef(null);
   const [canonicalPlan, setCanonicalPlan] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
-  const [loadingBrief, setLoadingBrief] = useState(false);
+  const [loadingBrief, setLoadingBrief] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [isFirstTimeUser, setIsFirstTimeUser] = useState(false);
 
   useEffect(() => {
     const loadMe = async () => {
@@ -60,37 +62,78 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     }
   }, [personalChatId]);
 
-  const fetchBrief = async (forceRefresh = false) => {
-    setLoadingBrief(true);
+  const generateInitialCanon = async () => {
+    console.log("[Canon] Generating initial canon with AI...");
     try {
-      const endpoint = forceRefresh
-        ? "/api/brief/daily?force=true&quick_load=false"
-        : "/api/brief/daily?quick_load=true";
-
-      const response = await fetch(`https://api.parallelos.ai${endpoint}`, {
+      const response = await fetch("https://api.parallelos.ai/api/canon/generate", {
+        method: "POST",
         credentials: "include",
+        headers: { "Content-Type": "application/json" },
       });
+      if (!response.ok) throw new Error("Failed to generate canon");
       const data = await response.json();
-      setCanonicalPlan(data?.canonical || null);
-      setRecommendations(data?.recommendations || []);
-
-      if (data?.cached) {
-        console.log("[Brief] Loaded from cache (no AI regeneration)");
-      } else {
-        console.log("[Brief] Regenerated with AI");
+      if (data?.exists) {
+        setCanonicalPlan({ timeline: data.timeline, priorities: data.priorities });
+        setRecommendations(data.recommendations || []);
+        setIsFirstTimeUser(false);
       }
     } catch (error) {
-      console.error("Failed to fetch brief:", error);
+      console.error("[Canon] Failed to generate:", error);
     } finally {
       setLoadingBrief(false);
     }
   };
 
+  const loadCanon = async () => {
+    setLoadingBrief(true);
+    try {
+      console.log("[Canon] Loading existing canon...");
+      const response = await fetch("https://api.parallelos.ai/api/canon", {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to load canon");
+      const data = await response.json();
+      console.log("[Canon] Loaded:", data);
+
+      if (data.exists === false) {
+        console.log("[Canon] First-time user detected, generating initial canon");
+        setIsFirstTimeUser(true);
+        await generateInitialCanon();
+      } else {
+        setCanonicalPlan({ timeline: data.timeline, priorities: data.priorities });
+        setRecommendations(data.recommendations || []);
+        setIsFirstTimeUser(false);
+        setLoadingBrief(false);
+      }
+    } catch (error) {
+      console.error("[Canon] Failed to load:", error);
+      setLoadingBrief(false);
+    }
+  };
+
   useEffect(() => {
-    fetchBrief(false); // quick load on mount
+    loadCanon();
   }, []);
 
-  const handleRefresh = () => fetchBrief(true);
+  const handleRefresh = async () => {
+    console.log("[Canon] Manual refresh requested");
+    setRefreshing(true);
+    try {
+      const response = await fetch("https://api.parallelos.ai/api/canon/refresh", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+      });
+      if (!response.ok) throw new Error("Failed to refresh");
+      const data = await response.json();
+      console.log(`[Canon] Added ${data.recommendations_added} new recommendations`);
+      await loadCanon();
+    } catch (error) {
+      console.error("[Canon] Failed to refresh:", error);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const loadChatMessages = async () => {
     if (!personalChatId) return;
@@ -118,6 +161,30 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
 
   if (loadingUser || loadingChat) {
     return <div className="intelligence-loading">Loading your assistant…</div>;
+  }
+
+  if (loadingBrief && isFirstTimeUser) {
+    return (
+      <div className="intelligence-loading">
+        <div className="quick-loading">
+          <div className="spinner" />
+          <h3>Setting up your workspace...</h3>
+          <p className="loading-subtitle">Analyzing your emails and calendar</p>
+          <p className="loading-note">This only happens once • Takes ~30 seconds</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadingBrief && !canonicalPlan) {
+    return (
+      <div className="intelligence-loading">
+        <div className="quick-loading">
+          <div className="spinner" />
+          <p>Loading...</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -173,13 +240,24 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
               className="auth-button"
               style={{ width: "auto", padding: "8px 12px" }}
               onClick={handleRefresh}
-              disabled={loadingBrief}
+              disabled={refreshing}
               title="Force regenerate brief"
             >
-              {loadingBrief ? "Refreshing…" : "Force Refresh"}
+              {refreshing ? "Refreshing…" : "Refresh"}
             </button>
           </div>
-          <DailyBrief onHistoryChange={onHistoryChange} />
+          <DailyBrief
+            onHistoryChange={onHistoryChange}
+            externalPersonalData={{
+              timeline: canonicalPlan?.timeline || {},
+              priorities: canonicalPlan?.priorities || [],
+              recommendations,
+            }}
+            externalRecommendations={recommendations}
+            externalLoading={loadingBrief}
+            externalOnRefresh={handleRefresh}
+            externalRefreshing={refreshing}
+          />
         </div>
       </div>
 

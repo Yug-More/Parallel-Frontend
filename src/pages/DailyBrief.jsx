@@ -18,7 +18,14 @@ const tabs = [
   { id: "outbound", label: "Outbound" },
 ];
 
-export default function DailyBrief({ onHistoryChange = () => {} }) {
+export default function DailyBrief({
+  onHistoryChange = () => {},
+  externalPersonalData = null,
+  externalRecommendations = null,
+  externalLoading = false,
+  externalOnRefresh = null,
+  externalRefreshing = false,
+}) {
   const navigate = useNavigate();
   const [brief, setBrief] = useState(null);
   const [missing, setMissing] = useState([]);
@@ -48,6 +55,7 @@ export default function DailyBrief({ onHistoryChange = () => {} }) {
 
   // auth gate
   useEffect(() => {
+    if (externalPersonalData) return;
     const loadMe = async () => {
       try {
         const res = await fetch(`${API_BASE_URL}/api/me`, {
@@ -60,9 +68,10 @@ export default function DailyBrief({ onHistoryChange = () => {} }) {
       }
     };
     loadMe();
-  }, [navigate]);
+  }, [navigate, externalPersonalData]);
 
   const loadStatus = async () => {
+    if (externalPersonalData) return;
     setLoadingStatus(true);
     setError("");
     setMissing([]);
@@ -90,6 +99,10 @@ export default function DailyBrief({ onHistoryChange = () => {} }) {
   };
 
   const loadBrief = async (force = false) => {
+    if (externalPersonalData) {
+      setLoadingBrief(false);
+      return;
+    }
     setLoadingBrief(true);
     setError("");
     setMissing([]);
@@ -229,17 +242,23 @@ export default function DailyBrief({ onHistoryChange = () => {} }) {
   };
 
   useEffect(() => {
+    if (externalPersonalData) return;
     loadStatus();
-  }, []);
+  }, [externalPersonalData]);
 
   const isDismissed = (item) => dismissedItems.some((d) => isSameItem(d, item));
 
   const filterList = (list) => (Array.isArray(list) ? list.filter((i) => !isDismissed(i)) : []);
 
-  const activeBrief = canonicalPlan || brief;
+  const activeBrief = externalPersonalData ? { personal: externalPersonalData } : canonicalPlan || brief;
   const personalData = useMemo(
-    () => canonicalPlan?.personal || canonicalPlan || brief?.personal || {},
-    [canonicalPlan, brief]
+    () =>
+      externalPersonalData ||
+      canonicalPlan?.personal ||
+      canonicalPlan ||
+      brief?.personal ||
+      {},
+    [externalPersonalData, canonicalPlan, brief]
   );
 
   const filteredTimeline = useMemo(() => {
@@ -297,12 +316,16 @@ export default function DailyBrief({ onHistoryChange = () => {} }) {
     };
   }, []);
 
-  if (loadingBrief && !activeBrief) {
+  if (externalLoading && !activeBrief) {
     return <div className="brief-loading">Loading your brief...</div>;
   }
-
-  if (!activeBrief && !loadingBrief) {
-    return <div className="brief-loading">Setting up your plan...</div>;
+  if (!externalPersonalData) {
+    if (loadingBrief && !activeBrief) {
+      return <div className="brief-loading">Loading your brief...</div>;
+    }
+    if (!activeBrief && !loadingBrief) {
+      return <div className="brief-loading">Setting up your plan...</div>;
+    }
   }
 
   const formatDate = (str) => {
@@ -353,10 +376,16 @@ export default function DailyBrief({ onHistoryChange = () => {} }) {
             <button
               className="auth-button"
               style={{ width: "auto", padding: "10px 14px" }}
-              onClick={() => loadBrief(false)}
-              disabled={loadingBrief}
+              onClick={() => {
+                if (externalOnRefresh) {
+                  externalOnRefresh();
+                } else {
+                  loadBrief(false);
+                }
+              }}
+              disabled={externalRefreshing || loadingBrief}
             >
-              {loadingBrief ? "Refreshing…" : "Refresh"}
+              {externalRefreshing || loadingBrief ? "Refreshing…" : "Refresh"}
             </button>
             <button
               className="auth-button"
@@ -446,7 +475,7 @@ export default function DailyBrief({ onHistoryChange = () => {} }) {
               {activeTab === "personal" && (
                 <>
                     <Recommendations
-                      recommendations={recommendations}
+                      recommendations={externalRecommendations ?? recommendations}
                       processingIndex={processingRec}
                       onAccept={async (idx) => {
                         setProcessingRec(idx);
