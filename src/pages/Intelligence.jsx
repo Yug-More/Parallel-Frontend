@@ -21,6 +21,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   const [loadingBrief, setLoadingBrief] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [isFirstTimeUser, setIsFirstTimeUser] = useState(false);
+  const [loadedCanon, setLoadedCanon] = useState(false);
 
   useEffect(() => {
     const loadMe = async () => {
@@ -104,6 +105,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         setRecommendations(data.recommendations || []);
         setIsFirstTimeUser(false);
         setLoadingBrief(false);
+        setLoadedCanon(true);
       }
     } catch (error) {
       console.error("[Canon] Failed to load:", error);
@@ -248,12 +250,15 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
           </div>
           <DailyBrief
             onHistoryChange={onHistoryChange}
-            externalPersonalData={{
-              timeline: canonicalPlan?.timeline || {},
-              priorities: canonicalPlan?.priorities || [],
-              recommendations,
-            }}
-            externalRecommendations={recommendations}
+            externalPersonalData={
+              loadedCanon
+                ? {
+                    timeline: canonicalPlan?.timeline || {},
+                    priorities: canonicalPlan?.priorities || [],
+                  }
+                : null
+            }
+            externalRecommendations={loadedCanon ? recommendations : null}
             externalLoading={loadingBrief}
             externalOnRefresh={handleRefresh}
             externalRefreshing={refreshing}

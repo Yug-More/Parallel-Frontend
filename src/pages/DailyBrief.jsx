@@ -98,7 +98,7 @@ export default function DailyBrief({
     }
   };
 
-  const loadBrief = async (force = false) => {
+  const loadBrief = async () => {
     if (externalPersonalData) {
       setLoadingBrief(false);
       return;
@@ -107,10 +107,9 @@ export default function DailyBrief({
     setError("");
     setMissing([]);
     try {
-      const response = await fetch(
-        `https://api.parallelos.ai/api/brief/daily?force=${force}`,
-        { credentials: "include" }
-      );
+      const response = await fetch("https://api.parallelos.ai/api/canon", {
+        credentials: "include",
+      });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
 
@@ -122,26 +121,26 @@ export default function DailyBrief({
         return;
       }
 
-      setCanonicalPlan(data.canonical || null);
+      if (data.exists === false) {
+        setBrief(null);
+        setCanonicalPlan(null);
+        setRecommendations([]);
+        setSyncing(false);
+        setLoadingBrief(false);
+        return;
+      }
+
+      const canonPersonal = {
+        timeline: data.timeline || {},
+        priorities: data.priorities || [],
+      };
+
+      setCanonicalPlan({ personal: canonPersonal });
       setRecommendations(data.recommendations || []);
       setLastAiSync(data.last_ai_sync || null);
-
-      setBrief((prev) => {
-        if (data.syncing && prev) {
-          return {
-            ...prev,
-            ...(data.brief || data),
-            _timestamp: Date.now(),
-          };
-        }
-        return data.brief || data;
-      });
-      setSyncing(Boolean(data.syncing));
+      setBrief({ personal: canonPersonal });
+      setSyncing(false);
       setLoadingBrief(false);
-
-      if (data.syncing && !userIsActive.current) {
-        setTimeout(() => loadBrief(false), 5000);
-      }
     } catch (err) {
       console.error("Failed to fetch brief:", err);
       setError(
@@ -162,6 +161,7 @@ export default function DailyBrief({
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          signature: item.signature || item.source_id || item.id || item.title,
           title: item.title,
           source_id: item.source_id,
           source_type: item.source_type,
@@ -169,7 +169,7 @@ export default function DailyBrief({
       });
       setCompletedItems((prev) => [item, ...prev]);
       setDismissedItems((prev) => [...prev, item]);
-      setTimeout(() => loadBrief(false), 300);
+      setTimeout(() => loadBrief(), 300);
       onHistoryChange();
     } catch (err) {
       console.error("Failed to mark complete:", err);
@@ -188,12 +188,13 @@ export default function DailyBrief({
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            signature: item.signature || item.source_id || item.id || item.title,
             title: item.title,
             source_id: item.source_id,
             source_type: item.source_type,
           }),
         });
-        setTimeout(() => loadBrief(false), 300);
+        setTimeout(() => loadBrief(), 300);
         onHistoryChange();
       } catch (err) {
         console.error("Failed to delete item:", err);
@@ -380,7 +381,7 @@ export default function DailyBrief({
                 if (externalOnRefresh) {
                   externalOnRefresh();
                 } else {
-                  loadBrief(false);
+                  loadBrief();
                 }
               }}
               disabled={externalRefreshing || loadingBrief}
