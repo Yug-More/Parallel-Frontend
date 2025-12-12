@@ -17,6 +17,7 @@ export default function Sidebar({
   collapsed = false,
   onCollapseToggle = () => {},
   openRoomId = null,
+  chats = [], // ADD THIS
 }) {
   const isPlatformAdmin = currentUser?.is_platform_admin === true;
   const navItems = [
@@ -28,27 +29,9 @@ export default function Sidebar({
   const navLinkClass = ({ isActive }) =>
     `sidebar-btn ghost${isActive ? " active" : ""}`;
 
-  const [chats, setChats] = useState([]);
   const [loading, setLoading] = useState(false);
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [newRoomName, setNewRoomName] = useState("");
-  // Load rooms on mount
-  useEffect(() => {
-    loadChats();
-  }, []);
-
-  const loadChats = async () => {
-    setLoading(true);
-    try {
-      const data = await listAllChats();
-      setChats(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error("Failed to load chats:", err);
-      setChats([]);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleCreateRoom = async (e) => {
     e.preventDefault();
@@ -220,7 +203,7 @@ export default function Sidebar({
           )}
 
           <div className="chat-items">
-            {loading && <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>Loading chats...</div>}
+            {/* Remove loading state - Dashboard handles it */}
           
           {!loading && chats.length === 0 && (
             <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>
