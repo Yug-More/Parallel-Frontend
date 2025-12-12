@@ -153,6 +153,31 @@ export async function createChat(chatName) {
   }
 }
 
+// Rename chat
+export async function renameChat(chatId, name) {
+  try {
+    const data = await j(`/chats/${chatId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    });
+    return data;
+  } catch (err) {
+    console.error("Failed to rename chat:", err);
+    throw err;
+  }
+}
+
+// Delete chat
+export async function deleteChat(chatId) {
+  try {
+    await j(`/chats/${chatId}`, { method: "DELETE" });
+    return true;
+  } catch (err) {
+    console.error("Failed to delete chat:", err);
+    throw err;
+  }
+}
+
 // Legacy room helpers (still used by Manager/RoomContext)
 export async function createRoom(roomName) {
   try {

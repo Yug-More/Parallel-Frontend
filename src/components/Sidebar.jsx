@@ -3,7 +3,7 @@ import { NavLink } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/parallel-logo.png";
 import "./Sidebar.css";
-import { listAllChats, createChat } from "../lib/tasksApi";
+import { listAllChats, createChat, renameChat, deleteChat } from "../lib/tasksApi";
 import MentionInput from "./common/MentionInput";
 
 export default function Sidebar({
@@ -56,7 +56,7 @@ export default function Sidebar({
 
     try {
       const newChat = await createChat(newRoomName);
-      setChats(prev => [newChat, ...prev]);
+      setChats((prev) => [newChat, ...prev]);
       setNewRoomName("");
       setCreatingRoom(false);
       onRoomClick({
@@ -147,7 +147,7 @@ export default function Sidebar({
             <button
               className="sidebar-btn-small"
               onClick={() => setCreatingRoom(!creatingRoom)}
-              title="Create new room"
+              title="Create new chat"
               style={{
                 padding: "2px 8px",
                 fontSize: "12px",
@@ -209,45 +209,91 @@ export default function Sidebar({
           )}
 
           <div className="chat-items">
-            {loading && <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>Loading chats...</div>}
-            
-            {!loading && chats.length === 0 && (
-              <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>
-                No chats yet. Create one!
-              </div>
-            )}
+          {loading && <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>Loading chats...</div>}
+          
+          {!loading && chats.length === 0 && (
+            <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>
+              No chats yet. Create one!
+            </div>
+          )}
 
-            {chats.map((chat) => (
-              <button
-                key={chat.id || chat.chat_id}
-                className={`chat-item ${openRoomId === (chat.id || chat.chat_id) ? "active" : ""}`}
-                type="button"
-                onClick={() => {
-                  onRoomClick({
-                    id: chat.id || chat.chat_id,
-                    name: chat.name || "Chat",
-                    room_id: chat.room_id,
-                    last_message_at: chat.last_message_at,
-                    unread_count: chat.unread_count,
-                  });
-                }}
-              >
-                <span className="chat-title">{chat.name || "Chat"}</span>
-                {chat.last_message_at && (
-                  <span style={{ fontSize: "11px", opacity: 0.6, marginLeft: "auto" }}>
-                    {new Date(chat.last_message_at).toLocaleString()}
-                  </span>
-                )}
-                {chat.unread_count > 0 && (
-                  <span style={{ fontSize: "11px", opacity: 0.6, marginLeft: "auto" }}>
-                    {chat.unread_count}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
+          {chats.map((chat) => (
+            <button
+              key={chat.id || chat.chat_id}
+              className={`chat-item ${openRoomId === (chat.id || chat.chat_id) ? "active" : ""}`}
+              type="button"
+              onClick={() => {
+                onRoomClick({
+                  id: chat.id || chat.chat_id,
+                  name: chat.name || "Chat",
+                  room_id: chat.room_id,
+                  last_message_at: chat.last_message_at,
+                  unread_count: chat.unread_count,
+                });
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", width: "100%", gap: 6 }}>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+                  <span className="chat-title">{chat.name || "Chat"}</span>
+                  {chat.last_message_at && (
+                    <span style={{ fontSize: "11px", opacity: 0.6 }}>
+                      {new Date(chat.last_message_at).toLocaleString()}
+                    </span>
+                  )}
+                </div>
+                <div style={{ marginLeft: "auto", display: "flex", gap: 6, alignItems: "center" }}>
+                  {chat.unread_count > 0 && (
+                    <span style={{ fontSize: "11px", opacity: 0.8 }}>{chat.unread_count}</span>
+                  )}
+                  <button
+                    type="button"
+                    title="Rename chat"
+                    className="sidebar-btn-small"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const name = prompt("Rename chat", chat.name || "Chat");
+                      if (name && name.trim()) {
+                        renameChat(chat.id || chat.chat_id, name.trim())
+                          .then((updated) => {
+                            setChats((prev) =>
+                              prev.map((c) =>
+                                (c.id || c.chat_id) === (chat.id || chat.chat_id)
+                                  ? { ...c, ...updated, name: updated?.name || name.trim() }
+                                  : c
+                              )
+                            );
+                          })
+                          .catch(() => alert("Rename failed"));
+                      }
+                    }}
+                  >
+                    ✏️
+                  </button>
+                  <button
+                    type="button"
+                    title="Delete chat"
+                    className="sidebar-btn-small"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!window.confirm("Delete this chat?")) return;
+                      deleteChat(chat.id || chat.chat_id)
+                        .then(() => {
+                          setChats((prev) =>
+                            prev.filter((c) => (c.id || c.chat_id) !== (chat.id || chat.chat_id))
+                          );
+                        })
+                        .catch(() => alert("Delete failed"));
+                    }}
+                  >
+                    🗑️
+                  </button>
+                </div>
+              </div>
+            </button>
+          ))}
         </div>
         </div>
+      </div>
       </div>
 
       <div className="sidebar-bottom">

@@ -637,46 +637,25 @@ export default function Dashboard() {
       <div
         style={{
           position: "fixed",
-          bottom: 20,
-          right: 20,
-          display: "flex",
-          flexDirection: "column",
-          gap: 8,
+          top: "40%",
+          right: 0,
           zIndex: 1400,
         }}
       >
         <button
           className="auth-button"
-          style={{ width: "48px", height: "48px", borderRadius: "50%" }}
-          title="Notifications"
-          onClick={() => {
-            setRightDrawerTab("notifications");
-            setRightDrawerOpen(true);
+          style={{
+            padding: "10px 12px",
+            borderTopLeftRadius: "8px",
+            borderBottomLeftRadius: "8px",
+            borderTopRightRadius: 0,
+            borderBottomRightRadius: 0,
+            writingMode: "vertical-rl",
           }}
+          title="Open panel"
+          onClick={() => setRightDrawerOpen(true)}
         >
-          🔔
-        </button>
-        <button
-          className="auth-button"
-          style={{ width: "48px", height: "48px", borderRadius: "50%" }}
-          title="Team activity"
-          onClick={() => {
-            setRightDrawerTab("activity");
-            setRightDrawerOpen(true);
-          }}
-        >
-          👥
-        </button>
-        <button
-          className="auth-button"
-          style={{ width: "48px", height: "48px", borderRadius: "50%" }}
-          title="History"
-          onClick={() => {
-            setRightDrawerTab("history");
-            setRightDrawerOpen(true);
-          }}
-        >
-          📜
+          Panel
         </button>
       </div>
 

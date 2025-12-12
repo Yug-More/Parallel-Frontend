@@ -24,6 +24,9 @@ export default function ChatPanel({
   const [status, setStatus] = useState("");
   const [roomError, setRoomError] = useState("");
   const [agentId, setAgentId] = useState(null);
+  const [teamUpdatesCount, setTeamUpdatesCount] = useState(0);
+  const [teamSummary, setTeamSummary] = useState(null);
+  const [showTeamSummary, setShowTeamSummary] = useState(false);
 
   const setMessagesAndNotify = useCallback(
     (updater, notify = true) => {
@@ -65,6 +68,46 @@ export default function ChatPanel({
       cancelled = true;
     };
   }, [user?.id]);
+
+  // Poll unread counts for team updates
+  useEffect(() => {
+    let cancelled = false;
+    const fetchUnread = async () => {
+      try {
+        const res = await fetch("/api/notifications/unread-count", {
+          credentials: "include",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (cancelled) return;
+        const count = data?.team_updates || 0;
+        setTeamUpdatesCount(count);
+      } catch (err) {
+        // silent fail
+      }
+    };
+    fetchUnread();
+    const interval = setInterval(fetchUnread, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
+
+  const handleViewTeamUpdates = async () => {
+    try {
+      const res = await fetch("/api/notifications/team-updates/summary", {
+        credentials: "include",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setTeamSummary(data || {});
+      setShowTeamSummary(true);
+      setTeamUpdatesCount(0);
+    } catch (err) {
+      console.error("Failed to load team updates summary", err);
+    }
+  };
 
   // Replace history when chat changes
   useEffect(() => {
@@ -351,6 +394,60 @@ export default function ChatPanel({
       </div>
 
       <form className="input-container" onSubmit={handleSubmit}>
+        {teamUpdatesCount > 0 && (
+          <div
+            className="team-updates-banner"
+            onClick={handleViewTeamUpdates}
+            style={{
+              width: "100%",
+              marginBottom: 8,
+              padding: "10px 12px",
+              borderRadius: 8,
+              background: "#eef2ff",
+              color: "#1e3a8a",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            📬 {teamUpdatesCount} new team updates - Click to see summary
+          </div>
+        )}
+        {showTeamSummary && teamSummary && (
+          <div
+            className="team-updates-summary"
+            style={{
+              width: "100%",
+              marginBottom: 8,
+              padding: "12px",
+              border: "1px solid #e5e7eb",
+              borderRadius: 10,
+              background: "#fff",
+              boxShadow: "0 6px 18px rgba(0,0,0,0.06)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <strong>Team updates summary</strong>
+              <button
+                type="button"
+                onClick={() => setShowTeamSummary(false)}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  cursor: "pointer",
+                  fontSize: 14,
+                }}
+                aria-label="Close summary"
+              >
+                ✕
+              </button>
+            </div>
+            <p style={{ marginTop: 6, marginBottom: 0 }}>
+              {teamSummary.summary || "No summary available."}
+            </p>
+          </div>
+        )}
         <input
           className="chat-input"
           placeholder="Ask Parallel OS..."
