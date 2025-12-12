@@ -182,6 +182,7 @@ export default function Dashboard() {
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
   const [rightDrawerTab, setRightDrawerTab] = useState("notifications");
   const chatsCountRef = useRef(0);
+  const [allChats, setAllChats] = useState([]);
   const [chats, setChats] = useState([]);
 
   const createNewChat = useCallback(
@@ -192,6 +193,7 @@ export default function Dashboard() {
         const id = newChat.id || newChat.chat_id;
         if (id) {
           chatsCountRef.current += 1;
+          setAllChats((prev) => [{ ...newChat, name: fallbackName }, ...prev]);
           setSelectedChatId(id);
           setMessagesByChat((prev) => ({ ...prev, [id]: [] }));
           setActiveTool("Chat");
@@ -576,6 +578,24 @@ export default function Dashboard() {
   const currentMessages = selectedChatId
     ? messagesByChat[selectedChatId] || []
     : [];
+
+  useEffect(() => {
+    const fetchChats = async () => {
+      try {
+        const data = await listAllChats();
+        const list = Array.isArray(data) ? data : [];
+        setAllChats(list);
+        chatsCountRef.current = list.length;
+        if (!selectedChatId && list.length > 0) {
+          const firstId = list[0].id || list[0].chat_id;
+          setSelectedChatId(firstId);
+        }
+      } catch (err) {
+        console.error("Failed to fetch chats list", err);
+      }
+    };
+    fetchChats();
+  }, [selectedChatId]);
 
   const handleMessagesUpdate = useCallback(
     (chatIdFromChild, newMessages) => {
