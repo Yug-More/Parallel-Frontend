@@ -132,7 +132,7 @@ export async function listRooms() {
 export async function listAllChats() {
   try {
     const data = await j(`/chats`);
-    return data || [];
+    return data?.chats || [];
   } catch (err) {
     console.error("Failed to list chats:", err);
     return [];

@@ -42,6 +42,43 @@ export default function ChatPanel({
     [onMessagesUpdate]
   );
 
+  // Add this useEffect to load messages when chat opens or changes
+  useEffect(() => {
+    const loadMessages = async () => {
+      if (!chatId) {
+        console.log('[ChatPanel] No chatId, skipping message load');
+        return;
+      }
+
+      console.log(`[ChatPanel] Loading messages for chat ${chatId}`);
+      
+      try {
+        const res = await fetch(`/api/chats/${chatId}/messages`, {
+          credentials: 'include',
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
+          }
+        });
+
+        if (!res.ok) {
+          console.error(`[ChatPanel] Failed to load messages: ${res.status}`);
+          return;
+        }
+
+        const data = await res.json();
+        console.log(`[ChatPanel] Loaded ${data.messages?.length || 0} messages`);
+        
+        // Set messages from response
+        setMessages(data.messages || []);
+        
+      } catch (err) {
+        console.error('[ChatPanel] Error loading messages:', err);
+      }
+    };
+
+    loadMessages();
+  }, [chatId]); // Re-run when chatId changes
+
   // Fetch user's agent ID on mount
   useEffect(() => {
     if (!user?.id) return;

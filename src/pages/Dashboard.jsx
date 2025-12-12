@@ -705,20 +705,25 @@ export default function Dashboard() {
       <div
         style={{
           position: "fixed",
-          top: 12,
-          right: 12,
+          top: "40%",
+          right: 0,
           zIndex: 1400,
-          display: "flex",
-          gap: 8,
         }}
       >
         <button
           className="auth-button"
-          style={{ padding: "8px 10px", borderRadius: 8 }}
-          title="Notifications / Activity / History"
+          style={{
+            padding: "10px 12px",
+            borderTopLeftRadius: "8px",
+            borderBottomLeftRadius: "8px",
+            borderTopRightRadius: 0,
+            borderBottomRightRadius: 0,
+            writingMode: "vertical-rl",
+          }}
+          title="Open panel"
           onClick={() => setRightDrawerOpen(true)}
         >
-          ☰ Panel
+          Panel
         </button>
       </div>
 
