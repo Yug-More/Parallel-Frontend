@@ -153,6 +153,20 @@ export async function createChat(chatName) {
   }
 }
 
+// Legacy room helpers (still used by Manager/RoomContext)
+export async function createRoom(roomName) {
+  try {
+    const data = await j(`/rooms`, {
+      method: "POST",
+      body: JSON.stringify({ room_name: roomName }),
+    });
+    return data;
+  } catch (err) {
+    console.error("Failed to create room:", err);
+    throw err;
+  }
+}
+
 export async function deleteRoom(roomId) {
   try {
     await j(`/rooms/${roomId}`, {
