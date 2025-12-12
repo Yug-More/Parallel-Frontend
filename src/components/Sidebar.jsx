@@ -41,9 +41,10 @@ export default function Sidebar({
     setLoading(true);
     try {
       const data = await listAllChats();
-      setChats(data || []);
+      setChats(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Failed to load chats:", err);
+      setChats([]);
     } finally {
       setLoading(false);
     }

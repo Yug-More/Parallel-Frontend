@@ -23,7 +23,8 @@ export default function ActivityFeed() {
         }
       );
       const data = await res.json();
-      setActivities(data?.activities || []);
+      const list = Array.isArray(data?.activities) ? data.activities : [];
+      setActivities(list);
     } catch (err) {
       console.error("Error fetching activity:", err);
     } finally {

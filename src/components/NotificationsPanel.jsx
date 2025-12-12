@@ -20,7 +20,8 @@ export default function NotificationsPanel() {
         },
       });
       const data = await res.json();
-      setNotifications(data?.notifications || []);
+      const list = Array.isArray(data?.notifications) ? data.notifications : [];
+      setNotifications(list);
     } catch (err) {
       console.error("Error fetching notifications:", err);
     } finally {
@@ -47,6 +48,8 @@ export default function NotificationsPanel() {
 
   const iconFor = (type) => {
     const map = {
+      recommendation: "📝",
+      mention: "📣",
       agent_message: "🤖",
       meeting_reminder: "📅",
       urgent_email: "📧",
@@ -79,27 +82,37 @@ export default function NotificationsPanel() {
         <h2>Notifications</h2>
       </div>
       <div className="notifications-body">
-        {notifications.length === 0 ? (
+        {(Array.isArray(notifications) ? notifications : []).length === 0 ? (
           <div className="notifications-empty">No notifications</div>
         ) : (
-          notifications.map((n) => (
-            <div
-              key={n.id}
-              className={`notification-row ${n.read ? "read" : "unread"}`}
-            >
-              <span className="notification-icon">{iconFor(n.type)}</span>
-              <div className="notification-main">
-                <div className="notification-title">{n.title}</div>
-                <div className="notification-message">{n.message}</div>
-                <div className="notification-meta">
-                  <span>{formatTime(n.created_at)}</span>
-                  {!n.read && (
-                    <button onClick={() => markAsRead(n.id)}>Mark read</button>
-                  )}
+          (Array.isArray(notifications) ? notifications : []).map((n) => {
+            const nType = n.notification_type || n.type;
+            const title =
+              nType === "recommendation"
+                ? "New recommendation"
+                : nType === "mention"
+                ? "Mentioned in task"
+                : n.title;
+            const message = n.message || n.data?.task_title || "";
+            return (
+              <div
+                key={n.id}
+                className={`notification-row ${n.read ? "read" : "unread"}`}
+              >
+                <span className="notification-icon">{iconFor(nType)}</span>
+                <div className="notification-main">
+                  <div className="notification-title">{title}</div>
+                  <div className="notification-message">{message}</div>
+                  <div className="notification-meta">
+                    <span>{formatTime(n.created_at)}</span>
+                    {!n.read && (
+                      <button onClick={() => markAsRead(n.id)}>Mark read</button>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>
