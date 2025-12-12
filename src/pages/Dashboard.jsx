@@ -183,6 +183,7 @@ export default function Dashboard() {
   const [rightDrawerTab, setRightDrawerTab] = useState("notifications");
   const chatsCountRef = useRef(0);
   const [allChats, setAllChats] = useState([]);
+  const CHAT_STORAGE_KEY = "selectedChatId";
   const [chats, setChats] = useState([]);
 
   const createNewChat = useCallback(
@@ -197,6 +198,8 @@ export default function Dashboard() {
           setSelectedChatId(id);
           setMessagesByChat((prev) => ({ ...prev, [id]: [] }));
           setActiveTool("Chat");
+          localStorage.setItem(CHAT_STORAGE_KEY, id);
+          navigate(`/app/chat/${id}`);
         }
       } catch (err) {
         console.error("Failed to create chat", err);
@@ -210,14 +213,18 @@ export default function Dashboard() {
     const id = room?.id || room?.chat_id || room?.room_id;
     if (!id) return;
     setSelectedChatId(id);
+    localStorage.setItem(CHAT_STORAGE_KEY, id);
     setRoomDrawerOpen(false);
     setActiveTool("Chat");
+    navigate(`/app/chat/${id}`);
   };
 
   const handleChatSelect = (chatId) => {
     setSelectedChatId(chatId);
+    localStorage.setItem(CHAT_STORAGE_KEY, chatId);
     setRoomDrawerOpen(false);
     setActiveTool("Chat");
+    navigate(`/app/chat/${chatId}`);
   };
 
   useEffect(() => {
@@ -552,8 +559,8 @@ export default function Dashboard() {
 
   const handleNavSelect = async (label) => {
     if (label === "NewChat") {
-      const autoName = `Chat ${chatsCountRef.current + 1}`;
-      await createNewChat(autoName);
+      const name = window.prompt("Name your chat", `Chat ${chatsCountRef.current + 1}`) || "";
+      await createNewChat(name);
       return;
     }
     setActiveTool(label);
@@ -580,6 +587,17 @@ export default function Dashboard() {
     : [];
 
   useEffect(() => {
+    // route-based chat selection
+    const path = location.pathname;
+    const match = path.match(/\/chat\/([^/]+)/);
+    if (match && match[1] !== selectedChatId) {
+      setSelectedChatId(match[1]);
+      localStorage.setItem(CHAT_STORAGE_KEY, match[1]);
+      setActiveTool("Chat");
+    }
+  }, [location.pathname, selectedChatId]);
+
+  useEffect(() => {
     const fetchChats = async () => {
       try {
         const data = await listAllChats();
@@ -587,8 +605,13 @@ export default function Dashboard() {
         setAllChats(list);
         chatsCountRef.current = list.length;
         if (!selectedChatId && list.length > 0) {
-          const firstId = list[0].id || list[0].chat_id;
-          setSelectedChatId(firstId);
+          const stored = localStorage.getItem(CHAT_STORAGE_KEY);
+          const existsStored = stored && list.some((c) => (c.id || c.chat_id) === stored);
+          const nextId = existsStored ? stored : list[0].id || list[0].chat_id;
+          if (nextId) {
+            setSelectedChatId(nextId);
+            localStorage.setItem(CHAT_STORAGE_KEY, nextId);
+          }
         }
       } catch (err) {
         console.error("Failed to fetch chats list", err);
@@ -682,25 +705,20 @@ export default function Dashboard() {
       <div
         style={{
           position: "fixed",
-          top: "40%",
-          right: 0,
+          top: 12,
+          right: 12,
           zIndex: 1400,
+          display: "flex",
+          gap: 8,
         }}
       >
         <button
           className="auth-button"
-          style={{
-            padding: "10px 12px",
-            borderTopLeftRadius: "8px",
-            borderBottomLeftRadius: "8px",
-            borderTopRightRadius: 0,
-            borderBottomRightRadius: 0,
-            writingMode: "vertical-rl",
-          }}
-          title="Open panel"
+          style={{ padding: "8px 10px", borderRadius: 8 }}
+          title="Notifications / Activity / History"
           onClick={() => setRightDrawerOpen(true)}
         >
-          Panel
+          ☰ Panel
         </button>
       </div>
 

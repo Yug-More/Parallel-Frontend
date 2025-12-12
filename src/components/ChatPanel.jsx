@@ -421,7 +421,7 @@ export default function ChatPanel({
               gap: 8,
             }}
           >
-            📬 {teamUpdatesCount} new team updates - Click to see summary
+            📬 {teamUpdatesCount} new team updates - Click to see summary →
           </div>
         )}
         {showTeamSummary && teamSummary && (
