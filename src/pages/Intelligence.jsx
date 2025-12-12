@@ -186,8 +186,8 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         `https://api.parallelos.ai/api/chats/${personalChatId}/messages`,
         { credentials: "include" }
       );
-      const msgs = await res.json();
-      const normalizedMsgs = Array.isArray(msgs) ? msgs : [];
+      const data = await res.json();
+      const normalizedMsgs = Array.isArray(data.messages) ? data.messages : [];
       setMessagesByChat((prev) => ({
         ...prev,
         [personalChatId]: normalizedMsgs,
