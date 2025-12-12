@@ -1,6 +1,6 @@
 import { useState } from "react";
 import NotificationsPanel from "./NotificationsPanel";
-import ActivityFeed from "./team/ActivityFeed";
+import ActivityFeed from "./ActivityFeed";
 import HistoryPanel from "./history/HistoryPanel";
 import "./RightPanelDrawer.css";
 
