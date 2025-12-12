@@ -207,9 +207,20 @@ export default function Sidebar({
               </div>
             </form>
           )}
+          {!creatingRoom && (
+            <div style={{ padding: "4px 0 8px 0" }}>
+              <button
+                className="sidebar-btn"
+                style={{ width: "100%", justifyContent: "center" }}
+                onClick={() => setCreatingRoom(true)}
+              >
+                + New Chat
+              </button>
+            </div>
+          )}
 
           <div className="chat-items">
-          {loading && <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>Loading chats...</div>}
+            {loading && <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>Loading chats...</div>}
           
           {!loading && chats.length === 0 && (
             <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>

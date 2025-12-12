@@ -291,18 +291,17 @@ export default function Dashboard() {
       try {
         setLoadingChat(true);
         setChatError("");
-        // Clear current chat slot while loading to avoid bleed
-        setMessagesByChat((prev) => ({
-          ...prev,
-          [chatId]: [],
-        }));
 
         console.log("🔷 Calling getChatMessages...");
         const data = await getChatMessages(chatId);
 
         console.log("✅ Messages loaded:", data);
         // FIX: Backend returns {chat: {...}, messages: [...]}
-        const messages = data?.messages || [];
+        const messages = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.messages)
+          ? data.messages
+          : [];
         console.log("Message count:", messages.length);
         if (messages.length > 0) {
           console.log("First message:", messages[0]);
