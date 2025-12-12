@@ -186,6 +186,9 @@ export default function Dashboard() {
   const CHAT_STORAGE_KEY = "selectedChatId";
   const [chats, setChats] = useState([]);
 
+  const { chatId } = useParams();
+  const [openRoomId, setOpenRoomId] = useState(null);
+
   const createNewChat = useCallback(
     async (name) => {
       try {
@@ -604,7 +607,11 @@ export default function Dashboard() {
         const list = Array.isArray(data) ? data : [];
         setAllChats(list);
         chatsCountRef.current = list.length;
-        if (!selectedChatId && list.length > 0) {
+        // If URL has chatId, use that
+        if (chatId && list.some(c => (c.id || c.chat_id) === chatId)) {
+          setSelectedChatId(chatId);
+          localStorage.setItem(CHAT_STORAGE_KEY, chatId);
+        } else if (!selectedChatId && list.length > 0) {
           const stored = localStorage.getItem(CHAT_STORAGE_KEY);
           const existsStored = stored && list.some((c) => (c.id || c.chat_id) === stored);
           const nextId = existsStored ? stored : list[0].id || list[0].chat_id;
@@ -618,7 +625,7 @@ export default function Dashboard() {
       }
     };
     fetchChats();
-  }, [selectedChatId]);
+  }, [chatId, selectedChatId]);
 
   const handleMessagesUpdate = useCallback(
     (chatIdFromChild, newMessages) => {
