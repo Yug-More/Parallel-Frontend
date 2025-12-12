@@ -344,39 +344,7 @@ export default function Dashboard() {
     loadMessagesForChat(selectedChatId);
   }, [selectedChatId, loadMessagesForChat]);
 
-  useEffect(() => {
-    if (selectedChatId || !roomId) return;
-
-    let cancelled = false;
-    const autoSelectChat = async () => {
-      try {
-        console.group("📨 [AUTOSELECT CHAT] No chat selected on load");
-        console.log("Room ID:", roomId);
-        const chats = await listRoomChats(roomId);
-        console.log("Chats fetched:", chats?.length || 0);
-        const first = Array.isArray(chats) ? chats[0] : null;
-        const firstId = first?.id || first?.chat_id || first?.uuid;
-        if (firstId && !cancelled) {
-          console.log("Selecting first chat:", firstId);
-          setSelectedChatId(firstId);
-          // Fetch immediately so backend sees the request even before effect reruns
-          await loadMessagesForChat(firstId);
-        } else {
-          console.log("No chats available to auto-select");
-        }
-      } catch (err) {
-        console.error("Failed to auto-select chat", err);
-      } finally {
-        console.groupEnd();
-      }
-    };
-
-    autoSelectChat();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [roomId, selectedChatId, loadMessagesForChat]);
+  // Rooms are no longer user-facing; skip auto-select by room to avoid 403s
 
   useEffect(() => {
     if (!user) return;
@@ -438,72 +406,12 @@ export default function Dashboard() {
     setTeamStatuses(statuses);
   }, [activeTool, user, teamMembers, roomData]);
 
-  useEffect(() => {
-    if (!roomId) return;
-
-    const fetchRoom = async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/rooms/${roomId}`, {
-          credentials: "include",
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setRoomData(data);
-        }
-      } catch {
-        // ignore transient errors
-      }
-    };
-
-    fetchRoom();
-    const id = setInterval(fetchRoom, 5000);
-    return () => clearInterval(id);
-  }, [roomId]);
+  // Room polling removed to avoid 403 when room is not accessible; chats are roomless in UI
 
   useEffect(() => {
-    if (!user || !user.id) return;
-  
-    const resolveRoom = async () => {
-      try {
-        setLoadingRoom(true);
-        
-        if (selectedRoomId) {
-          const res = await fetch(`${API_BASE_URL}/api/rooms/${selectedRoomId}`, {
-            credentials: "include",
-          });
-          if (res.ok) {
-            const data = await res.json();
-            setRoomId(selectedRoomId);
-            setRoomData(data);
-            setRoomError("");
-          }
-          return;
-        }
-        
-        const res = await fetch(`${API_BASE_URL}/api/rooms/team/team`, {
-          credentials: "include",
-        });
-        if (!res.ok) {
-          const text = await res.text();
-          console.error("Failed to resolve team room", res.status, text);
-          setRoomError("Could not resolve team room.");
-          return;
-        }
-        const data = await res.json();
-        setRoomId(data.room_id);
-        setRoomData(data);
-        setSelectedRoomId(data.room_id);
-        setRoomError("");
-      } catch (err) {
-        console.error("Error resolving room", err);
-        setRoomError("Could not resolve room.");
-      } finally {
-        setLoadingRoom(false);
-      }
-    };
-  
-    resolveRoom();
-  }, [user, selectedRoomId]);
+    // No-op: room resolution disabled
+    setLoadingRoom(false);
+  }, [user]);
 
   const handleLogout = async () => {
     try {
