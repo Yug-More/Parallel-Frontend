@@ -18,7 +18,7 @@ export default function TeamPanel({ user = { name: "You" }, statuses = [] }) {
   const [hovered, setHovered] = useState(null);
   const [hoverTimer, setHoverTimer] = useState(null); // A
   const [drawerPos, setDrawerPos] = useState({ top: 0, left: 0 });
-  const memberRefs = useRef({});
+  const memberRefs = useRef({}); // A
 
   const startHover = (member, event) => {
     if (hoverTimer) clearTimeout(hoverTimer);
