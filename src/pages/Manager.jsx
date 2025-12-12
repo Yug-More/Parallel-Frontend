@@ -5,7 +5,6 @@ import "./Manager.css";
 import {
   fetchTeam,
   listRooms,
-  updateUserRole,
   getUserRooms,
   updateUserRooms,
   createRoom,
@@ -31,13 +30,6 @@ export default function Manager({ currentUser }) {
   const [newRoomName, setNewRoomName] = useState("");
   const [roomStatus, setRoomStatus] = useState("");
 
-  const roleOptions =
-    (import.meta.env.VITE_ROLE_OPTIONS ||
-      "Product,Engineering,Design,Data,Ops,Other")
-      .split(",")
-      .map((r) => r.trim())
-      .filter(Boolean);
-
   useEffect(() => {
     const load = async () => {
       setLoading(true);
@@ -52,13 +44,12 @@ export default function Manager({ currentUser }) {
         setTeam(members);
         setRooms(roomsRes || []);
 
-        // seed permissions toggle UI defaults
+        // seed permissions toggle UI defaults (manager only)
         setPermissions((prev) => {
           const next = { ...prev };
           for (const m of members) {
-            const frontend = m.permissions?.frontend ?? true;
-            const backend = m.permissions?.backend ?? false;
-            next[m.id] = { frontend, backend };
+            const manager = m.permissions?.backend ?? false;
+            next[m.id] = { manager };
           }
           return next;
         });
@@ -87,27 +78,34 @@ export default function Manager({ currentUser }) {
     load();
   }, []);
 
-  const changeRole = async (userId, role) => {
+  const toggleManagerAccess = async (userId, current) => {
     setStatus("");
+    setSavingUser((prev) => ({ ...prev, [userId]: true }));
     try {
-      const updated = await updateUserRole(userId, role);
-      setTeam((prev) =>
-        prev.map((m) =>
-          m.id === userId ? { ...m, roles: [updated.role] } : m
-        )
-      );
+      const res = await fetch(`/api/users/${userId}/manager`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ manager: !current }),
+      });
+      if (!res.ok) {
+        throw new Error("Failed to update manager access");
+      }
+      const data = await res.json().catch(() => ({}));
+      setPermissions((prev) => ({
+        ...prev,
+        [userId]: { manager: data?.manager ?? !current },
+      }));
     } catch (err) {
-      console.error("Failed to update role", err);
-      setStatus("Unable to update role right now.");
+      console.error("Failed to update manager access", err);
+      setStatus(err?.message || "Unable to update manager access right now.");
+    } finally {
+      setSavingUser((prev) => {
+        const next = { ...prev };
+        delete next[userId];
+        return next;
+      });
     }
-  };
-
-  const togglePerm = (userId, key) => {
-    // UI only; backend permission endpoint not defined yet
-    setPermissions((prev) => ({
-      ...prev,
-      [userId]: { ...prev[userId], [key]: !prev[userId]?.[key] },
-    }));
   };
 
   const toggleRoomMembership = async (userId, roomId, checked) => {
@@ -209,33 +207,26 @@ export default function Manager({ currentUser }) {
                     <div className="member-title">{m.name}</div>
                     <div className="roles">{m.email}</div>
                     <div className="member-controls">
-                      <select
-                        value={m.roles?.[0] || ""}
-                        onChange={(e) => changeRole(m.id, e.target.value)}
-                      >
-                        <option value="">Select role</option>
-                        {roleOptions.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
                       <div className="perm-row">
                         <label>
                           <input
                             type="checkbox"
-                            checked={permissions[m.id]?.frontend ?? true}
-                            onChange={() => togglePerm(m.id, "frontend")}
+                            checked={
+                              permissions[m.id]?.manager ??
+                              m.permissions?.backend ??
+                              false
+                            }
+                            onChange={() =>
+                              toggleManagerAccess(
+                                m.id,
+                                permissions[m.id]?.manager ??
+                                  m.permissions?.backend ??
+                                  false
+                              )
+                            }
+                            disabled={!!savingUser[m.id]}
                           />
-                          Frontend
-                        </label>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={permissions[m.id]?.backend ?? false}
-                            onChange={() => togglePerm(m.id, "backend")}
-                          />
-                          Backend (manager)
+                          Manager Access
                         </label>
                       </div>
                     </div>

@@ -7,7 +7,7 @@ import SummaryPanel from "../components/SummaryPanel";
 import TeamPanel from "../components/TeamPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
-import { fetchTeam, updateInboxTask, getChatMessages, createChat } from "../lib/tasksApi";
+import { fetchTeam, updateInboxTask, getChatMessages, createChat, listAllChats } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
 import SettingsPage from "./SettingsPage";
@@ -182,6 +182,7 @@ export default function Dashboard() {
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
   const [rightDrawerTab, setRightDrawerTab] = useState("notifications");
   const chatsCountRef = useRef(0);
+  const [chats, setChats] = useState([]);
 
   const createNewChat = useCallback(
     async (name) => {

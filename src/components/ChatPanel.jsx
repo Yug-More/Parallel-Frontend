@@ -257,6 +257,15 @@ export default function ChatPanel({
       const target = chatId
         ? `${API_BASE_URL}/api/chats/${chatId}/ask`
         : `${API_BASE_URL}/api/rooms/${roomId}/ask`;
+      console.log("[ChatPanel] 4. Sending to:", target);
+      console.log("[ChatPanel] 4a. Payload:", {
+        user_id: user.id,
+        user_name: user.name,
+        content: userMessage.text,
+        chat_id: chatId || undefined,
+        room_id: roomId || undefined,
+        mode: "team",
+      });
       const res = await fetch(target, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -279,6 +288,7 @@ export default function ChatPanel({
       }
 
       const data = await res.json();
+      console.log("[ChatPanel] 6. Backend response:", data);
       
       // Backend returns full conversation including user message + assistant response
       // We've already added user message optimistically, so just add assistant response
