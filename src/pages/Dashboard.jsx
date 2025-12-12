@@ -7,7 +7,7 @@ import SummaryPanel from "../components/SummaryPanel";
 import TeamPanel from "../components/TeamPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
-import { fetchTeam, updateInboxTask, getChatMessages, listRoomChats } from "../lib/tasksApi";
+import { fetchTeam, updateInboxTask, getChatMessages, createChat } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
 import SettingsPage from "./SettingsPage";
@@ -181,21 +181,40 @@ export default function Dashboard() {
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
   const [rightDrawerTab, setRightDrawerTab] = useState("notifications");
+  const chatsCountRef = useRef(0);
+
+  const createNewChat = useCallback(
+    async (name) => {
+      try {
+        const fallbackName = name && name.trim() ? name.trim() : `Chat ${chatsCountRef.current + 1}`;
+        const newChat = await createChat(fallbackName);
+        const id = newChat.id || newChat.chat_id;
+        if (id) {
+          chatsCountRef.current += 1;
+          setSelectedChatId(id);
+          setMessagesByChat((prev) => ({ ...prev, [id]: [] }));
+          setActiveTool("Chat");
+        }
+      } catch (err) {
+        console.error("Failed to create chat", err);
+        alert("Failed to create chat. Please try again.");
+      }
+    },
+    []
+  );
 
   const handleRoomClick = (room) => {
-    const id = room?.id || room?.room_id;
+    const id = room?.id || room?.chat_id || room?.room_id;
     if (!id) return;
-    setSelectedRoomId(room?.room_id || null);
-    setRoomId(room?.room_id || null);
     setSelectedChatId(id);
     setRoomDrawerOpen(false);
-    setActiveTool("Intelligence");
+    setActiveTool("Chat");
   };
 
   const handleChatSelect = (chatId) => {
     setSelectedChatId(chatId);
     setRoomDrawerOpen(false);
-    setActiveTool("Intelligence");
+    setActiveTool("Chat");
   };
 
   useEffect(() => {
@@ -528,7 +547,12 @@ export default function Dashboard() {
     };
   }, []);
 
-  const handleNavSelect = (label) => {
+  const handleNavSelect = async (label) => {
+    if (label === "NewChat") {
+      const autoName = `Chat ${chatsCountRef.current + 1}`;
+      await createNewChat(autoName);
+      return;
+    }
     setActiveTool(label);
     if (isSettings) {
       navigate("/app");
@@ -553,12 +577,13 @@ export default function Dashboard() {
     : [];
 
   const handleMessagesUpdate = useCallback(
-    (newMessages) => {
-      if (!selectedChatId) return;
-      console.log("Messages updated:", (newMessages || []).length);
+    (chatIdFromChild, newMessages) => {
+      const targetId = chatIdFromChild || selectedChatId;
+      if (!targetId) return;
+      console.log("Messages updated:", (newMessages || []).length, "for", targetId);
       setMessagesByChat((prev) => ({
         ...prev,
-        [selectedChatId]: newMessages || [],
+        [targetId]: newMessages || [],
       }));
     },
     [selectedChatId]

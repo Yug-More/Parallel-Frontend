@@ -99,7 +99,7 @@ export default function Sidebar({
           <button
             className="logo-button"
             aria-label="New chat"
-            onClick={() => onSelect("Chat")}
+            onClick={() => onSelect("NewChat")}
           >
             <img src={logo} alt="Parallel Logo" className="sidebar-logo" />
           </button>
