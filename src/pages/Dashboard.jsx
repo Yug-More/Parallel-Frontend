@@ -701,12 +701,13 @@ export default function Dashboard() {
         onRoomClick={handleRoomClick}
         currentUser={user}
         collapsed={sidebarCollapsed}
-        openRoomId={selectedRoomId}
         onCollapseToggle={(next) =>
           setSidebarCollapsed((c) =>
             typeof next === "boolean" ? next : !c
           )
         }
+        chats={allChats}  // ADD THIS
+        openRoomId={selectedChatId}  // ADD THIS
       />
 
       <div
