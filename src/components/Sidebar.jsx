@@ -3,7 +3,7 @@ import { NavLink } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/parallel-logo.png";
 import "./Sidebar.css";
-import { listRooms, createRoom } from "../lib/tasksApi";
+import { listAllChats, createChat } from "../lib/tasksApi";
 import MentionInput from "./common/MentionInput";
 
 export default function Sidebar({
@@ -21,10 +21,6 @@ export default function Sidebar({
   const isPlatformAdmin = currentUser?.is_platform_admin === true;
   const navItems = [
     { label: "Manager" },
-    { label: "Team" },
-    { label: "Notifications" },
-    { label: "IDE" },
-    { label: "History" },
     { label: "Intelligence" },
     { label: "Settings", route: "/app/settings" },
   ];
@@ -32,24 +28,22 @@ export default function Sidebar({
   const navLinkClass = ({ isActive }) =>
     `sidebar-btn ghost${isActive ? " active" : ""}`;
 
-  const [rooms, setRooms] = useState([]);
+  const [chats, setChats] = useState([]);
   const [loading, setLoading] = useState(false);
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [newRoomName, setNewRoomName] = useState("");
-  const [unreadNotifications, setUnreadNotifications] = useState(0);
-
   // Load rooms on mount
   useEffect(() => {
-    loadRooms();
+    loadChats();
   }, []);
 
-  const loadRooms = async () => {
+  const loadChats = async () => {
     setLoading(true);
     try {
-      const data = await listRooms();
-      setRooms(data || []);
+      const data = await listAllChats();
+      setChats(data || []);
     } catch (err) {
-      console.error("Failed to load rooms:", err);
+      console.error("Failed to load chats:", err);
     } finally {
       setLoading(false);
     }
@@ -60,16 +54,18 @@ export default function Sidebar({
     if (!newRoomName.trim()) return;
 
     try {
-      const newRoom = await createRoom(newRoomName);
-      setRooms(prev => [newRoom, ...prev]);
+      const newChat = await createChat(newRoomName);
+      setChats(prev => [newChat, ...prev]);
       setNewRoomName("");
       setCreatingRoom(false);
-      
-      // Auto-open drawer for new room
-      onRoomClick({ id: newRoom.room_id || newRoom.id, name: newRoom.room_name || newRoom.name });
+      onRoomClick({
+        id: newChat.id || newChat.chat_id,
+        name: newChat.name || "New Chat",
+        room_id: newChat.room_id,
+      });
     } catch (err) {
-      console.error("Failed to create room:", err);
-      alert("Failed to create room. Please try again.");
+      console.error("Failed to create chat:", err);
+      alert("Failed to create chat. Please try again.");
     }
   };
 
@@ -130,11 +126,6 @@ export default function Sidebar({
                 title={item.label}
               >
                 <span className="nav-text">{item.label}</span>
-                {item.label === "Notifications" && unreadNotifications > 0 && (
-                  <span className="nav-badge">
-                    {unreadNotifications > 9 ? "9+" : unreadNotifications}
-                  </span>
-                )}
               </button>
             )
           )}
@@ -151,7 +142,7 @@ export default function Sidebar({
 
         <div className="chat-list">
           <div className="section-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span>Rooms</span>
+            <span>Chats</span>
             <button
               className="sidebar-btn-small"
               onClick={() => setCreatingRoom(!creatingRoom)}
@@ -175,7 +166,7 @@ export default function Sidebar({
               <MentionInput
                 value={newRoomName}
                 onChange={setNewRoomName}
-                placeholder="Room name..."
+                placeholder="Chat name..."
                 className="room-input"
               />
               <div style={{ display: "flex", gap: "4px" }}>
@@ -217,27 +208,38 @@ export default function Sidebar({
           )}
 
           <div className="chat-items">
-            {loading && <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>Loading rooms...</div>}
+            {loading && <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>Loading chats...</div>}
             
-            {!loading && rooms.length === 0 && (
+            {!loading && chats.length === 0 && (
               <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>
-                No rooms yet. Create one!
+                No chats yet. Create one!
               </div>
             )}
 
-            {rooms.map((room) => (
+            {chats.map((chat) => (
               <button
-                key={room.id}
-                className={`chat-item ${openRoomId === room.id ? "active" : ""}`}
+                key={chat.id || chat.chat_id}
+                className={`chat-item ${openRoomId === (chat.id || chat.chat_id) ? "active" : ""}`}
                 type="button"
                 onClick={() => {
-                  onRoomClick(room);
+                  onRoomClick({
+                    id: chat.id || chat.chat_id,
+                    name: chat.name || "Chat",
+                    room_id: chat.room_id,
+                    last_message_at: chat.last_message_at,
+                    unread_count: chat.unread_count,
+                  });
                 }}
               >
-                <span className="chat-title">{room.name}</span>
-                {room.message_count > 0 && (
+                <span className="chat-title">{chat.name || "Chat"}</span>
+                {chat.last_message_at && (
                   <span style={{ fontSize: "11px", opacity: 0.6, marginLeft: "auto" }}>
-                    {room.message_count}
+                    {new Date(chat.last_message_at).toLocaleString()}
+                  </span>
+                )}
+                {chat.unread_count > 0 && (
+                  <span style={{ fontSize: "11px", opacity: 0.6, marginLeft: "auto" }}>
+                    {chat.unread_count}
                   </span>
                 )}
               </button>

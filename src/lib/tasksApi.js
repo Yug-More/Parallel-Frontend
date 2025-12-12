@@ -128,15 +128,27 @@ export async function listRooms() {
   }
 }
 
-export async function createRoom(roomName) {
+// New: list all chats (room-agnostic)
+export async function listAllChats() {
   try {
-    const data = await j(`/rooms`, {
+    const data = await j(`/chats`);
+    return data || [];
+  } catch (err) {
+    console.error("Failed to list chats:", err);
+    return [];
+  }
+}
+
+// New: create chat (backend assigns room)
+export async function createChat(chatName) {
+  try {
+    const data = await j(`/chats`, {
       method: "POST",
-      body: JSON.stringify({ room_name: roomName }),
+      body: JSON.stringify({ name: chatName }),
     });
     return data;
   } catch (err) {
-    console.error("Failed to create room:", err);
+    console.error("Failed to create chat:", err);
     throw err;
   }
 }

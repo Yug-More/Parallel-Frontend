@@ -7,13 +7,11 @@ import SummaryPanel from "../components/SummaryPanel";
 import TeamPanel from "../components/TeamPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
-import NotificationsPanel from "../components/NotificationsPanel";
 import { fetchTeam, updateInboxTask, getChatMessages, listRoomChats } from "../lib/tasksApi";
-import HistoryPanel from "../components/history/HistoryPanel";
 import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
 import SettingsPage from "./SettingsPage";
-import RoomDrawer from "../components/RoomDrawer";
+import RightPanelDrawer from "../components/RightPanelDrawer";
 
 // ----- Small helper views -----
 
@@ -155,7 +153,7 @@ export default function Dashboard() {
   const [loadingRoom, setLoadingRoom] = useState(true);
 
   // UI state
-  const [activeTool, setActiveTool] = useState("Team");
+  const [activeTool, setActiveTool] = useState("Intelligence");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
   );
@@ -181,19 +179,23 @@ export default function Dashboard() {
   const [loadingChat, setLoadingChat] = useState(false);
   const [chatError, setChatError] = useState("");
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
+  const [rightDrawerTab, setRightDrawerTab] = useState("notifications");
 
   const handleRoomClick = (room) => {
     const id = room?.id || room?.room_id;
     if (!id) return;
-    setSelectedRoomId(id);
-    setRoomId(id);
-    setRoomDrawerOpen(true);
+    setSelectedRoomId(room?.room_id || null);
+    setRoomId(room?.room_id || null);
+    setSelectedChatId(id);
+    setRoomDrawerOpen(false);
+    setActiveTool("Intelligence");
   };
 
   const handleChatSelect = (chatId) => {
     setSelectedChatId(chatId);
     setRoomDrawerOpen(false);
-    setActiveTool("Team"); // keep main content visible
+    setActiveTool("Intelligence");
   };
 
   useEffect(() => {
@@ -655,14 +657,16 @@ export default function Dashboard() {
     [selectedChatId]
   );
 
-  const rightSections = ["Team", "Notifications", "IDE", "History", "Summary"];
+  const rightSections = ["Summary"];
   const handleRightScroll = (e) => {
     if (rightCollapsed || isSettings) return;
     if (rightScrollTimer.current) {
       return;
     }
+    if (Math.abs(e.deltaY) < 80) return;
     const dir = e.deltaY > 0 ? 1 : -1;
     const idx = rightSections.indexOf(activeTool);
+    if (idx === -1) return;
     const nextIdx = Math.min(
       rightSections.length - 1,
       Math.max(0, idx + dir)
@@ -722,12 +726,56 @@ export default function Dashboard() {
         }
       />
 
-      <RoomDrawer
-        roomId={selectedRoomId}
-        isOpen={roomDrawerOpen}
-        onClose={() => setRoomDrawerOpen(false)}
-        onChatSelect={handleChatSelect}
-        selectedChatId={selectedChatId}
+      <div
+        style={{
+          position: "fixed",
+          bottom: 20,
+          right: 20,
+          display: "flex",
+          flexDirection: "column",
+          gap: 8,
+          zIndex: 1400,
+        }}
+      >
+        <button
+          className="auth-button"
+          style={{ width: "48px", height: "48px", borderRadius: "50%" }}
+          title="Notifications"
+          onClick={() => {
+            setRightDrawerTab("notifications");
+            setRightDrawerOpen(true);
+          }}
+        >
+          🔔
+        </button>
+        <button
+          className="auth-button"
+          style={{ width: "48px", height: "48px", borderRadius: "50%" }}
+          title="Team activity"
+          onClick={() => {
+            setRightDrawerTab("activity");
+            setRightDrawerOpen(true);
+          }}
+        >
+          👥
+        </button>
+        <button
+          className="auth-button"
+          style={{ width: "48px", height: "48px", borderRadius: "50%" }}
+          title="History"
+          onClick={() => {
+            setRightDrawerTab("history");
+            setRightDrawerOpen(true);
+          }}
+        >
+          📜
+        </button>
+      </div>
+
+      <RightPanelDrawer
+        isOpen={rightDrawerOpen}
+        onClose={() => setRightDrawerOpen(false)}
+        initialTab={rightDrawerTab}
       />
 
       {isSettings ? (
