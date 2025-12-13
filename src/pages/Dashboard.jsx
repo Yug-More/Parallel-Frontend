@@ -175,6 +175,8 @@ export default function Dashboard() {
   const [selectedRoomId, setSelectedRoomId] = useState(null);
   const [roomDrawerOpen, setRoomDrawerOpen] = useState(false);
 
+  const { chatId } = useParams();
+
   const [selectedChatId, setSelectedChatId] = useState(chatId || null);
 
   const [messagesByChat, setMessagesByChat] = useState({});
@@ -187,8 +189,6 @@ export default function Dashboard() {
   const [allChats, setAllChats] = useState([]);
   const CHAT_STORAGE_KEY = "selectedChatId";
   const [chats, setChats] = useState([]);
-
-  const { chatId } = useParams();
   const [openRoomId, setOpenRoomId] = useState(null);
 
   const createNewChat = useCallback(
