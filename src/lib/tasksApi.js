@@ -129,18 +129,34 @@ export async function listRooms() {
 }
 
 // New: list all chats (room-agnostic)
+// export async function listAllChats() {
+//   try {
+//     console.log("📡 [listAllChats] Calling /chats endpoint...");
+//     const data = await j(`/chats`);
+//     console.log("📡 [listAllChats] Raw response:", data);
+//     console.log("📡 [listAllChats] Has chats key?", data?.chats !== undefined);
+//     console.log("📡 [listAllChats] Chats array:", data?.chats);
+//     return data?.chats || [];
+//   } catch (err) {
+//     console.error("❌ [listAllChats] Error:", err);
+//     console.error("❌ [listAllChats] Error details:", err.message, err.stack);
+//     throw err;  // THROW instead of returning empty array so we see the error
+//   }
+// }
+
 export async function listAllChats() {
   try {
     console.log("📡 [listAllChats] Calling /chats endpoint...");
     const data = await j(`/chats`);
     console.log("📡 [listAllChats] Raw response:", data);
-    console.log("📡 [listAllChats] Has chats key?", data?.chats !== undefined);
-    console.log("📡 [listAllChats] Chats array:", data?.chats);
-    return data?.chats || [];
+    
+    // Handle both {"chats": [...]} AND bare array
+    const chats = Array.isArray(data) ? data : (data?.chats || []);
+    console.log("📡 [listAllChats] Final chats:", chats);
+    return chats;
   } catch (err) {
     console.error("❌ [listAllChats] Error:", err);
-    console.error("❌ [listAllChats] Error details:", err.message, err.stack);
-    throw err;  // THROW instead of returning empty array so we see the error
+    throw err;
   }
 }
 
