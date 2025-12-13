@@ -183,7 +183,7 @@ export default function ChatPanel({
           // Backend format: Check user_id field
           if (m.user_id !== undefined) {
             const matches = m.user_id === user?.id;
-            console.log(`[ChatPanel] User msg (backend): user_id=${m.user_id}, match=${matches}`);
+            // console.log(`[ChatPanel] User msg (backend): user_id=${m.user_id}, match=${matches}`);
             return matches;
           }
           
@@ -192,7 +192,7 @@ export default function ChatPanel({
           if (senderId) {
             const senderUserId = senderId.startsWith('user:') ? senderId.replace('user:', '') : senderId;
             const matches = senderUserId === user?.id;
-            console.log(`[ChatPanel] User msg (backend): sender_id=${senderId}, match=${matches}`);
+            // console.log(`[ChatPanel] User msg (backend): sender_id=${senderId}, match=${matches}`);
             return matches;
           }
           

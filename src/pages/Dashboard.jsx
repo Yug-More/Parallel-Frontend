@@ -214,6 +214,15 @@ export default function Dashboard() {
     []
   );
 
+  useEffect(() => {
+    console.log("🔍 [DASHBOARD STATE]", {
+      chatsCount: chats.length,
+      chats: chats,
+      selectedChatId,
+      activeSection
+    });
+  }, [chats, selectedChatId, activeSection]);
+
   const handleRoomClick = (room) => {
     const id = room?.id || room?.chat_id || room?.room_id;
     if (!id) return;
@@ -713,7 +722,7 @@ export default function Dashboard() {
         }
         openRoomId={selectedChatId}
         onRoomClick={handleChatSelect}
-        //chats={chats}  // ADD THIS LINE
+        chats={chats}  // ADD THIS LINE
       />
 
       <div
