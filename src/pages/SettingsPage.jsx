@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import "./Auth.css";
+import "./SettingsPage.css";
 import { API_BASE_URL } from "../config";
-import {
-  getIntegrationsStatus,
-  disconnectIntegration,
-} from "../lib/tasksApi";
+import { getIntegrationsStatus, disconnectIntegration } from "../lib/tasksApi";
 
 const providers = [
   {
@@ -31,6 +29,10 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState({});
   const [toast, setToast] = useState("");
+  const [canonInterval, setCanonInterval] = useState(30);
+  const [savingCanon, setSavingCanon] = useState(false);
+  const [canonToast, setCanonToast] = useState("");
+  const [canonError, setCanonError] = useState("");
 
   // Load current user to gate access
   useEffect(() => {
@@ -42,6 +44,13 @@ export default function SettingsPage() {
         if (!res.ok) throw new Error("Not authenticated");
         const data = await res.json();
         setMe(data);
+
+        const intervalPref = data?.preferences?.canon_refresh_interval_minutes;
+        setCanonInterval(
+          typeof intervalPref === "number" && intervalPref > 0
+            ? intervalPref
+            : 30
+        );
       } catch (err) {
         console.error("Failed to load user", err);
         window.location.href = "/login";
@@ -115,6 +124,50 @@ export default function SettingsPage() {
     }
   };
 
+  const handleIntervalChange = (value) => {
+    setCanonInterval(value);
+    setCanonToast("");
+    setCanonError("");
+  };
+
+  const saveCanonRefresh = async () => {
+    setSavingCanon(true);
+    setCanonToast("");
+    setCanonError("");
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/settings/canon-refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ interval_minutes: Number(canonInterval) }),
+      });
+
+      if (!res.ok) {
+        const detail = await res.json().catch(() => null);
+        const message = detail?.detail || "Could not save settings.";
+        throw new Error(message);
+      }
+
+      setCanonToast("Auto-refresh settings saved");
+      setMe((prev) =>
+        prev
+          ? {
+              ...prev,
+              preferences: {
+                ...(prev.preferences || {}),
+                canon_refresh_interval_minutes: Number(canonInterval),
+              },
+            }
+          : prev
+      );
+    } catch (err) {
+      console.error("Failed to save canon refresh setting", err);
+      setCanonError("Couldn't save settings. Try again.");
+    } finally {
+      setSavingCanon(false);
+    }
+  };
+
   if (loadingMe) {
     return (
       <div className="auth-container">
@@ -130,6 +183,12 @@ export default function SettingsPage() {
         <p className="auth-subtitle">Connect your tools to power the Daily Brief.</p>
 
         {toast && <div className="auth-status">{toast}</div>}
+        {canonToast && (
+          <div className="settings-toast success" role="status">
+            <span className="settings-toast-icon">✅</span>
+            <span>{canonToast}</span>
+          </div>
+        )}
         {error && (
           <div className="auth-status" style={{ marginBottom: 8 }}>
             {error}{" "}
@@ -145,7 +204,48 @@ export default function SettingsPage() {
 
         {loadingStatus && <div className="subhead">Loading integrations…</div>}
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 12 }}>
+        <div className="settings-card">
+          <div className="settings-card-header">
+            <div>
+              <div className="settings-card-title">Canon Auto-Refresh</div>
+              <p className="settings-card-description">
+                How often Parallel should check for new emails and calendar events to update your timeline
+              </p>
+            </div>
+          </div>
+          <div className="settings-control">
+            <label htmlFor="canonInterval" className="settings-label">
+              Refresh interval
+            </label>
+            <select
+              id="canonInterval"
+              className="settings-select"
+              value={canonInterval}
+              onChange={(e) => handleIntervalChange(Number(e.target.value))}
+            >
+              <option value={5}>Every 5 minutes</option>
+              <option value={15}>Every 15 minutes</option>
+              <option value={30}>Every 30 minutes</option>
+              <option value={60}>Every hour</option>
+            </select>
+            <button
+              className="auth-button"
+              style={{ width: "auto", padding: "10px 14px" }}
+              onClick={saveCanonRefresh}
+              disabled={savingCanon}
+            >
+              {savingCanon ? "Saving…" : "Save"}
+            </button>
+          </div>
+          {canonError && (
+            <div className="settings-toast error" role="status">
+              <span className="settings-toast-icon">⚠️</span>
+              <span>{canonError}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="settings-grid">
           {providers.map((p) => {
             const info = providerState[p.id] || {};
             const connected = !!info.connected;
@@ -158,15 +258,7 @@ export default function SettingsPage() {
                 minute: "2-digit",
               });
             return (
-              <div
-                key={p.id}
-                style={{
-                  border: "1px solid var(--border)",
-                  borderRadius: "12px",
-                  padding: "12px",
-                  background: "var(--code-bg)",
-                }}
-              >
+              <div key={p.id} className="settings-card">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <div>
                     <div style={{ fontWeight: 700 }}>{p.title}</div>

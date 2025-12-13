@@ -111,7 +111,7 @@ export default function ChatPanel({
     let cancelled = false;
     const fetchUnread = async () => {
       try {
-        const res = await fetch("/api/notifications/unread-count", {
+        const res = await fetch(`${API_BASE_URL}/api/notifications/unread-count`, {
           credentials: "include",
         });
         if (!res.ok) return;
