@@ -224,12 +224,10 @@ export default function Dashboard() {
     navigate(`/app/chat/${id}`);
   };
 
-  const handleChatSelect = (chatId) => {
-    setSelectedChatId(chatId);
-    localStorage.setItem(CHAT_STORAGE_KEY, chatId);
-    setRoomDrawerOpen(false);
-    setActiveTool("Chat");
-    navigate(`/app/chat/${chatId}`);
+  const handleChatSelect = (chat) => {
+    const id = chat.id || chat.chat_id;
+    setSelectedChatId(id);
+    navigate(`/app/chat/${id}`);
   };
 
   useEffect(() => {
