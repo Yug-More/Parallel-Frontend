@@ -713,7 +713,7 @@ export default function Dashboard() {
         }
         openRoomId={selectedChatId}
         onRoomClick={handleChatSelect}
-        chats={chats}  // ADD THIS LINE
+        //chats={chats}  // ADD THIS LINE
       />
 
       <div
