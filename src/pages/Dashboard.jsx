@@ -459,6 +459,33 @@ export default function Dashboard() {
     setLoadingRoom(false);
   }, [user]);
 
+  useEffect(() => {
+    const loadChats = async () => {
+      try {
+        console.log("📥 [LOAD CHATS] Starting...");
+        const data = await listAllChats();
+        console.log("📥 [LOAD CHATS] Raw response:", data);
+        console.log("📥 [LOAD CHATS] Type check:", {
+          typeofData: typeof data,
+          isArray: Array.isArray(data),
+          hasChatsKey: data?.chats !== undefined,
+          chatsLength: data?.chats?.length || data?.length
+        });
+        
+        const normalizedChats = data?.chats || data || [];
+        console.log("📥 [LOAD CHATS] Normalized to:", normalizedChats);
+        console.log("📥 [LOAD CHATS] Will set state with count:", normalizedChats.length);
+        
+        setChats(normalizedChats);
+        
+        console.log("📥 [LOAD CHATS] ✅ State set complete");
+      } catch (err) {
+        console.error("❌ [LOAD CHATS] Failed:", err);
+      }
+    };
+    loadChats();
+  }, []);
+
   const handleLogout = async () => {
     try {
       await fetch(`${API_BASE_URL}/api/auth/logout`, {
