@@ -223,6 +223,7 @@ export default function SettingsPage() {
               value={canonInterval}
               onChange={(e) => handleIntervalChange(Number(e.target.value))}
             >
+              <option value={1}>Every 1 minute (dev only)</option>
               <option value={5}>Every 5 minutes</option>
               <option value={15}>Every 15 minutes</option>
               <option value={30}>Every 30 minutes</option>

@@ -6,7 +6,6 @@ import { API_BASE_URL } from "../config";
 import { getIntegrationsStatus } from "../lib/tasksApi";
 import Timeline from "../components/brief/Timeline";
 import DebugContextModal from "../components/brief/DebugContextModal";
-import Recommendations from "../components/brief/Recommendations";
 import CompletedSidebar from "../components/brief/CompletedSidebar";
 
 const tabs = [
@@ -18,7 +17,6 @@ const tabs = [
 export default function DailyBrief({
   onHistoryChange = () => {},
   externalPersonalData = null,
-  externalRecommendations = null,
   externalLoading = false,
   externalOnRefresh = null,
   externalRefreshing = false,
@@ -43,9 +41,7 @@ export default function DailyBrief({
   const [dismissedItems, setDismissedItems] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [canonicalPlan, setCanonicalPlan] = useState(null);
-  const [recommendations, setRecommendations] = useState([]);
   const [lastAiSync, setLastAiSync] = useState(null);
-  const [processingRec, setProcessingRec] = useState(null);
 
   const isSameItem = (a, b) => {
     if (!a || !b) return false;
@@ -124,7 +120,6 @@ export default function DailyBrief({
       if (data.exists === false) {
         setBrief(null);
         setCanonicalPlan(null);
-        setRecommendations([]);
         setSyncing(false);
         setLoadingBrief(false);
         return;
@@ -136,7 +131,6 @@ export default function DailyBrief({
       };
 
       setCanonicalPlan({ personal: canonPersonal });
-      setRecommendations(data.recommendations || []);
       setLastAiSync(data.last_ai_sync || null);
       setBrief({ personal: canonPersonal });
       setSyncing(false);
@@ -189,16 +183,13 @@ export default function DailyBrief({
     setDismissedItems((prev) => [...prev, item]);
     const deleteItem = async () => {
       try {
-        await fetch("https://api.parallelos.ai/api/brief/items/delete", {
+        const signature = item.signature || item.source_id || item.id || item.title;
+        if (!signature) return;
+        await fetch(`${API_BASE_URL}/api/brief/items/delete`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            signature: item.signature || item.source_id || item.id || item.title,
-            title: item.title,
-            source_id: item.source_id,
-            source_type: item.source_type,
-          }),
+          body: JSON.stringify({ signature }),
         });
         setTimeout(() => {
           if (externalReloadCanon) {
@@ -522,67 +513,6 @@ export default function DailyBrief({
                         </button>
                       </div>
                     )}
-                    <Recommendations
-                      recommendations={externalRecommendations ?? recommendations}
-                      processingIndex={processingRec}
-                      onAccept={async (idx) => {
-                        const recs = externalRecommendations ?? recommendations;
-                        const rec = recs?.[idx];
-                        setProcessingRec(idx);
-                        try {
-                          await fetch("https://api.parallelos.ai/api/brief/recommendations/accept", {
-                            method: "POST",
-                            credentials: "include",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              recommendation_index: idx,
-                              signature: rec?.signature,
-                            }),
-                          });
-                          if (!externalRecommendations) {
-                            setRecommendations((prev) => prev.filter((_, i) => i !== idx));
-                          }
-                          if (externalReloadCanon) {
-                            await externalReloadCanon();
-                          } else {
-                            await loadBrief();
-                          }
-                        } catch (err) {
-                          console.error("Failed to accept recommendation:", err);
-                        } finally {
-                          setProcessingRec(null);
-                        }
-                      }}
-                      onDismiss={async (idx) => {
-                        const recs = externalRecommendations ?? recommendations;
-                        const rec = recs?.[idx];
-                        setProcessingRec(idx);
-                        try {
-                          await fetch("https://api.parallelos.ai/api/brief/recommendations/dismiss", {
-                            method: "POST",
-                            credentials: "include",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              recommendation_index: idx,
-                              signature: rec?.signature,
-                            }),
-                          });
-                          if (!externalRecommendations) {
-                            setRecommendations((prev) => prev.filter((_, i) => i !== idx));
-                          }
-                          if (externalReloadCanon) {
-                            await externalReloadCanon();
-                          } else {
-                            await loadBrief();
-                          }
-                        } catch (err) {
-                          console.error("Failed to dismiss recommendation:", err);
-                        } finally {
-                          setProcessingRec(null);
-                        }
-                      }}
-                      showEmptyState
-                    />
                     <div className="timeline-hero-header">
                       <h2 className="timeline-hero-title">Timeline</h2>
                       <button
