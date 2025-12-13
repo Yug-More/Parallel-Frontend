@@ -240,7 +240,8 @@ export default function LandingPage() {
         <p className="pricing-note">
           Limited to 10 pilot companies. Regular pricing will be $15k-25k/year.
         </p>
-      </section>
+      </section> 
+      {/* aa */}
 
       {/* REQUEST ACCESS */}
       <section className="section request-access" id="request-access">
