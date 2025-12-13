@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
-import logo from "../assets/parallel-logo.png";
+import logo from "../assets/plogo.png";
 import "./Sidebar.css";
 import { listAllChats, createChat, renameChat, deleteChat } from "../lib/tasksApi";
 import MentionInput from "./common/MentionInput";

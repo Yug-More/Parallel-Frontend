@@ -383,14 +383,14 @@ export default function Dashboard() {
 
   // Rooms are no longer user-facing; skip auto-select by room to avoid 403s
 
-  useEffect(() => {
-    console.log("🔍 [DASHBOARD STATE]", {
-      chatsCount: chats.length,
-      chats: chats,
-      selectedChatId,
-      activeSection
-    });
-  }, [chats, selectedChatId, activeSection]);
+  // useEffect(() => {
+  //   console.log("🔍 [DASHBOARD STATE]", {
+  //     chatsCount: chats.length,
+  //     chats: chats,
+  //     selectedChatId,
+  //     activeSection
+  //   });
+  // }, [chats, selectedChatId, activeSection]);
 
   useEffect(() => {
     if (!user) return;

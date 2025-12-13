@@ -6,6 +6,7 @@ import yugImg from "../assets/yug-parallel.png";
 import seanImg from "../assets/sean-parallel.png";
 import severinImg from "../assets/severin-parallel.png";
 import nayabImg from "../assets/nayab-parallel.png";
+import logoImg from "../assets/plogo.png";
 
 function scrollToSection(id) {
   const el = document.getElementById(id);
@@ -96,7 +97,7 @@ export default function LandingPage() {
       {/* NAVBAR */}
       <header className="navbar">
         <div className="logo">
-          <img src="/parallel-logo.png" className="nav-logo" alt="Parallel Logo" />
+          <img src={logoImg} className="nav-logo" alt="Parallel Logo" />
         </div>
 
         <nav className="nav-links">
