@@ -214,15 +214,6 @@ export default function Dashboard() {
     []
   );
 
-  useEffect(() => {
-    console.log("🔍 [DASHBOARD STATE]", {
-      chatsCount: chats.length,
-      chats: chats,
-      selectedChatId,
-      activeSection
-    });
-  }, [chats, selectedChatId, activeSection]);
-
   const handleRoomClick = (room) => {
     const id = room?.id || room?.chat_id || room?.room_id;
     if (!id) return;
@@ -391,6 +382,15 @@ export default function Dashboard() {
   }, [selectedChatId, loadMessagesForChat]);
 
   // Rooms are no longer user-facing; skip auto-select by room to avoid 403s
+
+  useEffect(() => {
+    console.log("🔍 [DASHBOARD STATE]", {
+      chatsCount: chats.length,
+      chats: chats,
+      selectedChatId,
+      activeSection
+    });
+  }, [chats, selectedChatId, activeSection]);
 
   useEffect(() => {
     if (!user) return;
