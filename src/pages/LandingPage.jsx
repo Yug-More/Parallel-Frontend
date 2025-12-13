@@ -128,6 +128,25 @@ export default function LandingPage() {
             alignment.
           </p>
 
+          <section className="section" id="pricing">
+            <h2>Pilot Pricing</h2>
+            <div className="pricing-simple">
+              <div className="price-card">
+                <h3>Founding Member</h3>
+                <p className="price">$10,000/year</p>
+                <p>10-50 person teams</p>
+                <p>All features included</p>
+                <p className="highlight">Price locked forever</p>
+                <button onClick={() => scrollToSection("request-access")}>
+                  Request Access
+                </button>
+              </div>
+            </div>
+            <p className="pricing-note">
+              Limited to 10 pilot companies. Regular pricing will be $15k-25k/year.
+            </p>
+          </section>
+
           <div className="hero-actions">
             <button className="btn-primary" onClick={() => scrollToSection("request-access")}>
               Request Access
