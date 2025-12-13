@@ -174,7 +174,9 @@ export default function Dashboard() {
 
   const [selectedRoomId, setSelectedRoomId] = useState(null);
   const [roomDrawerOpen, setRoomDrawerOpen] = useState(false);
-  const [selectedChatId, setSelectedChatId] = useState(null);
+
+  const [selectedChatId, setSelectedChatId] = useState(chatId || null);
+
   const [messagesByChat, setMessagesByChat] = useState({});
   const [loadingChat, setLoadingChat] = useState(false);
   const [chatError, setChatError] = useState("");
@@ -313,6 +315,12 @@ export default function Dashboard() {
     const id = setInterval(loadTeam, 10000);
     return () => clearInterval(id);
   }, [user]);
+
+  useEffect(() => {
+    if (chatId && chatId !== selectedChatId) {
+      setSelectedChatId(chatId);
+    }
+  }, [chatId]);
 
   const loadMessagesForChat = useCallback(
     async (chatId) => {
@@ -698,7 +706,6 @@ export default function Dashboard() {
         onToggle={() => setSidebarCollapsed((c) => !c)}
         onLogout={handleLogout}
         currentRoomId={selectedRoomId}
-        onRoomClick={handleRoomClick}
         currentUser={user}
         collapsed={sidebarCollapsed}
         onCollapseToggle={(next) =>
@@ -706,8 +713,9 @@ export default function Dashboard() {
             typeof next === "boolean" ? next : !c
           )
         }
-        chats={allChats}  // ADD THIS
-        openRoomId={selectedChatId}  // ADD THIS
+        openRoomId={selectedChatId}
+        onRoomClick={handleChatSelect}
+        chats={chats}  // ADD THIS LINE
       />
 
       <div

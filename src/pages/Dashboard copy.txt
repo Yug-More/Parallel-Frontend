@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import "./Dashboard.css";
 import Sidebar from "../components/Sidebar";
 import ChatPanel from "../components/ChatPanel";
@@ -7,12 +7,11 @@ import SummaryPanel from "../components/SummaryPanel";
 import TeamPanel from "../components/TeamPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
-import NotificationsPanel from "../components/NotificationsPanel";
-import { fetchTeam, updateInboxTask, getChatMessages } from "../lib/tasksApi";
+import { fetchTeam, updateInboxTask, getChatMessages, createChat, listAllChats } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
 import SettingsPage from "./SettingsPage";
-import RoomDrawer from "../components/RoomDrawer";
+import RightPanelDrawer from "../components/RightPanelDrawer";
 
 // ----- Small helper views -----
 
@@ -154,7 +153,7 @@ export default function Dashboard() {
   const [loadingRoom, setLoadingRoom] = useState(true);
 
   // UI state
-  const [activeTool, setActiveTool] = useState("Team");
+  const [activeTool, setActiveTool] = useState("Intelligence");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
   );
@@ -165,6 +164,7 @@ export default function Dashboard() {
   const [dragging, setDragging] = useState(false);
   const rightCollapseTimer = useRef(null);
   const rightScrollTimer = useRef(null);
+  const messagesEffectInitial = useRef(true);
 
   // Activity / team / inbox
   const [activityLog, setActivityLog] = useState([]);
@@ -175,22 +175,59 @@ export default function Dashboard() {
   const [selectedRoomId, setSelectedRoomId] = useState(null);
   const [roomDrawerOpen, setRoomDrawerOpen] = useState(false);
   const [selectedChatId, setSelectedChatId] = useState(null);
-  const [chatMessages, setChatMessages] = useState([]);
+  const [messagesByChat, setMessagesByChat] = useState({});
   const [loadingChat, setLoadingChat] = useState(false);
   const [chatError, setChatError] = useState("");
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
+  const [rightDrawerTab, setRightDrawerTab] = useState("notifications");
+  const chatsCountRef = useRef(0);
+  const [allChats, setAllChats] = useState([]);
+  const CHAT_STORAGE_KEY = "selectedChatId";
+  const [chats, setChats] = useState([]);
+
+  const { chatId } = useParams();
+  const [openRoomId, setOpenRoomId] = useState(null);
+
+  const createNewChat = useCallback(
+    async (name) => {
+      try {
+        const fallbackName = name && name.trim() ? name.trim() : `Chat ${chatsCountRef.current + 1}`;
+        const newChat = await createChat(fallbackName);
+        const id = newChat.id || newChat.chat_id;
+        if (id) {
+          chatsCountRef.current += 1;
+          setAllChats((prev) => [{ ...newChat, name: fallbackName }, ...prev]);
+          setSelectedChatId(id);
+          setMessagesByChat((prev) => ({ ...prev, [id]: [] }));
+          setActiveTool("Chat");
+          localStorage.setItem(CHAT_STORAGE_KEY, id);
+          navigate(`/app/chat/${id}`);
+        }
+      } catch (err) {
+        console.error("Failed to create chat", err);
+        alert("Failed to create chat. Please try again.");
+      }
+    },
+    []
+  );
 
   const handleRoomClick = (room) => {
-    const id = room?.id || room?.room_id;
+    const id = room?.id || room?.chat_id || room?.room_id;
     if (!id) return;
-    setSelectedRoomId(id);
-    setRoomId(id);
-    setRoomDrawerOpen(true);
+    setSelectedChatId(id);
+    localStorage.setItem(CHAT_STORAGE_KEY, id);
+    setRoomDrawerOpen(false);
+    setActiveTool("Chat");
+    navigate(`/app/chat/${id}`);
   };
 
   const handleChatSelect = (chatId) => {
     setSelectedChatId(chatId);
+    localStorage.setItem(CHAT_STORAGE_KEY, chatId);
     setRoomDrawerOpen(false);
-    setActiveTool("Team"); // keep main content visible
+    setActiveTool("Chat");
+    navigate(`/app/chat/${chatId}`);
   };
 
   useEffect(() => {
@@ -277,47 +314,68 @@ export default function Dashboard() {
     return () => clearInterval(id);
   }, [user]);
 
-  useEffect(() => {
-    console.group("📨 [LOAD MESSAGES] Chat selection changed");
-    console.log("Selected chat ID:", selectedChatId);
-    console.log("Selected room ID:", selectedRoomId);
-
-    if (!selectedChatId) {
-      console.log("No chat selected, clearing messages");
-      console.groupEnd();
-      setChatMessages([]);
-      return;
-    }
-
-    const loadMessages = async () => {
+  const loadMessagesForChat = useCallback(
+    async (chatId) => {
+      if (!chatId) return;
+      console.group("📨 [LOAD MESSAGES] Fetching history");
+      console.log("chatId:", chatId);
+      console.log("Is this initial mount?", messagesEffectInitial.current);
       try {
         setLoadingChat(true);
         setChatError("");
 
         console.log("🔷 Calling getChatMessages...");
-        const data = await getChatMessages(selectedChatId);
+        const data = await getChatMessages(chatId);
 
         console.log("✅ Messages loaded:", data);
-        console.log("Message count:", data?.length || 0);
-        if (data && data.length > 0) {
-          console.log("First message:", data[0]);
-          console.log("Last message:", data[data.length - 1]);
+        // FIX: Backend returns {chat: {...}, messages: [...]}
+        const messages = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.messages)
+          ? data.messages
+          : [];
+        console.log("Message count:", messages.length);
+        if (messages.length > 0) {
+          console.log("First message:", messages[0]);
+          console.log("Last message:", messages[messages.length - 1]);
         }
 
-        setChatMessages(data || []);
+        setMessagesByChat((prev) => ({
+          ...prev,
+          [chatId]: messages,
+        }));
       } catch (err) {
         console.error("❌ Failed to load messages:", err);
         console.error("Error details:", err.message);
         setChatError(`Failed to load messages: ${err.message}`);
-        setChatMessages([]);
+        setMessagesByChat((prev) => ({
+          ...prev,
+          [chatId]: [],
+        }));
       } finally {
         setLoadingChat(false);
+        console.groupEnd();
+        messagesEffectInitial.current = false;
       }
-    };
+    },
+    []
+  );
 
-    loadMessages();
-    console.groupEnd();
-  }, [selectedChatId, selectedRoomId]);
+  useEffect(() => {
+    if (!selectedChatId) {
+      console.group("📨 [LOAD MESSAGES] Effect triggered");
+      console.log("selectedChatId:", selectedChatId);
+      console.log("No chat selected, clearing messages");
+      console.groupEnd();
+      setMessagesByChat({});
+      messagesEffectInitial.current = false;
+      return;
+    }
+
+    loadMessagesForChat(selectedChatId);
+  }, [selectedChatId, loadMessagesForChat]);
+
+  // Rooms are no longer user-facing; skip auto-select by room to avoid 403s
 
   useEffect(() => {
     if (!user) return;
@@ -325,6 +383,8 @@ export default function Dashboard() {
     const label =
       activeTool === "IDE"
         ? "Development"
+        : activeTool === "History"
+        ? "Activity history"
         : activeTool === "Inbox"
         ? "Inbox review"
         : activeTool === "Team"
@@ -343,10 +403,26 @@ export default function Dashboard() {
     };
     setActivityLog((prev) => [entry, ...prev].slice(0, 6));
 
-    const baseMembers = teamMembers.length ? teamMembers : [user];
+    const roomMembers =
+      (Array.isArray(roomData?.members) && roomData.members.length > 0
+        ? roomData.members
+        : teamMembers.length > 0
+        ? teamMembers
+        : [user]
+      ).filter(Boolean);
 
-    const statuses = baseMembers.map((m) => {
-      const isSelf = m.id === user.id;
+    const seen = new Set();
+    const uniqueMembers = [];
+    for (const m of roomMembers) {
+      const key = m.id || m.user_id || m.userId || m.email || m.name;
+      if (key && seen.has(key)) continue;
+      if (key) seen.add(key);
+      uniqueMembers.push(m);
+    }
+
+    const statuses = uniqueMembers.map((m) => {
+      const memberId = m.id || m.user_id || m.userId;
+      const isSelf = memberId && memberId === user.id;
       const displayName = m.name || m.email || "Teammate";
       const primaryRole =
         (Array.isArray(m.roles) && m.roles[0]) || m.role || "Teammate";
@@ -359,74 +435,14 @@ export default function Dashboard() {
     });
 
     setTeamStatuses(statuses);
-  }, [activeTool, user, teamMembers]);
+  }, [activeTool, user, teamMembers, roomData]);
+
+  // Room polling removed to avoid 403 when room is not accessible; chats are roomless in UI
 
   useEffect(() => {
-    if (!roomId) return;
-
-    const fetchRoom = async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/rooms/${roomId}`, {
-          credentials: "include",
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setRoomData(data);
-        }
-      } catch {
-        // ignore transient errors
-      }
-    };
-
-    fetchRoom();
-    const id = setInterval(fetchRoom, 5000);
-    return () => clearInterval(id);
-  }, [roomId]);
-
-  useEffect(() => {
-    if (!user || !user.id) return;
-  
-    const resolveRoom = async () => {
-      try {
-        setLoadingRoom(true);
-        
-        if (selectedRoomId) {
-          const res = await fetch(`${API_BASE_URL}/api/rooms/${selectedRoomId}`, {
-            credentials: "include",
-          });
-          if (res.ok) {
-            const data = await res.json();
-            setRoomId(selectedRoomId);
-            setRoomData(data);
-            setRoomError("");
-          }
-          return;
-        }
-        
-        const res = await fetch(`${API_BASE_URL}/api/rooms/team/team`, {
-          credentials: "include",
-        });
-        if (!res.ok) {
-          const text = await res.text();
-          console.error("Failed to resolve team room", res.status, text);
-          setRoomError("Could not resolve team room.");
-          return;
-        }
-        const data = await res.json();
-        setRoomId(data.room_id);
-        setRoomData(data);
-        setSelectedRoomId(data.room_id);
-        setRoomError("");
-      } catch (err) {
-        console.error("Error resolving room", err);
-        setRoomError("Could not resolve room.");
-      } finally {
-        setLoadingRoom(false);
-      }
-    };
-  
-    resolveRoom();
-  }, [user, selectedRoomId]);
+    // No-op: room resolution disabled
+    setLoadingRoom(false);
+  }, [user]);
 
   const handleLogout = async () => {
     try {
@@ -476,18 +492,26 @@ export default function Dashboard() {
         </div>
       );
 
-    if (activeTool === "Inbox")
+    if (activeTool === "Notifications")
       return (
         <div className="dashboard-right">
-          <InboxView inbox={inbox} onTogglePin={togglePin} />
+          <NotificationsPanel user={user} />
         </div>
       );
 
-    if (activeTool === "IDE") return (
-      <div className="dashboard-right">
-        <IdeView />
-      </div>
-    );
+    if (activeTool === "IDE")
+      return (
+        <div className="dashboard-right">
+          <IdeView />
+        </div>
+      );
+
+    if (activeTool === "History")
+      return (
+        <div className="dashboard-right">
+          <HistoryPanel refreshToken={historyRefreshKey} />
+        </div>
+      );
 
     return (
       <div className="dashboard-right">
@@ -506,14 +530,7 @@ export default function Dashboard() {
   }, [sidebarCollapsed]);
 
   const location = useLocation();
-  const isIntelligence = location.pathname.startsWith("/app/intelligence");
   const isSettings = location.pathname.startsWith("/app/settings");
-
-  useEffect(() => {
-    if (isIntelligence || isSettings) {
-      setActiveTool("");
-    }
-  }, [isIntelligence, isSettings]);
 
   useEffect(() => {
     const move = (e) => {
@@ -543,12 +560,19 @@ export default function Dashboard() {
     };
   }, []);
 
-  const handleNavSelect = (label) => {
+  const handleNavSelect = async (label) => {
+    if (label === "NewChat") {
+      const name = window.prompt("Name your chat", `Chat ${chatsCountRef.current + 1}`) || "";
+      await createNewChat(name);
+      return;
+    }
     setActiveTool(label);
-    if (isIntelligence || isSettings) {
+    if (isSettings) {
       navigate("/app");
     }
   };
+
+  const bumpHistory = () => setHistoryRefreshKey((k) => k + 1);
 
   const containerClass = sidebarCollapsed
     ? "dashboard-container collapsed"
@@ -561,14 +585,71 @@ export default function Dashboard() {
     }`,
   };
 
-  const rightSections = ["Team", "Inbox", "IDE", "Summary"];
+  const currentMessages = selectedChatId
+    ? messagesByChat[selectedChatId] || []
+    : [];
+
+  useEffect(() => {
+    // route-based chat selection
+    const path = location.pathname;
+    const match = path.match(/\/chat\/([^/]+)/);
+    if (match && match[1] !== selectedChatId) {
+      setSelectedChatId(match[1]);
+      localStorage.setItem(CHAT_STORAGE_KEY, match[1]);
+      setActiveTool("Chat");
+    }
+  }, [location.pathname, selectedChatId]);
+
+  useEffect(() => {
+    const fetchChats = async () => {
+      try {
+        const data = await listAllChats();
+        const list = Array.isArray(data) ? data : [];
+        setAllChats(list);
+        chatsCountRef.current = list.length;
+        // If URL has chatId, use that
+        if (chatId && list.some(c => (c.id || c.chat_id) === chatId)) {
+          setSelectedChatId(chatId);
+          localStorage.setItem(CHAT_STORAGE_KEY, chatId);
+        } else if (!selectedChatId && list.length > 0) {
+          const stored = localStorage.getItem(CHAT_STORAGE_KEY);
+          const existsStored = stored && list.some((c) => (c.id || c.chat_id) === stored);
+          const nextId = existsStored ? stored : list[0].id || list[0].chat_id;
+          if (nextId) {
+            setSelectedChatId(nextId);
+            localStorage.setItem(CHAT_STORAGE_KEY, nextId);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch chats list", err);
+      }
+    };
+    fetchChats();
+  }, [chatId, selectedChatId]);
+
+  const handleMessagesUpdate = useCallback(
+    (chatIdFromChild, newMessages) => {
+      const targetId = chatIdFromChild || selectedChatId;
+      if (!targetId) return;
+      console.log("Messages updated:", (newMessages || []).length, "for", targetId);
+      setMessagesByChat((prev) => ({
+        ...prev,
+        [targetId]: newMessages || [],
+      }));
+    },
+    [selectedChatId]
+  );
+
+  const rightSections = ["Summary"];
   const handleRightScroll = (e) => {
-    if (rightCollapsed || isIntelligence || isSettings) return;
+    if (rightCollapsed || isSettings) return;
     if (rightScrollTimer.current) {
       return;
     }
+    if (Math.abs(e.deltaY) < 80) return;
     const dir = e.deltaY > 0 ? 1 : -1;
     const idx = rightSections.indexOf(activeTool);
+    if (idx === -1) return;
     const nextIdx = Math.min(
       rightSections.length - 1,
       Math.max(0, idx + dir)
@@ -620,23 +701,55 @@ export default function Dashboard() {
         onRoomClick={handleRoomClick}
         currentUser={user}
         collapsed={sidebarCollapsed}
-        openRoomId={selectedRoomId}
         onCollapseToggle={(next) =>
           setSidebarCollapsed((c) =>
             typeof next === "boolean" ? next : !c
           )
         }
+        chats={allChats}  // ADD THIS
+        openRoomId={selectedChatId}  // ADD THIS
       />
 
-      <RoomDrawer
-        roomId={selectedRoomId}
-        isOpen={roomDrawerOpen}
-        onClose={() => setRoomDrawerOpen(false)}
-        onChatSelect={handleChatSelect}
-        selectedChatId={selectedChatId}
+      <div
+        style={{
+          position: "fixed",
+          top: "40%",
+          right: 0,
+          zIndex: 1400,
+        }}
+      >
+        <button
+          className="auth-button"
+          style={{
+            padding: "10px 12px",
+            borderTopLeftRadius: "8px",
+            borderBottomLeftRadius: "8px",
+            borderTopRightRadius: 0,
+            borderBottomRightRadius: 0,
+            writingMode: "vertical-rl",
+          }}
+          title="Open panel"
+          onClick={() => setRightDrawerOpen(true)}
+        >
+          Panel
+        </button>
+      </div>
+
+      <RightPanelDrawer
+        isOpen={rightDrawerOpen}
+        onClose={() => setRightDrawerOpen(false)}
+        initialTab={rightDrawerTab}
       />
 
-      {isIntelligence ? (
+      {isSettings ? (
+        <div style={{ gridColumn: "span 2", width: "100%", padding: 12 }}>
+          <SettingsPage />
+        </div>
+      ) : activeTool === "Manager" ? (
+        <div style={{ gridColumn: "span 2", width: "100%" }}>
+          <Manager currentUser={user} />
+        </div>
+      ) : activeTool === "Intelligence" ? (
         <div
           style={{
             gridColumn: "span 2",
@@ -646,15 +759,7 @@ export default function Dashboard() {
             maxHeight: "100vh",
           }}
         >
-          <Intelligence />
-        </div>
-      ) : isSettings ? (
-        <div style={{ gridColumn: "span 2", width: "100%", padding: 12 }}>
-          <SettingsPage />
-        </div>
-      ) : activeTool === "Manager" ? (
-        <div style={{ gridColumn: "span 2", width: "100%" }}>
-          <Manager currentUser={user} />
+          <Intelligence onHistoryChange={bumpHistory} />
         </div>
       ) : (
         <>
@@ -701,11 +806,8 @@ export default function Dashboard() {
                 user={user}
                 roomId={selectedRoomId || roomId}
                 chatId={selectedChatId}
-                initialMessages={chatMessages}
-                onMessagesUpdate={(newMessages) => {
-                  console.log("Messages updated:", newMessages.length);
-                  setChatMessages(newMessages);
-                }}
+                initialMessages={currentMessages}
+                onMessagesUpdate={handleMessagesUpdate}
               />
             </div>
             {loadingChat && (
@@ -714,7 +816,7 @@ export default function Dashboard() {
               </div>
             )}
             {!loadingChat &&
-              chatMessages.length === 0 &&
+              currentMessages.length === 0 &&
               selectedChatId &&
               !chatError && (
                 <div
@@ -728,7 +830,7 @@ export default function Dashboard() {
                 </div>
               )}
           </div>
-          {!isIntelligence && !isSettings && (
+          {!isSettings && (
             <div
               className={`dashboard-right-wrapper ${
                 rightCollapsed ? "collapsed" : ""
