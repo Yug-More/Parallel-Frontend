@@ -191,6 +191,24 @@ export default function Dashboard() {
   const [chats, setChats] = useState([]);
   const [openRoomId, setOpenRoomId] = useState(null);
 
+  useEffect(() => {
+    console.log("🔍 [DASHBOARD STATE]", {
+      chatsCount: chats.length,
+      chats: chats,
+      selectedChatId,
+      activeTool  // ← Changed from activeSection
+    });
+  }, [chats, selectedChatId, activeTool]);
+
+  // Add this after const [chats, setChats] = useState([]);
+  useEffect(() => {
+    console.log("🔍 [CHATS STATE CHANGED]", {
+      count: chats.length,
+      firstChat: chats[0],
+      allChatIds: chats.map(c => c.id || c.chat_id)
+    });
+  }, [chats]);
+
   const createNewChat = useCallback(
     async (name) => {
       try {

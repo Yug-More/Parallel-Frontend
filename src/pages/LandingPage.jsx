@@ -6,7 +6,7 @@ import yugImg from "../assets/yug-parallel.png";
 import seanImg from "../assets/sean-parallel.png";
 import severinImg from "../assets/severin-parallel.png";
 import nayabImg from "../assets/nayab-parallel.png";
-import logoImg from "../assets/plogo.png";
+import logoImg from "../assets/parallel-logo.png";
 
 function scrollToSection(id) {
   const el = document.getElementById(id);
