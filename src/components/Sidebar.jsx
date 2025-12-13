@@ -18,6 +18,9 @@ export default function Sidebar({
   onCollapseToggle = () => {},
   openRoomId = null,
   chats = [], // ADD THIS
+  onChatCreate = () => {},  // ADD THIS
+  onChatRename = () => {},  // ADD THIS
+  onChatDelete = () => {},  // ADD THIS
 }) {
   const isPlatformAdmin = currentUser?.is_platform_admin === true;
   const navItems = [
@@ -39,14 +42,11 @@ export default function Sidebar({
 
     try {
       const newChat = await createChat(newRoomName);
-      setChats((prev) => [newChat, ...prev]);
       setNewRoomName("");
       setCreatingRoom(false);
-      onRoomClick({
-        id: newChat.id || newChat.chat_id,
-        name: newChat.name || "New Chat",
-        room_id: newChat.room_id,
-      });
+      
+      // Use the new handler
+      onChatCreate(newChat);  // CHANGED
     } catch (err) {
       console.error("Failed to create chat:", err);
       alert("Failed to create chat. Please try again.");
@@ -249,13 +249,7 @@ export default function Sidebar({
                       if (name && name.trim()) {
                         renameChat(chat.id || chat.chat_id, name.trim())
                           .then((updated) => {
-                            setChats((prev) =>
-                              prev.map((c) =>
-                                (c.id || c.chat_id) === (chat.id || chat.chat_id)
-                                  ? { ...c, ...updated, name: updated?.name || name.trim() }
-                                  : c
-                              )
-                            );
+                            onChatRename(chat.id || chat.chat_id, name.trim());  // CHANGED
                           })
                           .catch(() => alert("Rename failed"));
                       }
@@ -272,9 +266,7 @@ export default function Sidebar({
                       if (!window.confirm("Delete this chat?")) return;
                       deleteChat(chat.id || chat.chat_id)
                         .then(() => {
-                          setChats((prev) =>
-                            prev.filter((c) => (c.id || c.chat_id) !== (chat.id || chat.chat_id))
-                          );
+                          onChatDelete(chat.id || chat.chat_id);  // CHANGED
                         })
                         .catch(() => alert("Delete failed"));
                     }}

@@ -242,6 +242,14 @@ export default function Dashboard() {
     navigate(`/app/chat/${id}`);
   };
 
+  const handleChatCreate = async (chatData) => {
+    // Add new chat to the list
+    setChats((prev) => [chatData, ...prev]);
+    
+    // Then select it
+    handleChatSelect(chatData);
+  };
+
   const handleChatSelect = (chat) => {
     const id = chat.id || chat.chat_id;
     setSelectedChatId(id);
@@ -722,6 +730,22 @@ export default function Dashboard() {
     }, 300);
   };
 
+  const handleChatRename = (chatId, newName) => {
+    setChats((prev) =>
+      prev.map((c) =>
+        (c.id || c.chat_id) === chatId
+          ? { ...c, name: newName }
+          : c
+      )
+    );
+  };
+  
+  const handleChatDelete = (chatId) => {
+    setChats((prev) =>
+      prev.filter((c) => (c.id || c.chat_id) !== chatId)
+    );
+  };
+
   if (loadingUser) {
     return <div className="dashboard-loading">Loading your workspace…</div>;
   }
@@ -768,6 +792,9 @@ export default function Dashboard() {
         openRoomId={selectedChatId}
         onRoomClick={handleChatSelect}
         chats={chats}  // ADD THIS LINE
+        onChatCreate={handleChatCreate}  // ADD THIS
+        onChatRename={handleChatRename}  // ADD
+        onChatDelete={handleChatDelete}  // ADD
       />
 
       <div
