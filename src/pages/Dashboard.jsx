@@ -5,6 +5,8 @@ import Sidebar from "../components/Sidebar";
 import ChatPanel from "../components/ChatPanel";
 import SummaryPanel from "../components/SummaryPanel";
 import TeamPanel from "../components/TeamPanel";
+import NotificationsPanel from "../components/NotificationsPanel";
+import HistoryPanel from "../components/history/HistoryPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
 import { fetchTeam, updateInboxTask, getChatMessages, createChat, listAllChats } from "../lib/tasksApi";
@@ -160,6 +162,7 @@ export default function Dashboard() {
   const [rightRatio, setRightRatio] = useState(0.35); // fraction for right panel
   const [lastRightRatio, setLastRightRatio] = useState(0.35);
   const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [rightSidebarView, setRightSidebarView] = useState("summary");
   const containerRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const rightCollapseTimer = useRef(null);
@@ -556,14 +559,6 @@ export default function Dashboard() {
       return (
         <div className="dashboard-right">
           <TeamView user={user} statuses={teamStatuses} liveLog={liveLog} />
-          <NotificationsPanel user={user} />
-        </div>
-      );
-
-    if (activeTool === "Notifications")
-      return (
-        <div className="dashboard-right">
-          <NotificationsPanel user={user} />
         </div>
       );
 
@@ -574,21 +569,20 @@ export default function Dashboard() {
         </div>
       );
 
-    if (activeTool === "History")
-      return (
-        <div className="dashboard-right">
-          <HistoryPanel refreshToken={historyRefreshKey} />
-        </div>
-      );
-
     return (
       <div className="dashboard-right">
-        <SummaryPanel
-          user={user}
-          activeTool={activeTool}
-          activityLog={activityLog}
-          roomData={roomData}
-        />
+        {rightSidebarView === "summary" && (
+          <SummaryPanel
+            user={user}
+            activeTool={activeTool}
+            activityLog={activityLog}
+            roomData={roomData}
+          />
+        )}
+        {rightSidebarView === "notifications" && <NotificationsPanel user={user} />}
+        {rightSidebarView === "history" && (
+          <HistoryPanel refreshToken={historyRefreshKey} />
+        )}
       </div>
     );
   };
@@ -708,7 +702,7 @@ export default function Dashboard() {
     [selectedChatId]
   );
 
-  const rightSections = ["Summary"];
+  const rightSections = ["summary", "notifications", "history"];
   const handleRightScroll = (e) => {
     if (rightCollapsed || isSettings) return;
     if (rightScrollTimer.current) {
@@ -716,14 +710,14 @@ export default function Dashboard() {
     }
     if (Math.abs(e.deltaY) < 80) return;
     const dir = e.deltaY > 0 ? 1 : -1;
-    const idx = rightSections.indexOf(activeTool);
+    const idx = rightSections.indexOf(rightSidebarView);
     if (idx === -1) return;
     const nextIdx = Math.min(
       rightSections.length - 1,
       Math.max(0, idx + dir)
     );
     if (nextIdx !== idx) {
-      setActiveTool(rightSections[nextIdx]);
+      setRightSidebarView(rightSections[nextIdx]);
     }
     rightScrollTimer.current = setTimeout(() => {
       rightScrollTimer.current = null;
