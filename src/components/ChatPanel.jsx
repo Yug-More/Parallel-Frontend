@@ -53,7 +53,7 @@ export default function ChatPanel({
       console.log(`[ChatPanel] Loading messages for chat ${chatId}`);
       
       try {
-        const res = await fetch(`/api/chats/${chatId}/messages`, {
+        const res = await fetch(`${API_BASE_URL}/api/chats/${chatId}/messages`, {
           credentials: 'include',
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
@@ -220,7 +220,11 @@ export default function ChatPanel({
           // Backend format: Check if sender_id matches user's agent
           const senderId = m.sender_id || '';
           if (senderId) {
-            const matches = senderId === `agent:${agentId}` || senderId === agentId || senderId === 'system';
+            const matches =
+              senderId === `agent:${agentId}` ||
+              senderId === agentId ||
+              senderId === "system" ||
+              senderId === "assistant";
             console.log(`[ChatPanel] Assistant msg (backend): sender_id=${senderId}, agentId=${agentId}, match=${matches}`);
             return matches;
           }
