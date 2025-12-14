@@ -120,7 +120,7 @@ export default function ChatPanel({
         const count = data?.team_updates || 0;
         setTeamUpdatesCount(count);
       } catch (err) {
-        // silently fails
+        // silently fail
       }
     };
     fetchUnread();
