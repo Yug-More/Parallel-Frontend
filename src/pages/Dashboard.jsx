@@ -13,7 +13,6 @@ import { fetchTeam, updateInboxTask, getChatMessages, createChat, listAllChats }
 import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
 import SettingsPage from "./SettingsPage";
-import RightPanelDrawer from "../components/RightPanelDrawer";
 
 // ----- Small helper views -----
 
@@ -186,8 +185,6 @@ export default function Dashboard() {
   const [loadingChat, setLoadingChat] = useState(false);
   const [chatError, setChatError] = useState("");
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
-  const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
-  const [rightDrawerTab, setRightDrawerTab] = useState("notifications");
   const chatsCountRef = useRef(0);
   const [allChats, setAllChats] = useState([]);
   const CHAT_STORAGE_KEY = "selectedChatId";
@@ -705,9 +702,6 @@ export default function Dashboard() {
   const rightSections = ["summary", "notifications", "history"];
   const handleRightScroll = (e) => {
     if (rightCollapsed || isSettings) return;
-    if (rightSidebarView === "history" && e.target.closest(".history-panel")) {
-      return; // allow native scroll inside history
-    }
     if (rightScrollTimer.current) {
       return;
     }
@@ -792,37 +786,6 @@ export default function Dashboard() {
         onChatCreate={handleChatCreate}  // ADD THIS
         onChatRename={handleChatRename}  // ADD
         onChatDelete={handleChatDelete}  // ADD
-      />
-
-      <div
-        style={{
-          position: "fixed",
-          top: "40%",
-          right: 0,
-          zIndex: 1400,
-        }}
-      >
-        <button
-          className="auth-button"
-          style={{
-            padding: "10px 12px",
-            borderTopLeftRadius: "8px",
-            borderBottomLeftRadius: "8px",
-            borderTopRightRadius: 0,
-            borderBottomRightRadius: 0,
-            writingMode: "vertical-rl",
-          }}
-          title="Open panel"
-          onClick={() => setRightDrawerOpen(true)}
-        >
-          Panel
-        </button>
-      </div>
-
-      <RightPanelDrawer
-        isOpen={rightDrawerOpen}
-        onClose={() => setRightDrawerOpen(false)}
-        initialTab={rightDrawerTab}
       />
 
       {isSettings ? (

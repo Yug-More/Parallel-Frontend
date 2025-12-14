@@ -22,10 +22,35 @@
   color: #6b7280;
 }
 
+.history-scroll-shell {
+  flex: 1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 8px;
+  padding: 0 8px 12px;
+}
+
+.history-scroll-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 6px;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+}
+
+.history-scroll-btn:hover {
+  box-shadow: var(--shadow-strong);
+}
+
 .history-list {
   flex: 1;
-  overflow-y: auto;
-  padding: 16px;
+  overflow: hidden;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--code-bg);
+  position: relative;
 }
 
 .history-item {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./HistoryPanel.css";
 import { fetchBriefHistory } from "../../lib/tasksApi";
 
@@ -6,6 +6,7 @@ export default function HistoryPanel({ refreshToken = 0 }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const listRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,6 +56,11 @@ export default function HistoryPanel({ refreshToken = 0 }) {
     );
   };
 
+  const scrollList = (delta) => {
+    if (!listRef.current) return;
+    listRef.current.scrollBy({ top: delta, behavior: "smooth" });
+  };
+
   return (
     <div className="history-panel">
       <div className="panel-header">
@@ -67,15 +73,26 @@ export default function HistoryPanel({ refreshToken = 0 }) {
       ) : error ? (
         <div className="panel-loading">{error}</div>
       ) : (
-        <div className="history-list">
-          {items.length === 0 ? (
-            <div className="empty-state">
-              <p>No activity yet</p>
-              <p className="empty-subtitle">Completed and deleted items will appear here</p>
-            </div>
-          ) : (
-            items.map(renderItem)
-          )}
+        <div className="history-scroll-shell">
+          <button className="history-scroll-btn" onClick={() => scrollList(-200)} aria-label="Scroll up">
+            ↑
+          </button>
+          <div
+            className="history-list"
+            ref={listRef}
+          >
+            {items.length === 0 ? (
+              <div className="empty-state">
+                <p>No activity yet</p>
+                <p className="empty-subtitle">Completed and deleted items will appear here</p>
+              </div>
+            ) : (
+              items.map(renderItem)
+            )}
+          </div>
+          <button className="history-scroll-btn" onClick={() => scrollList(200)} aria-label="Scroll down">
+            ↓
+          </button>
         </div>
       )}
     </div>
