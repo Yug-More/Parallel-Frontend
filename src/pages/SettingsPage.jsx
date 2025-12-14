@@ -43,9 +43,11 @@ export default function SettingsPage() {
         });
         if (!res.ok) throw new Error("Not authenticated");
         const data = await res.json();
+        console.log("[Settings] /api/me response", data);
         setMe(data);
 
         const intervalPref = data?.preferences?.canon_refresh_interval_minutes;
+        console.log("[Settings] interval pref", intervalPref);
         setCanonInterval(
           typeof intervalPref === "number" && intervalPref > 0
             ? intervalPref
@@ -134,6 +136,7 @@ export default function SettingsPage() {
     setSavingCanon(true);
     setCanonToast("");
     setCanonError("");
+    console.log("[Settings] Saving canon interval", canonInterval);
     try {
       const res = await fetch(`${API_BASE_URL}/api/settings/canon-refresh`, {
         method: "POST",
@@ -148,6 +151,7 @@ export default function SettingsPage() {
         throw new Error(message);
       }
 
+      console.log("[Settings] Save success, updating local state");
       setCanonToast("Auto-refresh settings saved");
       setMe((prev) =>
         prev
