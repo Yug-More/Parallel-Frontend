@@ -56,7 +56,7 @@ export default function Sidebar({
   useEffect(() => {
     const fetchUnread = async () => {
       try {
-        const res = await fetch("/api/notifications/unread-count", {
+        const res = await fetch(`${API_BASE_URL}/api/notifications/unread-count`, {
           credentials: "include",
           headers: { Authorization: `Bearer ${localStorage.getItem("token") || ""}` },
         });

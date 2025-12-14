@@ -8,6 +8,7 @@ import Timeline from "../components/brief/Timeline";
 import DebugContextModal from "../components/brief/DebugContextModal";
 import CompletedSidebar from "../components/brief/CompletedSidebar";
 import OrgBrief from "../components/brief/OrgBrief";
+import OutboundBrief from "../components/brief/OutboundBrief";
 
 const tabs = [
   { id: "personal", label: "Personal" },
@@ -516,14 +517,14 @@ export default function DailyBrief({
                     )}
                     <div className="timeline-hero-header">
                       <h2 className="timeline-hero-title">Timeline</h2>
-                      <button
+                      {/* <button
                         className="ai-handled"
                         onClick={() => {}}
                         type="button"
                         title="AI handled count (coming soon)"
                       >
                         🤖 AI handled 0 tasks today
-                      </button>
+                      </button> */}
                     </div>
                     <Timeline
                       items={heroTimeline}
