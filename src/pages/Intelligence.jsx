@@ -286,17 +286,6 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         </div>
 
         <div className="brief-panel">
-          <div style={{ display: "flex", justifyContent: "flex-end", padding: "8px 12px" }}>
-            <button
-              className="auth-button"
-              style={{ width: "auto", padding: "8px 12px" }}
-              onClick={handleRefresh}
-              disabled={refreshing}
-              title="Force regenerate brief"
-            >
-              {refreshing ? "Refreshing…" : "Refresh"}
-            </button>
-          </div>
           <DailyBrief
             onHistoryChange={onHistoryChange}
             externalPersonalData={

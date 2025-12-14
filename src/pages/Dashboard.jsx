@@ -705,6 +705,9 @@ export default function Dashboard() {
   const rightSections = ["summary", "notifications", "history"];
   const handleRightScroll = (e) => {
     if (rightCollapsed || isSettings) return;
+    if (rightSidebarView === "history" && e.target.closest(".history-panel")) {
+      return; // allow native scroll inside history
+    }
     if (rightScrollTimer.current) {
       return;
     }

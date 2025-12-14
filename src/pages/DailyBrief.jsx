@@ -7,6 +7,7 @@ import { getIntegrationsStatus } from "../lib/tasksApi";
 import Timeline from "../components/brief/Timeline";
 import DebugContextModal from "../components/brief/DebugContextModal";
 import CompletedSidebar from "../components/brief/CompletedSidebar";
+import OrgBrief from "../components/brief/OrgBrief";
 
 const tabs = [
   { id: "personal", label: "Personal" },
