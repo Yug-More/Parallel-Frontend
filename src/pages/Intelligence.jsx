@@ -111,7 +111,6 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
 
   useEffect(() => {
     loadCanon();
-    checkOnboardingStatus();
   }, []);
 
   const handleRefresh = async () => {

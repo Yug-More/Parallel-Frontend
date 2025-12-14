@@ -36,6 +36,7 @@ export default function Sidebar({
   const [loading, setLoading] = useState(false);
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [newRoomName, setNewRoomName] = useState("");
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   const handleCreateRoom = async (e) => {
     e.preventDefault();
