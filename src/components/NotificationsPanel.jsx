@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { API_BASE_URL } from "../config";
 
 export default function NotificationsPanel() {
   const [notifications, setNotifications] = useState([]);
@@ -13,7 +14,7 @@ export default function NotificationsPanel() {
 
   const fetchNotifications = async () => {
     try {
-      const res = await fetch("/api/notifications?limit=50", {
+      const res = await fetch(`${API_BASE_URL}/api/notifications?limit=50`, {
         credentials: "include",
         headers: {
           Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
@@ -31,7 +32,7 @@ export default function NotificationsPanel() {
 
   const markAsRead = async (id) => {
     try {
-      await fetch(`/api/notifications/${id}/mark-read`, {
+      await fetch(`${API_BASE_URL}/api/notifications/${id}/mark-read`, {
         method: "POST",
         credentials: "include",
         headers: {

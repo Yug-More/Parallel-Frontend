@@ -3,68 +3,13 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import "./Dashboard.css";
 import Sidebar from "../components/Sidebar";
 import ChatPanel from "../components/ChatPanel";
-import SummaryPanel from "../components/SummaryPanel";
-import TeamPanel from "../components/TeamPanel";
-import NotificationsPanel from "../components/NotificationsPanel";
-import HistoryPanel from "../components/history/HistoryPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
 import { fetchTeam, updateInboxTask, getChatMessages, createChat, listAllChats } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
 import SettingsPage from "./SettingsPage";
-
-// ----- Small helper views -----
-
-function TeamView({ user, statuses, liveLog }) {
-  const summarize = (text) => { // a
-    if (!text) return "thinking…";
-    const cleaned = text.replace(/\s+/g, " ").trim();
-    if (cleaned.length <= 100) return cleaned;
-    return cleaned.slice(0, 97) + "…";
-  };
-
-  return (
-    <div className="chat-wrapper glass">
-      <div className="panel-head">
-        <div>
-          <p className="eyebrow">Live work</p>
-          <h2>Team activity</h2>
-        </div>
-      </div>
-
-      {/* chips */}
-      <TeamPanel user={user} statuses={statuses} />
-
-      {/* small hint */}
-      <p className="subhead">Updates stream here when Team is selected.</p>
-
-      {/* NEW: live log */}
-      <div className="team-live-log">
-        <div className="team-live-log-header">
-          <p className="eyebrow">Live log</p>
-        </div>
-
-        {(!liveLog || liveLog.length === 0) && (
-          <p className="subhead">No recent teammate messages yet.</p>
-        )}
-
-        {liveLog && liveLog.length > 0 && (
-          <ul className="team-live-log-list">
-            {liveLog.map((entry) => (
-              <li key={entry.id} className="team-live-log-row">
-                <span className="team-live-log-name">{entry.name}</span>
-                <span className="team-live-log-text">
-                  is working on: {summarize(entry.content)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
-}
+import RightSidebarPanel from "../components/RightSidebarPanel";
 
 function InboxView({ inbox, onTogglePin }) {
   return (
@@ -167,6 +112,9 @@ export default function Dashboard() {
   const rightCollapseTimer = useRef(null);
   const rightScrollTimer = useRef(null);
   const messagesEffectInitial = useRef(true);
+  const handleAutoRefreshHistory = useCallback(() => {
+    setHistoryRefreshKey((k) => k + 1);
+  }, []);
 
   // Activity / team / inbox
   const [activityLog, setActivityLog] = useState([]);
@@ -549,41 +497,6 @@ export default function Dashboard() {
     }
   };
 
-  const renderRight = () => {
-    if (activeTool === "Manager") return <Manager currentUser={user} />;
-
-    if (activeTool === "Team")
-      return (
-        <div className="dashboard-right">
-          <TeamView user={user} statuses={teamStatuses} liveLog={liveLog} />
-        </div>
-      );
-
-    if (activeTool === "IDE")
-      return (
-        <div className="dashboard-right">
-          <IdeView />
-        </div>
-      );
-
-    return (
-      <div className="dashboard-right">
-        {rightSidebarView === "summary" && (
-          <SummaryPanel
-            user={user}
-            activeTool={activeTool}
-            activityLog={activityLog}
-            roomData={roomData}
-          />
-        )}
-        {rightSidebarView === "notifications" && <NotificationsPanel user={user} />}
-        {rightSidebarView === "history" && (
-          <HistoryPanel refreshToken={historyRefreshKey} />
-        )}
-      </div>
-    );
-  };
-
   useEffect(() => {
     localStorage.setItem("sidebarCollapsed", JSON.stringify(sidebarCollapsed));
   }, [sidebarCollapsed]);
@@ -924,7 +837,18 @@ export default function Dashboard() {
                     onMouseDown={() => setDragging(true)}
                     title="Drag to resize"
                   />
-                  {renderRight()}
+                  <RightSidebarPanel
+                    activeTool={activeTool}
+                    rightSidebarView={rightSidebarView}
+                    onRightSidebarViewChange={setRightSidebarView}
+                    user={user}
+                    teamStatuses={teamStatuses}
+                    liveLog={liveLog}
+                    activityLog={activityLog}
+                    roomData={roomData}
+                    historyRefreshKey={historyRefreshKey}
+                    onAutoRefreshHistory={handleAutoRefreshHistory}
+                  />
                 </>
               )}
             </div>
