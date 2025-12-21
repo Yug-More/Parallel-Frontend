@@ -323,10 +323,17 @@ export default function ChatPanel({
       }
 
       const data = await res.json();
-      
+
       // Backend returns full conversation including user message + assistant response
       // We've already added user message optimistically, so just add assistant response
-      const serverMessages = (data.messages || []).filter(m => m.role === 'assistant');
+      const responseMessages = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.messages)
+        ? data.messages
+        : [];
+      const serverMessages = responseMessages.filter(
+        (m) => m.role === "assistant"
+      );
       
       if (serverMessages.length > 0) {
         const lastAssistant = serverMessages[serverMessages.length - 1];

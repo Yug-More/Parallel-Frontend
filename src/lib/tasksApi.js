@@ -15,8 +15,12 @@ async function j(path, opts = {}) {
 
   if (!res.ok) {
     const errorText = await res.text().catch(() => res.statusText);
-    console.error(`[API] Error response: ${errorText}`);
-    throw new Error(`${res.status}: ${errorText}`);
+    console.error(`[API] Error response (${res.status}): ${errorText}`);
+    const error = new Error(`${res.status}: ${errorText}`);
+    error.status = res.status;
+    error.body = errorText;
+    error.url = url;
+    throw error;
   }
 
   if (res.status === 204) {
@@ -27,6 +31,24 @@ async function j(path, opts = {}) {
   const data = await res.json();
   console.log("[API] Response data:", data);
   return data;
+}
+
+function normalizeChat(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const chatId = raw.chat_id || raw.id || raw.chatId || raw.uuid;
+  return {
+    ...raw,
+    id: chatId || raw.id || raw.chat_id,
+    chat_id: chatId || raw.chat_id || raw.id,
+    name: raw.name || raw.chat_name || raw.title || "Chat",
+    room_id: raw.room_id || raw.roomId || raw.room,
+    last_message_at:
+      raw.last_message_at ||
+      raw.lastMessageAt ||
+      raw.updated_at ||
+      raw.updatedAt ||
+      raw.last_message,
+  };
 }
 
 // ---- Team ----
@@ -149,11 +171,18 @@ export async function listAllChats() {
     console.log("📡 [listAllChats] Calling /chats endpoint...");
     const data = await j(`/chats`);
     console.log("📡 [listAllChats] Raw response:", data);
-    
-    // Handle both {"chats": [...]} AND bare array
-    const chats = Array.isArray(data) ? data : (data?.chats || []);
-    console.log("📡 [listAllChats] Final chats:", chats);
-    return chats;
+
+    // Handle {"chats": [...]}, {"items": [...]}, and bare array
+    const rawList = Array.isArray(data)
+      ? data
+      : Array.isArray(data?.chats)
+      ? data.chats
+      : Array.isArray(data?.items)
+      ? data.items
+      : [];
+    const normalized = rawList.map(normalizeChat).filter(Boolean);
+    console.log("📡 [listAllChats] Final chats:", normalized);
+    return normalized;
   } catch (err) {
     console.error("❌ [listAllChats] Error:", err);
     throw err;
@@ -167,9 +196,14 @@ export async function createChat(chatName) {
       method: "POST",
       body: JSON.stringify({ name: chatName }),
     });
-    return data;
+    return normalizeChat(data) || data;
   } catch (err) {
-    console.error("Failed to create chat:", err);
+    console.error("Failed to create chat:", {
+      status: err?.status,
+      body: err?.body,
+      message: err?.message,
+      url: err?.url,
+    });
     throw err;
   }
 }
@@ -342,8 +376,15 @@ export async function getChatMessages(chatId) {
   console.log("[API] getChatMessages:", chatId);
   try {
     const data = await j(`/chats/${chatId}/messages`);
-    console.log("[API] getChatMessages response:", data);
-    return data;
+    const messages = Array.isArray(data)
+      ? data
+      : Array.isArray(data?.messages)
+      ? data.messages
+      : [];
+    console.log("[API] getChatMessages response:", {
+      count: messages.length,
+    });
+    return messages;
   } catch (err) {
     console.error("[API] getChatMessages failed:", err);
     throw err;

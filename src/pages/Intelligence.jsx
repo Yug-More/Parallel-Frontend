@@ -41,12 +41,26 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   useEffect(() => {
     const fetchPersonalAssistantChat = async () => {
       try {
-        const response = await fetch("https://api.parallelos.ai/api/assistant/chat", {
+        const response = await fetch(`${API_BASE_URL}/api/assistant/chat`, {
           credentials: "include",
         });
-        const data = await response.json();
-        setPersonalRoomId(data.room_id);
-        setPersonalChatId(data.chat_id);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          console.error("[PA] Failed to fetch assistant chat", {
+            status: response.status,
+            body: data,
+          });
+          return;
+        }
+        const chatId = data?.chat_id || data?.id || data?.chatId;
+        const roomId = data?.room_id || data?.roomId;
+        console.log("[PA] Assistant chat loaded", {
+          chatId,
+          roomId,
+          isPersonal: data?.is_personal,
+        });
+        setPersonalRoomId(roomId || null);
+        setPersonalChatId(chatId || null);
       } catch (err) {
         console.error("Failed to fetch personal assistant chat:", err);
       } finally {
@@ -137,11 +151,25 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     if (!personalChatId) return;
     try {
       const res = await fetch(
-        `https://api.parallelos.ai/api/chats/${personalChatId}/messages`,
+        `${API_BASE_URL}/api/chats/${personalChatId}/messages`,
         { credentials: "include" }
       );
-      const data = await res.json();
-      const normalizedMsgs = Array.isArray(data.messages) ? data.messages : [];
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        console.error("[PA] Failed to load assistant messages", {
+          status: res.status,
+          body: data,
+        });
+        return;
+      }
+      const normalizedMsgs = Array.isArray(data)
+        ? data
+        : Array.isArray(data.messages)
+        ? data.messages
+        : [];
+      console.log("[PA] Assistant messages loaded", {
+        count: normalizedMsgs.length,
+      });
       setMessagesByChat((prev) => ({
         ...prev,
         [personalChatId]: normalizedMsgs,
