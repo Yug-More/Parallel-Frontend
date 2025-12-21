@@ -24,10 +24,13 @@ export default function ChatPanel({
   const [typing, setTyping] = useState(false);
   const [status, setStatus] = useState("");
   const [roomError, setRoomError] = useState("");
-  const [agentId, setAgentId] = useState(null);
+  const [_agentId, setAgentId] = useState(null);
   const [teamUpdatesCount, setTeamUpdatesCount] = useState(0);
   const [teamSummary, setTeamSummary] = useState(null);
   const [showTeamSummary, setShowTeamSummary] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [uploadPreviews, setUploadPreviews] = useState([]);
+  const fileInputRef = useRef(null);
   const lastChatIdRef = useRef(null);
   const messagesInitialized = useRef(false);
 
@@ -37,12 +40,16 @@ export default function ChatPanel({
         const nextValue = typeof updater === "function" ? updater(prev) : updater;
         const next = nextValue ?? [];
         if (notify && typeof onMessagesUpdate === "function") {
-          onMessagesUpdate(next);
+          if (onMessagesUpdate.length >= 2) {
+            onMessagesUpdate(chatId, next);
+          } else {
+            onMessagesUpdate(next);
+          }
         }
         return next;
       });
     },
-    [onMessagesUpdate]
+    [chatId, onMessagesUpdate]
   );
 
   // Fetch user's agent ID on mount
@@ -202,8 +209,43 @@ export default function ChatPanel({
     );
   }
 
+  const handleFileSelect = (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    setSelectedFiles(files);
+
+    const previews = [];
+    files.forEach((file) => {
+      if (file.type.startsWith("image/")) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          previews.push({
+            type: "image",
+            url: event.target?.result,
+            name: file.name,
+          });
+          setUploadPreviews([...previews]);
+        };
+        reader.readAsDataURL(file);
+      } else {
+        previews.push({
+          type: "file",
+          name: file.name,
+          size: `${(file.size / 1024).toFixed(1)} KB`,
+        });
+        setUploadPreviews([...previews]);
+      }
+    });
+  };
+
+  const removeFile = (index) => {
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+    setUploadPreviews((prev) => prev.filter((_, i) => i !== index));
+  };
+
   async function send() {
-    if (!input.trim()) return;
+    if (!input.trim() && selectedFiles.length === 0) return;
 
     if (!chatId && !roomId) {
       setRoomError("No chat is available yet. Try again in a moment.");
@@ -213,14 +255,22 @@ export default function ChatPanel({
 
     const userMessage = {
       sender: "user",
-      text: input,
+      text:
+        input ||
+        (selectedFiles.length > 0
+          ? `[Uploaded ${selectedFiles.length} file(s)]`
+          : ""),
       role: "user",
       user_id: user.id,
       sender_id: `user:${user.id}`,
     };
     
     setMessagesAndNotify((prev) => [...prev, userMessage]);
+    const currentInput = input;
+    const currentFiles = selectedFiles;
     setInput("");
+    setSelectedFiles([]);
+    setUploadPreviews([]);
     setTyping(true);
 
     try {
@@ -228,19 +278,41 @@ export default function ChatPanel({
       const target = chatId
         ? `${API_BASE_URL}/api/chats/${chatId}/ask`
         : `${API_BASE_URL}/api/rooms/${roomId}/ask`;
+      let body;
+      let headers = {};
 
-      const res = await fetch(target, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
+      if (currentFiles.length > 0) {
+        const formData = new FormData();
+        formData.append("content", currentInput);
+        formData.append("user_id", user.id);
+        formData.append("user_name", user.name);
+        formData.append("mode", "team");
+        if (chatId) formData.append("chat_id", chatId);
+        if (roomId) formData.append("room_id", roomId);
+
+        currentFiles.forEach((file, index) => {
+          formData.append(`file_${index}`, file);
+        });
+        formData.append("file_count", currentFiles.length.toString());
+
+        body = formData;
+      } else {
+        headers = { "Content-Type": "application/json" };
+        body = JSON.stringify({
           user_id: user.id,
           user_name: user.name,
-          content: userMessage.text,
+          content: currentInput,
           chat_id: chatId || undefined,
           room_id: roomId || undefined,
           mode: "team",
-        }),
+        });
+      }
+
+      const res = await fetch(target, {
+        method: "POST",
+        headers,
+        credentials: "include",
+        body,
       });
 
       if (!res.ok) {
@@ -374,16 +446,68 @@ export default function ChatPanel({
             </p>
           </div>
         )}
-        <input
-          className="chat-input"
-          placeholder="Ask Parallel OS..."
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          disabled={!chatId && !roomId}
-        />
-        <button type="submit" className="chat-send" disabled={!chatId && !roomId}>
-          Send
-        </button>
+        {uploadPreviews.length > 0 && (
+          <div className="file-previews">
+            {uploadPreviews.map((preview, index) => (
+              <div key={index} className="file-preview-item">
+                {preview.type === "image" ? (
+                  <img
+                    src={preview.url}
+                    alt={preview.name}
+                    className="preview-image"
+                  />
+                ) : (
+                  <div className="preview-file">
+                    📄 {preview.name}
+                    <span className="file-size">{preview.size}</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="remove-file-btn"
+                  onClick={() => removeFile(index)}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="input-row">
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileSelect}
+            accept="image/*,.pdf,.txt,.md,.csv,.json,.py,.js,.jsx,.ts,.tsx,.html,.css"
+            multiple
+            style={{ display: "none" }}
+          />
+          <button
+            type="button"
+            className="attach-btn"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={!chatId && !roomId}
+          >
+            📎
+          </button>
+          <input
+            className="chat-input"
+            placeholder="Ask Parallel OS..."
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            disabled={!chatId && !roomId}
+          />
+          <button
+            type="submit"
+            className="chat-send"
+            disabled={
+              (!input.trim() && selectedFiles.length === 0) || (!chatId && !roomId)
+            }
+          >
+            Send
+          </button>
+        </div>
       </form>
     </div>
   );

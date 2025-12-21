@@ -201,7 +201,10 @@ export default function Dashboard() {
 
   const handleChatSelect = (chat) => {
     const id = chat.id || chat.chat_id;
+    if (!id) return;
     setSelectedChatId(id);
+    localStorage.setItem(CHAT_STORAGE_KEY, id);
+    setActiveTool("Chat");
     navigate(`/app/chat/${id}`);
   };
 
