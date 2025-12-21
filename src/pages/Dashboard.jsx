@@ -645,30 +645,28 @@ export default function Dashboard() {
         const hasAssistant =
           assistantId &&
           mergedList.some((c) => (c.id || c.chat_id) === assistantId);
+        const stored = localStorage.getItem(CHAT_STORAGE_KEY);
+        const storedValid =
+          stored && mergedList.some((c) => (c.id || c.chat_id) === stored);
         // If URL has chatId, use that
         if (chatId && mergedList.some((c) => (c.id || c.chat_id) === chatId)) {
           setSelectedChatId(chatId);
           localStorage.setItem(CHAT_STORAGE_KEY, chatId);
           return;
         }
-        if (assistantId && hasAssistant && selectedChatId !== assistantId) {
-          setSelectedChatId(assistantId);
-          localStorage.setItem(CHAT_STORAGE_KEY, assistantId);
-          setActiveTool("Chat");
-          if (!location.pathname.includes(`/chat/${assistantId}`)) {
-            navigate(`/app/chat/${assistantId}`);
-          }
-          return;
-        } else if (!selectedChatId && mergedList.length > 0) {
-          const stored = localStorage.getItem(CHAT_STORAGE_KEY);
-          const existsStored =
-            stored && mergedList.some((c) => (c.id || c.chat_id) === stored);
-          const nextId = existsStored
+        if (!selectedChatId && mergedList.length > 0) {
+          const nextId = storedValid
             ? stored
-            : mergedList[0].id || mergedList[0].chat_id;
+            : hasAssistant
+              ? assistantId
+              : mergedList[0].id || mergedList[0].chat_id;
           if (nextId) {
             setSelectedChatId(nextId);
             localStorage.setItem(CHAT_STORAGE_KEY, nextId);
+            setActiveTool("Chat");
+            if (!isSettings && !location.pathname.includes(`/chat/${nextId}`)) {
+              navigate(`/app/chat/${nextId}`);
+            }
           }
         }
       } catch (err) {
@@ -676,7 +674,7 @@ export default function Dashboard() {
       }
     };
     fetchChats();
-  }, [assistantChat, chatId, location.pathname, mergeAssistantChat, navigate, selectedChatId]);
+  }, [assistantChat, chatId, isSettings, location.pathname, mergeAssistantChat, navigate, selectedChatId]);
 
   const handleMessagesUpdate = useCallback(
     (chatIdFromChild, newMessages) => {
