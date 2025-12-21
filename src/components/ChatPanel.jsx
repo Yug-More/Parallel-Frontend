@@ -18,6 +18,7 @@ export default function ChatPanel({
     }),
     [user?.name]
   );
+  
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
@@ -28,6 +29,7 @@ export default function ChatPanel({
   const [teamSummary, setTeamSummary] = useState(null);
   const [showTeamSummary, setShowTeamSummary] = useState(false);
   const lastChatIdRef = useRef(null);
+  const messagesInitialized = useRef(false);
 
   const setMessagesAndNotify = useCallback(
     (updater, notify = true) => {
@@ -43,43 +45,6 @@ export default function ChatPanel({
     [onMessagesUpdate]
   );
 
-  // Add this useEffect to load messages when chat opens or changes
-  useEffect(() => {
-    const loadMessages = async () => {
-      if (!chatId) {
-        console.log('[ChatPanel] No chatId, skipping message load');
-        return;
-      }
-
-      console.log(`[ChatPanel] Loading messages for chat ${chatId}`);
-      
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/chats/${chatId}/messages`, {
-          credentials: 'include',
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
-          }
-        });
-
-        if (!res.ok) {
-          console.error(`[ChatPanel] Failed to load messages: ${res.status}`);
-          return;
-        }
-
-        const data = await res.json();
-        console.log(`[ChatPanel] Loaded ${data.messages?.length || 0} messages`);
-        
-        // Set messages from response
-        setMessages(data.messages || []);
-        
-      } catch (err) {
-        console.error('[ChatPanel] Error loading messages:', err);
-      }
-    };
-
-    loadMessages();
-  }, [chatId]); // Re-run when chatId changes
-
   // Fetch user's agent ID on mount
   useEffect(() => {
     if (!user?.id) return;
@@ -87,12 +52,10 @@ export default function ChatPanel({
     let cancelled = false;
     const loadAgent = async () => {
       try {
-        console.log("[ChatPanel] Fetching agent for user:", user.id);
         const data = await getUserAgent(user.id);
         if (cancelled) return;
         
         const nextAgentId = data?.agent_id || data?.id;
-        console.log("[ChatPanel] Resolved agent_id:", nextAgentId);
         setAgentId(nextAgentId);
       } catch (err) {
         if (!cancelled) {
@@ -134,7 +97,7 @@ export default function ChatPanel({
 
   const handleViewTeamUpdates = async () => {
     try {
-      const res = await fetch("/api/notifications/team-updates/summary", {
+      const res = await fetch(`${API_BASE_URL}/api/notifications/team-updates/summary`, {
         credentials: "include",
       });
       if (!res.ok) return;
@@ -147,118 +110,94 @@ export default function ChatPanel({
     }
   };
 
-  // Replace history when chat changes
+  // OPTIMIZED: Handle messages when chat/initialMessages change
+  // KEY FIX: Only clear messages when actually switching chats, not on every render
   useEffect(() => {
     const chatChanged = lastChatIdRef.current !== chatId;
+    
     if (chatChanged) {
       lastChatIdRef.current = chatId;
+      messagesInitialized.current = false;
     }
 
-    console.log(
-      "[ChatPanel] Chat/messages changed - chatId:",
-      chatId,
-      "initialMessages:",
-      initialMessages?.length || 0,
-      "agentId:",
-      agentId
-    );
-
-    // ALWAYS clear when chatId changes (switching chats)
+    // No chat selected - show greeting
     if (!chatId) {
-      console.log("[ChatPanel] No chat selected, showing greeting");
       setMessagesAndNotify([greeting], false);
+      messagesInitialized.current = true;
       return;
     }
 
-    // CHANGE: Don't clear messages while waiting for agentId
-    // Instead, show messages immediately and filter later
-    if (!agentId) {
-      console.log("[ChatPanel] agentId loading, showing unfiltered messages...");
-      if (Array.isArray(initialMessages) && initialMessages.length > 0) {
-        const mapped = initialMessages.map((m) => ({
-          sender: m.role === "user" ? "user" : "ai",
-          text: m.content || m.text || "",
-          role: m.role,
-        }));
-        setMessagesAndNotify(mapped, false);
-      } else if (chatChanged) {
-        setMessagesAndNotify([], false);
-      }
-      return;
-    }
-
+    // Have messages to display
     if (Array.isArray(initialMessages) && initialMessages.length > 0) {
-      console.log("[ChatPanel] Received", initialMessages.length, "messages from backend");
-      
-      // Filter to only current user's messages
-      const filtered = initialMessages.filter((m) => {
-        // USER MESSAGES
-        if (m.role === "user") {
-          if (m.user_id !== undefined) {
-            return m.user_id === user?.id;
-          }
-
-          const senderId = m.sender_id || "";
-          if (senderId) {
-            const senderUserId = senderId.startsWith("user:")
-              ? senderId.replace("user:", "")
-              : senderId;
-            return senderUserId === user?.id;
-          }
-
-          if (m.sender === "user") {
-            return true;
-          }
-
-          return true;
-        }
-
-        // ASSISTANT MESSAGES
-        if (m.role === "assistant" || m.role === "system") {
-          if (m.user_id !== undefined) {
-            return m.user_id === user?.id;
-          }
-
-          const senderId = m.sender_id || "";
-          if (senderId) {
-            return (
-              senderId === `agent:${agentId}` ||
-              senderId === agentId ||
-              senderId === "system" ||
-              senderId === "assistant"
-            );
-          }
-
-          if (m.sender === "ai") {
-            return true;
-          }
-        }
-
-        return false;
-      });
-      
-      console.log("[ChatPanel] Filtered to", filtered.length, "messages for user", user?.id);
-
-      const mapped = filtered.map((m) => ({
+      // Simple mapping - no complex filtering to avoid race conditions
+      const mapped = initialMessages.map((m) => ({
         sender: m.role === "user" ? "user" : "ai",
         text: m.content || m.text || "",
         role: m.role,
       }));
 
       setMessagesAndNotify(mapped, false);
-    } else {
-      console.log("[ChatPanel] No messages to display");
-      if (chatChanged) {
-        setMessagesAndNotify([], false);
-      }
+      messagesInitialized.current = true;
+    } else if (chatChanged && !messagesInitialized.current) {
+      // Only clear on actual chat switch, not on re-renders
+      setMessagesAndNotify([], false);
+      messagesInitialized.current = true;
     }
-  }, [chatId, initialMessages, greeting, user?.id, agentId, setMessagesAndNotify]);
+  }, [chatId, initialMessages, greeting, setMessagesAndNotify]);
 
-  // If user isn't loaded yet, show placeholder
+  // SSE event listener for status updates
+  const formatStatus = useMemo(
+    () => ({
+      ask_received: ({ meta }) => `Ask received (${meta?.mode || "team"})`,
+      routing_agent: ({ meta }) => `Routing to ${meta?.agent || "agent"}`,
+      agent_reply: ({ meta }) => `Reply from ${meta?.agent || "agent"}`,
+      team_fanout_start: () => "Querying teammates...",
+      synthesizing: () => "Synthesizing responses...",
+      synthesis_complete: () => "Synthesis complete",
+    }),
+    []
+  );
+
+  useEffect(() => {
+    if ((!roomId && !chatId) || !user?.id) return;
+
+    const params = new URLSearchParams();
+    if (chatId) params.set("chat_id", chatId);
+    if (roomId) params.set("room_id", roomId);
+    params.set("user_id", user.id);
+
+    const url = `${API_BASE_URL}/api/events?${params.toString()}`;
+    const source = new EventSource(url);
+
+    source.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === "status") {
+          const formatter = formatStatus[data.step];
+          const text = formatter ? formatter(data) : data.step;
+          setStatus(text);
+        } else if (data.type === "error") {
+          setStatus(`Error: ${data.message}`);
+        }
+      } catch (err) {
+        console.error("Error parsing event", err);
+      }
+    };
+
+    source.onerror = () => {
+      setStatus("Disconnected from backend");
+    };
+
+    return () => source.close();
+  }, [formatStatus, roomId, chatId, user?.id]);
+
+  // Guard: Don't render until user is loaded
   if (!user) {
     return (
       <div className="chat-wrapper">
-        <div className="status-bubble">Loading your workspace…</div>
+        <div className="chat-scroll">
+          <div className="status-bubble">Loading your workspace…</div>
+        </div>
       </div>
     );
   }
@@ -279,6 +218,7 @@ export default function ChatPanel({
       user_id: user.id,
       sender_id: `user:${user.id}`,
     };
+    
     setMessagesAndNotify((prev) => [...prev, userMessage]);
     setInput("");
     setTyping(true);
@@ -288,15 +228,7 @@ export default function ChatPanel({
       const target = chatId
         ? `${API_BASE_URL}/api/chats/${chatId}/ask`
         : `${API_BASE_URL}/api/rooms/${roomId}/ask`;
-      console.log("[ChatPanel] 4. Sending to:", target);
-      console.log("[ChatPanel] 4a. Payload:", {
-        user_id: user.id,
-        user_name: user.name,
-        content: userMessage.text,
-        chat_id: chatId || undefined,
-        room_id: roomId || undefined,
-        mode: "team",
-      });
+
       const res = await fetch(target, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -319,7 +251,6 @@ export default function ChatPanel({
       }
 
       const data = await res.json();
-      console.log("[ChatPanel] 6. Backend response:", data);
       
       // Backend returns full conversation including user message + assistant response
       // We've already added user message optimistically, so just add assistant response
@@ -354,52 +285,6 @@ export default function ChatPanel({
       setTyping(false);
     }
   }
-
-  const formatStatus = useMemo(
-    () => ({
-      ask_received: ({ meta }) => `Ask received (${meta?.mode || "team"})`,
-      routing_agent: ({ meta }) => `Routing to ${meta?.agent || "agent"}`,
-      agent_reply: ({ meta }) => `Reply from ${meta?.agent || "agent"}`,
-      team_fanout_start: () => "Querying teammates...",
-      synthesizing: () => "Synthesizing responses...",
-      synthesis_complete: () => "Synthesis complete",
-    }),
-    []
-  );
-
-  useEffect(() => {
-    if ((!roomId && !chatId) || !user?.id) return;
-
-    const params = new URLSearchParams();
-    if (chatId) params.set("chat_id", chatId);
-    if (roomId) params.set("room_id", roomId);
-    params.set("user_id", user.id);
-
-    const url = `${API_BASE_URL}/api/events?${params.toString()}`;
-
-    const source = new EventSource(url);
-
-    source.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type === "status") {
-          const formatter = formatStatus[data.step];
-          const text = formatter ? formatter(data) : data.step;
-          setStatus(text);
-        } else if (data.type === "error") {
-          setStatus(`Error: ${data.message}`);
-        }
-      } catch (err) {
-        console.error("Error parsing event", err);
-      }
-    };
-
-    source.onerror = () => {
-      setStatus("Disconnected from backend");
-    };
-
-    return () => source.close();
-  }, [formatStatus, roomId, chatId, user.id]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
