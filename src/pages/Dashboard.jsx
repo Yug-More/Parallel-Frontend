@@ -99,7 +99,7 @@ export default function Dashboard() {
   const [loadingRoom, setLoadingRoom] = useState(true);
 
   // UI state
-  const [activeTool, setActiveTool] = useState("Intelligence");
+  const [activeTool, setActiveTool] = useState("Chat");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
   );
@@ -137,6 +137,7 @@ export default function Dashboard() {
   const [allChats, setAllChats] = useState([]);
   const CHAT_STORAGE_KEY = "selectedChatId";
   const [chats, setChats] = useState([]);
+  const [assistantChat, setAssistantChat] = useState(null);
   const [openRoomId, setOpenRoomId] = useState(null);
 
   useEffect(() => {
@@ -203,6 +204,52 @@ export default function Dashboard() {
     setSelectedChatId(id);
     navigate(`/app/chat/${id}`);
   };
+
+  const mergeAssistantChat = useCallback(
+    (list) => {
+      const normalized = Array.isArray(list) ? list : [];
+      const assistantId = assistantChat?.id || assistantChat?.chat_id;
+      if (!assistantId) return normalized;
+      const existing = normalized.find(
+        (chat) => (chat.id || chat.chat_id) === assistantId
+      );
+      const assistantEntry = {
+        ...(existing || {}),
+        ...assistantChat,
+        id: assistantId,
+        chat_id: assistantId,
+        name: existing?.name || assistantChat?.name || "Parallel",
+      };
+      return [
+        assistantEntry,
+        ...normalized.filter((chat) => (chat.id || chat.chat_id) !== assistantId),
+      ];
+    },
+    [assistantChat]
+  );
+
+  useEffect(() => {
+    const loadAssistantChat = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/assistant/chat`, {
+          credentials: "include",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const assistantId = data?.chat_id || data?.id;
+        if (!assistantId) return;
+        setAssistantChat({
+          ...data,
+          id: assistantId,
+          chat_id: assistantId,
+          name: data?.name || "Parallel",
+        });
+      } catch (err) {
+        console.error("Failed to load assistant chat", err);
+      }
+    };
+    loadAssistantChat();
+  }, []);
 
   useEffect(() => {
     if (!roomData || !Array.isArray(roomData.messages)) {
@@ -447,10 +494,11 @@ export default function Dashboard() {
         });
         
         const normalizedChats = data?.chats || data || [];
+        const mergedChats = mergeAssistantChat(normalizedChats);
         console.log("📥 [LOAD CHATS] Normalized to:", normalizedChats);
-        console.log("📥 [LOAD CHATS] Will set state with count:", normalizedChats.length);
+        console.log("📥 [LOAD CHATS] Will set state with count:", mergedChats.length);
         
-        setChats(normalizedChats);
+        setChats(mergedChats);
         
         console.log("📥 [LOAD CHATS] ✅ State set complete");
       } catch (err) {
@@ -458,7 +506,7 @@ export default function Dashboard() {
       }
     };
     loadChats();
-  }, []);
+  }, [mergeAssistantChat]);
 
   const handleLogout = async () => {
     try {
@@ -538,6 +586,19 @@ export default function Dashboard() {
       await createNewChat(name);
       return;
     }
+    if (label === "Chat") {
+      const assistantId = assistantChat?.id || assistantChat?.chat_id;
+      setActiveTool("Chat");
+      if (!selectedChatId && assistantId) {
+        setSelectedChatId(assistantId);
+        localStorage.setItem(CHAT_STORAGE_KEY, assistantId);
+        navigate(`/app/chat/${assistantId}`);
+      }
+      if (isSettings) {
+        navigate("/app");
+      }
+      return;
+    }
     setActiveTool(label);
     if (isSettings) {
       navigate("/app");
@@ -577,16 +638,34 @@ export default function Dashboard() {
       try {
         const data = await listAllChats();
         const list = Array.isArray(data) ? data : [];
-        setAllChats(list);
-        chatsCountRef.current = list.length;
+        const mergedList = mergeAssistantChat(list);
+        setAllChats(mergedList);
+        chatsCountRef.current = mergedList.length;
+        const assistantId = assistantChat?.id || assistantChat?.chat_id;
+        const hasAssistant =
+          assistantId &&
+          mergedList.some((c) => (c.id || c.chat_id) === assistantId);
         // If URL has chatId, use that
-        if (chatId && list.some(c => (c.id || c.chat_id) === chatId)) {
+        if (chatId && mergedList.some((c) => (c.id || c.chat_id) === chatId)) {
           setSelectedChatId(chatId);
           localStorage.setItem(CHAT_STORAGE_KEY, chatId);
-        } else if (!selectedChatId && list.length > 0) {
+          return;
+        }
+        if (assistantId && hasAssistant && selectedChatId !== assistantId) {
+          setSelectedChatId(assistantId);
+          localStorage.setItem(CHAT_STORAGE_KEY, assistantId);
+          setActiveTool("Chat");
+          if (!location.pathname.includes(`/chat/${assistantId}`)) {
+            navigate(`/app/chat/${assistantId}`);
+          }
+          return;
+        } else if (!selectedChatId && mergedList.length > 0) {
           const stored = localStorage.getItem(CHAT_STORAGE_KEY);
-          const existsStored = stored && list.some((c) => (c.id || c.chat_id) === stored);
-          const nextId = existsStored ? stored : list[0].id || list[0].chat_id;
+          const existsStored =
+            stored && mergedList.some((c) => (c.id || c.chat_id) === stored);
+          const nextId = existsStored
+            ? stored
+            : mergedList[0].id || mergedList[0].chat_id;
           if (nextId) {
             setSelectedChatId(nextId);
             localStorage.setItem(CHAT_STORAGE_KEY, nextId);
@@ -597,7 +676,7 @@ export default function Dashboard() {
       }
     };
     fetchChats();
-  }, [chatId, selectedChatId]);
+  }, [assistantChat, chatId, location.pathname, mergeAssistantChat, navigate, selectedChatId]);
 
   const handleMessagesUpdate = useCallback(
     (chatIdFromChild, newMessages) => {

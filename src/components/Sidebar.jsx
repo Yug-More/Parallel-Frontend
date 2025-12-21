@@ -26,7 +26,6 @@ export default function Sidebar({
   const isPlatformAdmin = currentUser?.is_platform_admin === true;
   const navItems = [
     { label: "Manager" },
-    { label: "Intelligence" },
     { label: "Settings", route: "/app/settings" },
   ];
 
@@ -84,7 +83,7 @@ export default function Sidebar({
           <button
             className="logo-button"
             aria-label="New chat"
-            onClick={() => onSelect("Intelligence")}
+            onClick={() => onSelect("Chat")}
           >
             <img src={logo} alt="Parallel Logo" className="sidebar-logo" />
           </button>
