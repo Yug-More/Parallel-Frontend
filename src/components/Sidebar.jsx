@@ -25,6 +25,7 @@ export default function Sidebar({
 }) {
   const isPlatformAdmin = currentUser?.is_platform_admin === true;
   const navItems = [
+    { label: "Intelligence" },
     { label: "Manager" },
     { label: "Settings", route: "/app/settings" },
   ];

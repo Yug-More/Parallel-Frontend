@@ -99,7 +99,7 @@ export default function Dashboard() {
   const [loadingRoom, setLoadingRoom] = useState(true);
 
   // UI state
-  const [activeTool, setActiveTool] = useState("Chat");
+  const [activeTool, setActiveTool] = useState("Intelligence");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
   );
@@ -666,9 +666,14 @@ export default function Dashboard() {
           if (nextId) {
             setSelectedChatId(nextId);
             localStorage.setItem(CHAT_STORAGE_KEY, nextId);
-            setActiveTool("Chat");
-            if (!isSettings && !location.pathname.includes(`/chat/${nextId}`)) {
-              navigate(`/app/chat/${nextId}`);
+            if (
+              activeTool === "Chat" ||
+              location.pathname.includes(`/chat/${nextId}`)
+            ) {
+              setActiveTool("Chat");
+              if (!isSettings && !location.pathname.includes(`/chat/${nextId}`)) {
+                navigate(`/app/chat/${nextId}`);
+              }
             }
           }
         }
@@ -677,7 +682,7 @@ export default function Dashboard() {
       }
     };
     fetchChats();
-  }, [assistantChat, chatId, isSettings, location.pathname, mergeAssistantChat, navigate, selectedChatId]);
+  }, [activeTool, assistantChat, chatId, isSettings, location.pathname, mergeAssistantChat, navigate, selectedChatId]);
 
   const handleMessagesUpdate = useCallback(
     (chatIdFromChild, newMessages) => {
