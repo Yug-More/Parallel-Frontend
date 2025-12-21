@@ -29,13 +29,14 @@
   gap: 10px;
   padding: 12px;
   margin-top: 8px;
-  background: var(--panel-strong);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-soft);
-  backdrop-filter: var(--blur);
+  background: var(--panel-strong, #ffffff);
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: var(--shadow-soft, 0 2px 8px rgba(0,0,0,0.1));
+  backdrop-filter: var(--blur, blur(10px));
   z-index: 2;
   flex-wrap: wrap;
+  min-height: 60px;
 }
 
 .status-bubble {
@@ -81,19 +82,27 @@
 
 .chat-input {
   flex: 1;
+  min-width: 200px;
   padding: 14px 16px;
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--card, #ffffff);
+  border: 1px solid var(--border, #e5e7eb);
   font-size: 16px;
+  line-height: 1.5;
+  min-height: 48px;
   outline: none;
-  color: var(--text);
+  color: var(--text, #000000);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);
 }
 
 .chat-input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.chat-input::placeholder {
+  color: #9ca3af;
+  opacity: 1;
 }
 
 .chat-send {
@@ -105,8 +114,9 @@
   cursor: pointer;
   color: #000;
   min-width: 100px;
-  box-shadow: var(--shadow-soft);
-  transition: transform var(--transition), box-shadow var(--transition);
+  min-height: 48px;
+  box-shadow: var(--shadow-soft, 0 2px 8px rgba(0,0,0,0.1));
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .chat-send:hover {
@@ -116,6 +126,11 @@
 
 .chat-send:active {
   transform: translateY(0);
+}
+
+.chat-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 @media (max-width: 1180px) {
