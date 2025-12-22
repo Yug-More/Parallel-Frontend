@@ -141,6 +141,19 @@ export default function Dashboard() {
   const [openRoomId, setOpenRoomId] = useState(null);
 
   useEffect(() => {
+    if (assistantChat) return;
+    const cachedChatId = localStorage.getItem("assistantChatId");
+    if (!cachedChatId) return;
+    const cachedRoomId = localStorage.getItem("assistantRoomId");
+    setAssistantChat({
+      id: cachedChatId,
+      chat_id: cachedChatId,
+      name: "Parallel Assistant",
+      room_id: cachedRoomId || null,
+    });
+  }, [assistantChat]);
+
+  useEffect(() => {
     console.log("🔍 [DASHBOARD STATE]", {
       chatsCount: chats.length,
       chats: chats,
@@ -238,6 +251,8 @@ export default function Dashboard() {
   );
 
   useEffect(() => {
+    if (!user?.id) return;
+
     const loadAssistantChat = async () => {
       try {
         console.log("[Dashboard] Loading PA chat...");
@@ -260,7 +275,25 @@ export default function Dashboard() {
           return;
         }
 
-        const chatId = data?.chat_id || data?.id;
+        const payload =
+          data?.chat ||
+          data?.assistant_chat ||
+          data?.personal_chat ||
+          data?.data ||
+          data;
+        const chatId =
+          payload?.chat_id ||
+          payload?.id ||
+          payload?.chatId ||
+          data?.chat_id ||
+          data?.id;
+        const roomId =
+          payload?.room_id ||
+          payload?.roomId ||
+          data?.room_id ||
+          data?.roomId ||
+          data?.room?.id ||
+          data?.room?.room_id;
 
         if (!chatId) {
           console.error("[Dashboard] ❌ No chat_id in response!", data);
@@ -271,8 +304,12 @@ export default function Dashboard() {
           id: chatId,
           chat_id: chatId,
           name: data?.chat_name || data?.name || "Parallel Assistant",
-          room_id: data?.room_id,
+          room_id: roomId,
         });
+        localStorage.setItem("assistantChatId", chatId);
+        if (roomId) {
+          localStorage.setItem("assistantRoomId", roomId);
+        }
 
         console.log("[Dashboard] ✅ PA chat set:", chatId);
       } catch (err) {
@@ -280,7 +317,7 @@ export default function Dashboard() {
       }
     };
     loadAssistantChat();
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     if (!roomData || !Array.isArray(roomData.messages)) {

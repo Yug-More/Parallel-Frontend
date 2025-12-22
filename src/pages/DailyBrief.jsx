@@ -105,11 +105,41 @@ export default function DailyBrief({
     setError("");
     setMissing([]);
     try {
+      console.log("[Canon] Starting fetch... (DailyBrief)");
+      console.log("[Canon] API URL:", `${API_BASE_URL}/api/canon`);
+      console.log("[Canon] Credentials:", "include");
       const response = await fetch(`${API_BASE_URL}/api/canon`, {
         credentials: "include",
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = await response.json();
+      console.log("[Canon] Response status:", response.status);
+      console.log("[Canon] Response ok:", response.ok);
+
+      const raw = await response.text();
+      console.log("[Canon] Raw response text:", raw);
+
+      let data = null;
+      try {
+        data = raw ? JSON.parse(raw) : null;
+      } catch (err) {
+        console.error("[Canon] JSON parse error:", err);
+        if (response.ok) throw err;
+      }
+
+      if (!response.ok) {
+        console.error("[Canon] Failed:", response.status, raw);
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      console.log("[Canon] Response data:", data);
+      console.log(
+        "[Canon] Data keys:",
+        data && typeof data === "object" ? Object.keys(data) : []
+      );
+      console.log("[Canon] Setting state with data");
+      if (!data || typeof data !== "object") {
+        console.error("[Canon] Unexpected response shape:", data);
+        throw new Error("Invalid canon response");
+      }
 
       if (data?.error === "missing_integrations") {
         setMissing(data.missing || ["Gmail", "Calendar"]);
@@ -211,6 +241,14 @@ export default function DailyBrief({
   const handleUndo = (item) => {
     setCompletedItems((prev) => prev.filter((c) => !isSameItem(c, item)));
     setDismissedItems((prev) => prev.filter((c) => !isSameItem(c, item)));
+  };
+
+  const handleTimelineRefresh = () => {
+    if (externalOnRefresh) {
+      externalOnRefresh();
+    } else {
+      loadBrief();
+    }
   };
 
   const fetchDebugContext = async () => {
@@ -367,6 +405,12 @@ export default function DailyBrief({
 
   return (
     <div className="auth-container" style={{ padding: 0 }}>
+      {externalRefreshing && (
+        <div className="refreshing-indicator">
+          <span className="spinner" />
+          <span>Refreshing your timeline...</span>
+        </div>
+      )}
       <div
         className="auth-card glass"
         style={{ width: "100%", maxWidth: 1200, textAlign: "left", padding: 24 }}
@@ -530,6 +574,7 @@ export default function DailyBrief({
                       items={heroTimeline}
                       onComplete={handleComplete}
                       onDelete={handleDelete}
+                      onRefresh={handleTimelineRefresh}
                     />
                   </>
                 )}

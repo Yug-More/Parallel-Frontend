@@ -14,7 +14,7 @@ export default function ChatPanel({
   console.log("[ChatPanel] Rendered with:", {
     chatId,
     roomId,
-    user: user?.email,
+    user: user?.email || user?.name || user?.id,
     hasInitialMessages: (initialMessages?.length || 0) > 0,
   });
 

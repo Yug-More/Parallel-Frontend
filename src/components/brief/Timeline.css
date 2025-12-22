@@ -122,6 +122,33 @@
   font-size: 14px;
 }
 
+.empty-timeline-section {
+  padding: 24px;
+  text-align: center;
+  background: #f9fafb;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+
+.empty-message {
+  color: #6b7280;
+  margin: 0 0 12px;
+}
+
+.refresh-timeline-btn {
+  padding: 8px 16px;
+  background: #3b82f6;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.refresh-timeline-btn:hover {
+  background: #2563eb;
+}
+
 /* Priority borders */
 .border-red-500 {
   border-left: 4px solid #ef4444;

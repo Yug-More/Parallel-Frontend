@@ -6,6 +6,7 @@ export default function Timeline({
   items,
   onComplete = () => {},
   onDelete = () => {},
+  onRefresh = null,
 }) {
   // Support both shapes: {1d,7d,28d} and {today,this_week,this_month}
   const timelineData = items || data || {};
@@ -57,6 +58,7 @@ export default function Timeline({
             emptyMessage={tf.empty}
             onComplete={onComplete}
             onDelete={onDelete}
+            onRefresh={tf.key === "today" ? onRefresh : null}
           />
         );
       })}
@@ -64,7 +66,16 @@ export default function Timeline({
   );
 }
 
-function TimelineSection({ title, icon, count, items, emptyMessage, onComplete, onDelete }) {
+function TimelineSection({
+  title,
+  icon,
+  count,
+  items,
+  emptyMessage,
+  onComplete,
+  onDelete,
+  onRefresh,
+}) {
   return (
     <div className="timeline-section">
       <div className="section-header">
@@ -79,7 +90,14 @@ function TimelineSection({ title, icon, count, items, emptyMessage, onComplete, 
 
       <div className="section-content">
         {count === 0 ? (
-          <div className="empty-state">{emptyMessage}</div>
+          <div className="empty-timeline-section">
+            <p className="empty-message">{emptyMessage}</p>
+            {onRefresh && (
+              <button className="refresh-timeline-btn" onClick={onRefresh}>
+                🔄 Refresh Timeline
+              </button>
+            )}
+          </div>
         ) : (
           ["critical", "high", "normal"].map(
             (priority) =>
