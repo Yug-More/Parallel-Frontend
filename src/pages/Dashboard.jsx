@@ -149,6 +149,12 @@ export default function Dashboard() {
     });
   }, [chats, selectedChatId, activeTool]);
 
+  useEffect(() => {
+    console.log("[Dashboard] User:", user);
+    console.log("[Dashboard] Chats:", chats);
+    console.log("[Dashboard] Selected chat:", selectedChatId);
+  }, [user, chats, selectedChatId]);
+
   // Add this after const [chats, setChats] = useState([]);
   useEffect(() => {
     console.log("🔍 [CHATS STATE CHANGED]", {
@@ -234,21 +240,38 @@ export default function Dashboard() {
   useEffect(() => {
     const loadAssistantChat = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/assistant/chat`, {
+        console.log("[Dashboard] Loading PA chat");
+
+        const response = await fetch(`${API_BASE_URL}/api/assistant/chat`, {
           credentials: "include",
         });
-        if (!res.ok) return;
-        const data = await res.json();
-        const assistantId = data?.chat_id || data?.id;
-        if (!assistantId) return;
+
+        if (!response.ok) {
+          console.error("[Dashboard] PA chat failed:", response.status);
+          return;
+        }
+
+        const data = await response.json();
+        console.log("[Dashboard] PA chat response:", data);
+
+        // Backend returns: { room_id, chat_id, room_name, chat_name, is_personal }
+        const chatId = data?.chat_id || data?.id;
+
+        if (!chatId) {
+          console.error("[Dashboard] No chat_id in PA response!", data);
+          return;
+        }
+
         setAssistantChat({
           ...data,
-          id: assistantId,
-          chat_id: assistantId,
-          name: data?.name || "Parallel",
+          id: chatId,
+          chat_id: chatId,
+          name: data?.chat_name || data?.name || "Parallel Assistant",
+          room_id: data?.room_id,
         });
+        console.log("[Dashboard] PA chat loaded:", chatId);
       } catch (err) {
-        console.error("Failed to load assistant chat", err);
+        console.error("[Dashboard] PA chat error:", err);
       }
     };
     loadAssistantChat();

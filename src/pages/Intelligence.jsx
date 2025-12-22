@@ -41,28 +41,36 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   useEffect(() => {
     const fetchPersonalAssistantChat = async () => {
       try {
+        console.log("[PA Chat] Fetching from /api/assistant/chat");
         const response = await fetch(`${API_BASE_URL}/api/assistant/chat`, {
           credentials: "include",
         });
-        const data = await response.json().catch(() => ({}));
+        console.log("[PA Chat] Response status:", response.status);
         if (!response.ok) {
-          console.error("[PA] Failed to fetch assistant chat", {
-            status: response.status,
-            body: data,
-          });
+          console.error("[PA Chat] Failed:", response.status, await response.text());
           return;
         }
-        const chatId = data?.chat_id || data?.id || data?.chatId;
-        const roomId = data?.room_id || data?.roomId;
-        console.log("[PA] Assistant chat loaded", {
-          chatId,
-          roomId,
-          isPersonal: data?.is_personal,
-        });
+
+        const data = await response.json();
+        console.log("[PA Chat] Response data:", data);
+
+        // Backend returns: { room_id, chat_id, room_name, chat_name, is_personal }
+        const chatId = data?.chat_id || data?.id;
+        const roomId = data?.room_id;
+
+        console.log("[PA Chat] Parsed chatId:", chatId, "roomId:", roomId);
+
+        if (!chatId) {
+          console.error("[PA Chat] No chat_id in response!", data);
+          return;
+        }
+
         setPersonalRoomId(roomId || null);
         setPersonalChatId(chatId || null);
+
+        console.log("[PA Chat] Set state - chatId:", chatId, "roomId:", roomId);
       } catch (err) {
-        console.error("Failed to fetch personal assistant chat:", err);
+        console.error("[PA Chat] Error:", err);
       } finally {
         setLoadingChat(false);
       }
@@ -79,7 +87,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   const generateInitialCanon = async () => {
     console.log("[Canon] Generating initial canon with AI...");
     try {
-      const response = await fetch("https://api.parallelos.ai/api/canon/generate", {
+      const response = await fetch(`${API_BASE_URL}/api/canon/generate`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -101,7 +109,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     setLoadingBrief(true);
     try {
       console.log("[Canon] Loading existing canon...");
-      const response = await fetch("https://api.parallelos.ai/api/canon", {
+      const response = await fetch(`${API_BASE_URL}/api/canon`, {
         credentials: "include",
       });
       if (!response.ok) throw new Error("Failed to load canon");
@@ -131,7 +139,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     console.log("[Canon] Manual refresh requested");
     setRefreshing(true);
     try {
-      const response = await fetch("https://api.parallelos.ai/api/canon/refresh", {
+      const response = await fetch(`${API_BASE_URL}/api/canon/refresh`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },

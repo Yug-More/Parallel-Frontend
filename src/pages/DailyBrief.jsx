@@ -105,7 +105,7 @@ export default function DailyBrief({
     setError("");
     setMissing([]);
     try {
-      const response = await fetch("https://api.parallelos.ai/api/canon", {
+      const response = await fetch(`${API_BASE_URL}/api/canon`, {
         credentials: "include",
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -152,7 +152,7 @@ export default function DailyBrief({
     setCompletingItem(item);
     await new Promise((resolve) => setTimeout(resolve, 600));
     try {
-      await fetch("https://api.parallelos.ai/api/brief/items/complete", {
+      await fetch(`${API_BASE_URL}/api/brief/items/complete`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -215,7 +215,7 @@ export default function DailyBrief({
 
   const fetchDebugContext = async () => {
     try {
-      const response = await fetch("https://api.parallelos.ai/api/brief/debug-context", {
+      const response = await fetch(`${API_BASE_URL}/api/brief/debug-context`, {
         method: "GET",
         credentials: "include",
         headers: {

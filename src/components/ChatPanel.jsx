@@ -34,6 +34,36 @@ export default function ChatPanel({
   const lastChatIdRef = useRef(null);
   const messagesInitialized = useRef(false);
 
+  useEffect(() => {
+    console.log("[DEBUG] chatId:", chatId);
+    console.log("[DEBUG] roomId:", roomId);
+    console.log("[DEBUG] user:", user);
+    console.log("[DEBUG] input disabled?", !chatId && !roomId);
+  }, [chatId, roomId, user]);
+
+  useEffect(() => {
+    console.log("[ChatPanel] messages:", messages);
+  }, [messages]);
+
+  useEffect(() => {
+    console.log("[ChatPanel] input:", input);
+  }, [input]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!chatId && !roomId) {
+        console.error("[ChatPanel] Chat not loaded after 2s. State:", {
+          chatId,
+          roomId,
+          user,
+        });
+        setStatus("Failed to load chat. Please refresh the page.");
+      }
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [chatId, roomId, user]);
+
   const setMessagesAndNotify = useCallback(
     (updater, notify = true) => {
       setMessages((prev) => {
@@ -494,7 +524,7 @@ export default function ChatPanel({
             type="button"
             className="attach-btn"
             onClick={() => fileInputRef.current?.click()}
-            disabled={!chatId && !roomId}
+            disabled={!chatId}
           >
             📎
           </button>
@@ -503,13 +533,13 @@ export default function ChatPanel({
             placeholder="Ask Parallel OS..."
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            disabled={!chatId && !roomId}
+            disabled={!chatId}
           />
           <button
             type="submit"
             className="chat-send"
             disabled={
-              (!input.trim() && selectedFiles.length === 0) || (!chatId && !roomId)
+              (!input.trim() && selectedFiles.length === 0) || !chatId
             }
           >
             Send
