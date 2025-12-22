@@ -25,6 +25,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   const [oAuthError, setOAuthError] = useState(null);
   const loadCanonRef = useRef(null);
   const refreshingRef = useRef(false);
+  const [lastCanonSync, setLastCanonSync] = useState(null);
 
   useEffect(() => {
     const loadMe = async () => {
@@ -233,6 +234,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         setRecommendations(data.recommendations || []);
         setLoadedCanon(true);
         setOAuthError(null);
+        setLastCanonSync(data.last_sync || data.last_ai_sync || null);
       }
     } catch (error) {
       console.error("[Canon] Failed to generate:", error);
@@ -314,6 +316,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
 
       const timeline = data.timeline || {};
       const priorities = Array.isArray(data.priorities) ? data.priorities : [];
+      setLastCanonSync(data.last_sync || data.last_ai_sync || null);
       const isEmpty = !skipEmptyCheck &&
         Object.values(timeline).every((timeframe) => {
           if (!timeframe || typeof timeframe !== "object") return true;
@@ -618,6 +621,8 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
             externalOnRefresh={handleRefresh}
             externalRefreshing={refreshing}
             externalReloadCanon={loadCanon}
+            externalRefreshInterval={refreshInterval}
+            externalLastSync={lastCanonSync}
           />
         </div>
       </div>

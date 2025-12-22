@@ -16,6 +16,17 @@ const tabs = [
   { id: "outbound", label: "Outbound" },
 ];
 
+const formatRemaining = (totalSeconds) => {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const seconds = safeSeconds % 60;
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  }
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+};
+
 export default function DailyBrief({
   onHistoryChange = () => {},
   externalPersonalData = null,
@@ -23,6 +34,8 @@ export default function DailyBrief({
   externalOnRefresh = null,
   externalRefreshing = false,
   externalReloadCanon = null,
+  externalRefreshInterval = null,
+  externalLastSync = null,
   onboardingStatus = null,
   onOpenOnboarding = () => {},
 }) {
@@ -44,6 +57,18 @@ export default function DailyBrief({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [canonicalPlan, setCanonicalPlan] = useState(null);
   const [lastAiSync, setLastAiSync] = useState(null);
+  const [lastSync, setLastSync] = useState(null);
+  const [refreshIntervalMinutes, setRefreshIntervalMinutes] = useState(60);
+  const [timeRemaining, setTimeRemaining] = useState("--:--");
+
+  const effectiveRefreshInterval =
+    externalRefreshInterval !== null && externalRefreshInterval !== undefined
+      ? externalRefreshInterval
+      : refreshIntervalMinutes;
+  const effectiveLastSync =
+    externalLastSync !== null && externalLastSync !== undefined
+      ? externalLastSync
+      : lastSync;
 
   const isSameItem = (a, b) => {
     if (!a || !b) return false;
@@ -60,6 +85,12 @@ export default function DailyBrief({
           credentials: "include",
         });
         if (!res.ok) throw new Error("Not authenticated");
+        const data = await res.json();
+        const intervalPref = data?.preferences?.canon_refresh_interval_minutes;
+        const parsed = Number(intervalPref);
+        if (!Number.isNaN(parsed)) {
+          setRefreshIntervalMinutes(parsed);
+        }
       } catch (err) {
         console.error("Failed to load user", err);
         navigate("/login");
@@ -164,6 +195,7 @@ export default function DailyBrief({
 
       setCanonicalPlan({ personal: canonPersonal });
       setLastAiSync(data.last_ai_sync || null);
+      setLastSync(data.last_sync || data.last_ai_sync || null);
       setBrief({ personal: canonPersonal });
       setSyncing(false);
       setLoadingBrief(false);
@@ -290,6 +322,35 @@ export default function DailyBrief({
     loadStatus();
   }, [externalPersonalData]);
 
+  useEffect(() => {
+    if (effectiveRefreshInterval === 0) {
+      setTimeRemaining("Off");
+      return;
+    }
+
+    if (!effectiveRefreshInterval || !effectiveLastSync) {
+      setTimeRemaining("--:--");
+      return;
+    }
+
+    const updateRemaining = () => {
+      const lastSyncMs = new Date(effectiveLastSync).getTime();
+      if (!lastSyncMs || Number.isNaN(lastSyncMs)) {
+        setTimeRemaining("--:--");
+        return;
+      }
+
+      const intervalSeconds = Number(effectiveRefreshInterval) * 60;
+      const elapsedSeconds = Math.floor((Date.now() - lastSyncMs) / 1000);
+      const remainingSeconds = Math.max(0, intervalSeconds - elapsedSeconds);
+      setTimeRemaining(formatRemaining(remainingSeconds));
+    };
+
+    updateRemaining();
+    const timer = setInterval(updateRemaining, 1000);
+    return () => clearInterval(timer);
+  }, [effectiveRefreshInterval, effectiveLastSync]);
+
   const isDismissed = (item) => dismissedItems.some((d) => isSameItem(d, item));
 
   const filterList = (list) => (Array.isArray(list) ? list.filter((i) => !isDismissed(i)) : []);
@@ -403,6 +464,11 @@ export default function DailyBrief({
     });
   };
 
+  const refreshTimerLabel =
+    effectiveRefreshInterval === 0
+      ? "Auto-refresh off"
+      : `Next auto-refresh in: ${timeRemaining}`;
+
   return (
     <div className="auth-container" style={{ padding: 0 }}>
       {externalRefreshing && (
@@ -435,6 +501,7 @@ export default function DailyBrief({
                 Last synced: {formatDistanceToNow(new Date(lastAiSync), { addSuffix: true })}
               </p>
             )}
+            <p className="refresh-timer">{refreshTimerLabel}</p>
           </div>
           <div className="brief-actions">
             {syncing && (
