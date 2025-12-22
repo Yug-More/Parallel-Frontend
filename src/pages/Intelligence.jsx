@@ -41,42 +41,58 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   useEffect(() => {
     const fetchPersonalAssistantChat = async () => {
       try {
-        console.log("[PA Chat] Fetching from /api/assistant/chat");
+        console.log("[PA Chat] Starting fetch...");
+
         const response = await fetch(`${API_BASE_URL}/api/assistant/chat`, {
           credentials: "include",
         });
+
         console.log("[PA Chat] Response status:", response.status);
-        if (!response.ok) {
-          console.error("[PA Chat] Failed:", response.status, await response.text());
+        console.log("[PA Chat] Response ok:", response.ok);
+
+        const text = await response.text();
+        console.log("[PA Chat] Raw response text:", text);
+
+        let data;
+        try {
+          data = JSON.parse(text);
+          console.log("[PA Chat] Parsed data:", data);
+        } catch (e) {
+          console.error("[PA Chat] JSON parse error:", e);
           return;
         }
-
-        const data = await response.json();
-        console.log("[PA Chat] Response data:", data);
 
         // Backend returns: { room_id, chat_id, room_name, chat_name, is_personal }
         const chatId = data?.chat_id || data?.id;
         const roomId = data?.room_id;
 
-        console.log("[PA Chat] Parsed chatId:", chatId, "roomId:", roomId);
+        console.log("[PA Chat] Extracted chatId:", chatId);
+        console.log("[PA Chat] Extracted roomId:", roomId);
 
         if (!chatId) {
-          console.error("[PA Chat] No chat_id in response!", data);
+          console.error("[PA Chat] ❌ NO CHAT_ID IN RESPONSE!");
+          console.error("[PA Chat] Full response:", data);
           return;
         }
 
         setPersonalRoomId(roomId || null);
         setPersonalChatId(chatId || null);
 
-        console.log("[PA Chat] Set state - chatId:", chatId, "roomId:", roomId);
+        console.log("[PA Chat] ✅ State updated");
+        console.log("[PA Chat] personalChatId should now be:", chatId);
       } catch (err) {
-        console.error("[PA Chat] Error:", err);
+        console.error("[PA Chat] ❌ Fetch error:", err);
       } finally {
         setLoadingChat(false);
       }
     };
     fetchPersonalAssistantChat();
   }, []);
+
+  useEffect(() => {
+    console.log("[PA Chat State] personalChatId:", personalChatId);
+    console.log("[PA Chat State] personalRoomId:", personalRoomId);
+  }, [personalChatId, personalRoomId]);
 
   useEffect(() => {
     if (personalChatId) {

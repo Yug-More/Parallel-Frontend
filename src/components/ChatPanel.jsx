@@ -11,6 +11,13 @@ export default function ChatPanel({
   initialMessages = [],
   onMessagesUpdate = null,
 }) {
+  console.log("[ChatPanel] Rendered with:", {
+    chatId,
+    roomId,
+    user: user?.email,
+    hasInitialMessages: (initialMessages?.length || 0) > 0,
+  });
+
   const greeting = useMemo(
     () => ({
       sender: "ai",
@@ -49,20 +56,21 @@ export default function ChatPanel({
     console.log("[ChatPanel] input:", input);
   }, [input]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!chatId && !roomId) {
-        console.error("[ChatPanel] Chat not loaded after 2s. State:", {
-          chatId,
-          roomId,
-          user,
-        });
-        setStatus("Failed to load chat. Please refresh the page.");
-      }
-    }, 2000);
-
-    return () => clearTimeout(timer);
-  }, [chatId, roomId, user]);
+  // TEMPORARILY DISABLED FOR DEBUGGING:
+  // useEffect(() => {
+  //   const timer = setTimeout(() => {
+  //     if (!chatId && !roomId) {
+  //       console.error("[ChatPanel] Chat not loaded after 2s. State:", {
+  //         chatId,
+  //         roomId,
+  //         user,
+  //       });
+  //       setStatus("Failed to load chat. Please refresh the page.");
+  //     }
+  //   }, 2000);
+  //
+  //   return () => clearTimeout(timer);
+  // }, [chatId, roomId, user]);
 
   const setMessagesAndNotify = useCallback(
     (updater, notify = true) => {

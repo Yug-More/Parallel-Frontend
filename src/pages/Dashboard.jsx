@@ -240,38 +240,43 @@ export default function Dashboard() {
   useEffect(() => {
     const loadAssistantChat = async () => {
       try {
-        console.log("[Dashboard] Loading PA chat");
+        console.log("[Dashboard] Loading PA chat...");
 
         const response = await fetch(`${API_BASE_URL}/api/assistant/chat`, {
           credentials: "include",
         });
 
-        if (!response.ok) {
-          console.error("[Dashboard] PA chat failed:", response.status);
+        console.log("[Dashboard] PA response status:", response.status);
+
+        const text = await response.text();
+        console.log("[Dashboard] PA raw response:", text);
+
+        let data;
+        try {
+          data = JSON.parse(text);
+          console.log("[Dashboard] PA parsed data:", data);
+        } catch (err) {
+          console.error("[Dashboard] PA JSON parse error:", err);
           return;
         }
 
-        const data = await response.json();
-        console.log("[Dashboard] PA chat response:", data);
-
-        // Backend returns: { room_id, chat_id, room_name, chat_name, is_personal }
         const chatId = data?.chat_id || data?.id;
 
         if (!chatId) {
-          console.error("[Dashboard] No chat_id in PA response!", data);
+          console.error("[Dashboard] ❌ No chat_id in response!", data);
           return;
         }
 
         setAssistantChat({
-          ...data,
           id: chatId,
           chat_id: chatId,
           name: data?.chat_name || data?.name || "Parallel Assistant",
           room_id: data?.room_id,
         });
-        console.log("[Dashboard] PA chat loaded:", chatId);
+
+        console.log("[Dashboard] ✅ PA chat set:", chatId);
       } catch (err) {
-        console.error("[Dashboard] PA chat error:", err);
+        console.error("[Dashboard] PA error:", err);
       }
     };
     loadAssistantChat();
