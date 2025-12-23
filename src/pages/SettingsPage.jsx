@@ -2,7 +2,26 @@ import { useEffect, useMemo, useState } from "react";
 import "./Auth.css";
 import "./SettingsPage.css";
 import { API_BASE_URL } from "../config";
-import { getIntegrationsStatus, disconnectIntegration } from "../lib/tasksApi";
+import {
+  getIntegrationsStatus,
+  disconnectIntegration,
+  setCanonRefreshInterval,
+} from "../lib/tasksApi";
+
+const CANON_REFRESH_OPTIONS = [
+  { value: 0, label: "Disabled" },
+  { value: 1, label: "1m" },
+  { value: 15, label: "15m" },
+  { value: 30, label: "30m" },
+  { value: 60, label: "60m" },
+  { value: 120, label: "2h" },
+  { value: 360, label: "6h" },
+  { value: 720, label: "12h" },
+  { value: 1440, label: "24h" },
+];
+const CANON_REFRESH_VALUES = new Set(
+  CANON_REFRESH_OPTIONS.map((option) => option.value)
+);
 
 const providers = [
   {
@@ -29,7 +48,7 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState({});
   const [toast, setToast] = useState("");
-  const [canonInterval, setCanonInterval] = useState(30);
+  const [canonInterval, setCanonInterval] = useState(1);
   const [savingCanon, setSavingCanon] = useState(false);
   const [canonToast, setCanonToast] = useState("");
   const [canonError, setCanonError] = useState("");
@@ -48,11 +67,9 @@ export default function SettingsPage() {
 
         const intervalPref = data?.preferences?.canon_refresh_interval_minutes;
         console.log("[Settings] interval pref", intervalPref);
-        setCanonInterval(
-          typeof intervalPref === "number" && intervalPref > 0
-            ? intervalPref
-            : 30
-        );
+        const parsed = Number(intervalPref);
+        const normalized = CANON_REFRESH_VALUES.has(parsed) ? parsed : 1;
+        setCanonInterval(normalized);
       } catch (err) {
         console.error("Failed to load user", err);
         window.location.href = "/login";
@@ -103,6 +120,16 @@ export default function SettingsPage() {
     };
   }, [status]);
 
+  const intervalStatus = useMemo(() => {
+    if (savingCanon) return "Saving auto-refresh...";
+    if (canonInterval === 0) return "Auto-refresh disabled";
+    if (canonInterval < 60) {
+      return `Auto-refresh every ${canonInterval} minute${canonInterval === 1 ? "" : "s"}`;
+    }
+    const hours = canonInterval / 60;
+    return `Auto-refresh every ${hours} hour${hours === 1 ? "" : "s"}`;
+  }, [canonInterval, savingCanon]);
+
   const handleConnect = (path) => {
     window.location.href = path;
   };
@@ -127,29 +154,19 @@ export default function SettingsPage() {
   };
 
   const handleIntervalChange = (value) => {
+    if (savingCanon || value === canonInterval) return;
+    const previous = canonInterval;
     setCanonInterval(value);
-    setCanonToast("");
-    setCanonError("");
+    saveCanonRefresh(value, previous);
   };
 
-  const saveCanonRefresh = async () => {
+  const saveCanonRefresh = async (nextInterval, previousInterval) => {
     setSavingCanon(true);
     setCanonToast("");
     setCanonError("");
-    console.log("[Settings] Saving canon interval", canonInterval);
+    console.log("[Settings] Saving canon interval", nextInterval);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/settings/canon-refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ interval_minutes: Number(canonInterval) }),
-      });
-
-      if (!res.ok) {
-        const detail = await res.json().catch(() => null);
-        const message = detail?.detail || "Could not save settings.";
-        throw new Error(message);
-      }
+      await setCanonRefreshInterval(Number(nextInterval));
 
       console.log("[Settings] Save success, updating local state");
       setCanonToast("Auto-refresh settings saved");
@@ -159,14 +176,17 @@ export default function SettingsPage() {
               ...prev,
               preferences: {
                 ...(prev.preferences || {}),
-                canon_refresh_interval_minutes: Number(canonInterval),
+                canon_refresh_interval_minutes: Number(nextInterval),
               },
             }
           : prev
       );
     } catch (err) {
       console.error("Failed to save canon refresh setting", err);
-      setCanonError("Couldn't save settings. Try again.");
+      setCanonError(err?.message || "Couldn't save settings. Try again.");
+      if (typeof previousInterval === "number") {
+        setCanonInterval(previousInterval);
+      }
     } finally {
       setSavingCanon(false);
     }
@@ -226,21 +246,15 @@ export default function SettingsPage() {
               className="settings-select"
               value={canonInterval}
               onChange={(e) => handleIntervalChange(Number(e.target.value))}
-            >
-              <option value={1}>Every 1 minute (dev only)</option>
-              <option value={5}>Every 5 minutes</option>
-              <option value={15}>Every 15 minutes</option>
-              <option value={30}>Every 30 minutes</option>
-              <option value={60}>Every hour</option>
-            </select>
-            <button
-              className="auth-button"
-              style={{ width: "auto", padding: "10px 14px" }}
-              onClick={saveCanonRefresh}
               disabled={savingCanon}
             >
-              {savingCanon ? "Saving…" : "Save"}
-            </button>
+              {CANON_REFRESH_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <div className="settings-helper">{intervalStatus}</div>
           </div>
           {canonError && (
             <div className="settings-toast error" role="status">

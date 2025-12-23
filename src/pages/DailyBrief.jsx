@@ -58,7 +58,7 @@ export default function DailyBrief({
   const [canonicalPlan, setCanonicalPlan] = useState(null);
   const [lastAiSync, setLastAiSync] = useState(null);
   const [lastSync, setLastSync] = useState(null);
-  const [refreshIntervalMinutes, setRefreshIntervalMinutes] = useState(60);
+  const [refreshIntervalMinutes, setRefreshIntervalMinutes] = useState(1);
   const [timeRemaining, setTimeRemaining] = useState("--:--");
 
   const effectiveRefreshInterval =
@@ -466,7 +466,7 @@ export default function DailyBrief({
 
   const refreshTimerLabel =
     effectiveRefreshInterval === 0
-      ? "Auto-refresh off"
+      ? "Auto-refresh disabled"
       : `Next auto-refresh in: ${timeRemaining}`;
 
   return (

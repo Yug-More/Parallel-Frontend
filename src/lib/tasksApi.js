@@ -477,6 +477,27 @@ export async function disconnectIntegration(provider) {
   }
 }
 
+export async function setCanonRefreshInterval(intervalMinutes) {
+  const res = await fetch(`${API_BASE_URL}/api/settings/canon-refresh`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ interval_minutes: intervalMinutes }),
+  });
+
+  if (!res.ok) {
+    const detail = await res.json().catch(() => ({}));
+    const message =
+      detail?.message ||
+      detail?.error ||
+      detail?.detail ||
+      "Failed to update interval";
+    throw new Error(message);
+  }
+
+  return res.json();
+}
+
 // ---- Brief history (completed / deleted items) ----
 export async function fetchBriefHistory({ action = "all", limit = 50 } = {}) {
   const params = new URLSearchParams();

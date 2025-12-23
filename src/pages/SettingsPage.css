@@ -46,6 +46,12 @@
   margin-top: 14px;
 }
 
+.settings-helper {
+  font-size: 12px;
+  color: var(--text-secondary);
+  flex-basis: 100%;
+}
+
 .settings-label {
   font-weight: 600;
   color: var(--text);

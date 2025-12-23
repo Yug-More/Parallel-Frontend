@@ -21,7 +21,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   const [loadingBrief, setLoadingBrief] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadedCanon, setLoadedCanon] = useState(false);
-  const [refreshInterval, setRefreshInterval] = useState(60);
+  const [refreshInterval, setRefreshInterval] = useState(1);
   const [oAuthError, setOAuthError] = useState(null);
   const loadCanonRef = useRef(null);
   const refreshingRef = useRef(false);
@@ -49,7 +49,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     const intervalFromUser = user?.preferences?.canon_refresh_interval_minutes;
     if (intervalFromUser !== undefined && intervalFromUser !== null) {
       const parsed = Number(intervalFromUser);
-      const interval = Number.isNaN(parsed) ? 60 : parsed;
+      const interval = Number.isNaN(parsed) ? 1 : parsed;
       setRefreshInterval(interval);
       console.log("[Canon] Auto-refresh interval:", interval, "minutes");
       return;
@@ -66,7 +66,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         if (cancelled) return;
         const pref = userData?.preferences?.canon_refresh_interval_minutes;
         const parsed = Number(pref);
-        const interval = Number.isNaN(parsed) ? 60 : parsed;
+        const interval = Number.isNaN(parsed) ? 1 : parsed;
         setRefreshInterval(interval);
         console.log("[Canon] Auto-refresh interval:", interval, "minutes");
       } catch (err) {
@@ -81,16 +81,21 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   }, [loadingUser, user?.preferences?.canon_refresh_interval_minutes]);
 
   useEffect(() => {
-    if (!user?.id || personalChatId) return;
+    if (!user?.id) return;
+    if (personalChatId) {
+      setLoadingChat(false);
+      return;
+    }
 
     const cachedChatId = localStorage.getItem("assistantChatId");
     const cachedRoomId = localStorage.getItem("assistantRoomId");
-    if (cachedChatId && !personalChatId) {
+    if (cachedChatId) {
       console.log("[PA Chat] Using cached chatId from localStorage:", cachedChatId);
       setPersonalChatId(cachedChatId);
       if (cachedRoomId) {
         setPersonalRoomId(cachedRoomId);
       }
+      setLoadingChat(false);
       return;
     }
 
