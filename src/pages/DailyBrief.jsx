@@ -7,7 +7,7 @@ import { getIntegrationsStatus } from "../lib/tasksApi";
 import Timeline from "../components/brief/Timeline";
 import DebugContextModal from "../components/brief/DebugContextModal";
 import CompletedSidebar from "../components/brief/CompletedSidebar";
-import OrgBrief from "../components/brief/OrgBrief";
+import OrgIntelligenceGraph from "../components/brief/OrgIntelligenceGraph";
 import OutboundBrief from "../components/brief/OutboundBrief";
 
 const tabs = [
@@ -645,7 +645,7 @@ export default function DailyBrief({
                     />
                   </>
                 )}
-              {activeTab === "org" && <OrgBrief data={activeBrief.org} />}
+              {activeTab === "org" && <OrgIntelligenceGraph />}
               {activeTab === "outbound" && (
                 <OutboundBrief data={activeBrief.outbound} />
               )}
