@@ -62,6 +62,43 @@ export default function AppLayout() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+
+    const detectAndSetTimezone = async () => {
+      try {
+        const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (!userTimezone) return;
+
+        const cacheKey = `timezone_sent_${user.id}`;
+        const cached = localStorage.getItem(cacheKey);
+        if (cached === userTimezone) return;
+
+        console.log("[Timezone] Detected:", userTimezone);
+
+        const response = await fetch(`${API_BASE_URL}/api/settings/timezone`, {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ timezone: userTimezone }),
+        });
+
+        if (response.ok) {
+          console.log("[Timezone] ✅ Set to:", userTimezone);
+          localStorage.setItem(cacheKey, userTimezone);
+        } else {
+          console.warn("[Timezone] Failed to set:", response.status);
+        }
+      } catch (err) {
+        console.error("[Timezone] Failed to set:", err);
+      }
+    };
+
+    detectAndSetTimezone();
+  }, [user]);
+
   const go = (to) => {
     setPage(to);
   };

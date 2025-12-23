@@ -149,14 +149,7 @@ export default function SummaryPanel({
         ))}
       </div>
 
-      {/* Below: scrolling activity feed */}
-      <div className="activity-feed">
-        {effectiveActivity.map((item) => (
-          <div className="activity-line" key={item.id}>
-            [{item.atLabel || "--:--"}] {item.name}: {item.detail}
-          </div>
-        ))}
-      </div>
+      {/* Activity history is rendered below in the sidebar layout */}
     </aside>
   );
 }

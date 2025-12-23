@@ -48,6 +48,43 @@ export default function ActivityHistory({ userId = null, days = 7 }) {
     return `${diffDays}d ago`;
   };
 
+  const getActorName = (activity) => {
+    const actor =
+      activity.user_name ||
+      activity.actor_name ||
+      activity.name ||
+      activity.user;
+    return typeof actor === "string" ? actor.trim() : "";
+  };
+
+  const getSummaryText = (activity) => {
+    const summary = typeof activity.summary === "string" ? activity.summary : "";
+    const description =
+      typeof activity.description === "string" ? activity.description : "";
+    const message = typeof activity.message === "string" ? activity.message : "";
+    const detail = typeof activity.detail === "string" ? activity.detail : "";
+    const verb = typeof activity.verb === "string" ? activity.verb : "";
+    const subject = typeof activity.subject === "string" ? activity.subject : "";
+    const combined = [verb, subject].filter(Boolean).join(" ");
+    const baseText = summary || description || message || detail || combined;
+    const trimmed = baseText.trim();
+    const actor = getActorName(activity);
+
+    if (trimmed) {
+      if (actor) {
+        const lower = trimmed.toLowerCase();
+        const actorLower = actor.toLowerCase();
+        if (!lower.startsWith(actorLower)) {
+          return `${actor}: ${trimmed}`;
+        }
+      }
+      return trimmed;
+    }
+
+    if (actor) return `${actor}: [No recent activity]`;
+    return "[No recent activity]";
+  };
+
   if (loading && activities.length === 0) {
     return <div className="activity-history-loading">Loading activity...</div>;
   }
@@ -86,7 +123,7 @@ export default function ActivityHistory({ userId = null, days = 7 }) {
                 {formatTimestamp(activity.timestamp)}
               </div>
               <div className="activity-content">
-                <div className="activity-summary">{activity.summary}</div>
+                <div className="activity-summary">{getSummaryText(activity)}</div>
                 {activity.is_status_change && (
                   <span className="status-badge">Status Change</span>
                 )}
