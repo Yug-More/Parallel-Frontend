@@ -52,6 +52,7 @@ export default function SettingsPage() {
   const [savingCanon, setSavingCanon] = useState(false);
   const [canonToast, setCanonToast] = useState("");
   const [canonError, setCanonError] = useState("");
+  const [canonOAuthWarning, setCanonOAuthWarning] = useState(null);
 
   // Load current user to gate access
   useEffect(() => {
@@ -78,6 +79,19 @@ export default function SettingsPage() {
       }
     };
     loadMe();
+  }, []);
+
+  useEffect(() => {
+    const stored = localStorage.getItem("canonOAuthError");
+    if (!stored) return;
+    try {
+      const parsed = JSON.parse(stored);
+      if (parsed?.error === "oauth_refresh_failed") {
+        setCanonOAuthWarning(parsed);
+      }
+    } catch (err) {
+      console.warn("[Settings] Failed to parse canonOAuthError", err);
+    }
   }, []);
 
   // Handle URL params (connected=xxx)
@@ -129,6 +143,31 @@ export default function SettingsPage() {
     const hours = canonInterval / 60;
     return `Auto-refresh every ${hours} hour${hours === 1 ? "" : "s"}`;
   }, [canonInterval, savingCanon]);
+
+  const getReconnectPath = (provider) => {
+    const normalized =
+      provider === "google_gmail" || provider === "gmail"
+        ? "gmail"
+        : provider === "google_calendar" || provider === "calendar"
+        ? "calendar"
+        : null;
+    const match = providers.find((p) => p.id === normalized);
+    return match?.connectPath || null;
+  };
+
+  const handleReconnect = () => {
+    const path = getReconnectPath(canonOAuthWarning?.provider);
+    if (path) {
+      window.location.href = path;
+      return;
+    }
+    window.location.href = "/settings";
+  };
+
+  const dismissOAuthWarning = () => {
+    localStorage.removeItem("canonOAuthError");
+    setCanonOAuthWarning(null);
+  };
 
   const handleConnect = (path) => {
     window.location.href = path;
@@ -256,6 +295,33 @@ export default function SettingsPage() {
             </select>
             <div className="settings-helper">{intervalStatus}</div>
           </div>
+          {canonOAuthWarning && (
+            <div className="settings-toast error settings-warning" role="status">
+              <span className="settings-toast-icon">⚠️</span>
+              <div className="settings-warning-text">
+                <div className="settings-warning-title">Connection required</div>
+                <div className="settings-warning-message">
+                  {canonOAuthWarning.message || "Please reconnect your account."}
+                </div>
+              </div>
+              <div className="settings-warning-actions">
+                <button
+                  type="button"
+                  className="settings-warning-btn primary"
+                  onClick={handleReconnect}
+                >
+                  Reconnect
+                </button>
+                <button
+                  type="button"
+                  className="settings-warning-btn secondary"
+                  onClick={dismissOAuthWarning}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
           {canonError && (
             <div className="settings-toast error" role="status">
               <span className="settings-toast-icon">⚠️</span>

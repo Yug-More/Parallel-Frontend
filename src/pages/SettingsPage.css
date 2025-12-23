@@ -111,3 +111,61 @@
   border: 1px solid #fecdd3;
   color: #9f1239;
 }
+
+.settings-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.settings-warning-text {
+  flex: 1;
+  min-width: 220px;
+}
+
+.settings-warning-title {
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.settings-warning-message {
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.settings-warning-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.settings-warning-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.settings-warning-btn.primary {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.settings-warning-btn.primary:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.settings-warning-btn.secondary {
+  background: transparent;
+  border-color: #fca5a5;
+  color: #9f1239;
+}
+
+.settings-warning-btn.secondary:hover {
+  background: rgba(239, 68, 68, 0.1);
+}

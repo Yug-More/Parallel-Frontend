@@ -239,6 +239,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         setRecommendations(data.recommendations || []);
         setLoadedCanon(true);
         setOAuthError(null);
+        localStorage.removeItem("canonOAuthError");
         setLastCanonSync(data.last_sync || data.last_ai_sync || null);
       }
     } catch (error) {
@@ -298,6 +299,18 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
       }
 
       if (!response.ok) {
+        if (response.status === 401 && data?.error === "oauth_refresh_failed") {
+          const oauthPayload = {
+            provider: data?.provider || "google",
+            message:
+              data?.message || "Please reconnect your accounts in Settings.",
+            error: data?.error,
+          };
+          setOAuthError(oauthPayload);
+          localStorage.setItem("canonOAuthError", JSON.stringify(oauthPayload));
+          return;
+        }
+
         console.error("[Canon] Failed:", response.status, raw);
         throw new Error("Failed to load canon");
       }
@@ -357,12 +370,14 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
 
         if (refreshResult.response.status === 401) {
           console.error("[Canon] OAuth error:", refreshResult.data);
-          setOAuthError({
+          const oauthPayload = {
             provider: refreshResult.data?.provider || "google",
             message:
               refreshResult.data?.message || "Please reconnect your accounts",
             error: refreshResult.data?.error,
-          });
+          };
+          setOAuthError(oauthPayload);
+          localStorage.setItem("canonOAuthError", JSON.stringify(oauthPayload));
           return;
         }
 
@@ -380,6 +395,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         }
 
         setOAuthError(null);
+        localStorage.removeItem("canonOAuthError");
         if (loadCanonRef.current) {
           await loadCanonRef.current({ skipEmptyCheck: true });
         }
@@ -390,6 +406,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
       setRecommendations(data.recommendations || []);
       setLoadedCanon(true);
       setOAuthError(null);
+      localStorage.removeItem("canonOAuthError");
     } catch (error) {
       console.error("[Canon] Failed to load:", error);
     }
@@ -421,16 +438,18 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     try {
       const refreshResult = await performCanonRefresh();
 
-      if (refreshResult.response.status === 401) {
-        console.error("[Canon] OAuth error:", refreshResult.data);
-        setOAuthError({
-          provider: refreshResult.data?.provider || "google",
-          message:
-            refreshResult.data?.message || "Please reconnect your accounts",
-          error: refreshResult.data?.error,
-        });
-        return;
-      }
+    if (refreshResult.response.status === 401) {
+      console.error("[Canon] OAuth error:", refreshResult.data);
+      const oauthPayload = {
+        provider: refreshResult.data?.provider || "google",
+        message:
+          refreshResult.data?.message || "Please reconnect your accounts",
+        error: refreshResult.data?.error,
+      };
+      setOAuthError(oauthPayload);
+      localStorage.setItem("canonOAuthError", JSON.stringify(oauthPayload));
+      return;
+    }
 
       if (!refreshResult.response.ok) {
         console.error(
@@ -445,10 +464,11 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         return;
       }
 
-      console.log("[Canon] Refresh successful:", refreshResult.data);
-      setOAuthError(null);
+    console.log("[Canon] Refresh successful:", refreshResult.data);
+    setOAuthError(null);
+    localStorage.removeItem("canonOAuthError");
 
-      await loadCanon({ skipEmptyCheck: true });
+    await loadCanon({ skipEmptyCheck: true });
     } catch (err) {
       console.error("[Canon] Refresh error:", err);
       setOAuthError({
