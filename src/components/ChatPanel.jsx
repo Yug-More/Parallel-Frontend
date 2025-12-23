@@ -3,6 +3,8 @@ import "./ChatPanel.css";
 import ChatBubble from "./ChatBubble";
 import { API_BASE_URL } from "../config";
 import { getUserAgent } from "../lib/tasksApi";
+import { searchRAG, formatRAGContext } from "../api/ragApi";
+import { shouldUseRAG, getRAGTriggerReason } from "../utils/ragTriggers";
 
 export default function ChatPanel({
   user,
@@ -37,7 +39,9 @@ export default function ChatPanel({
   const [showTeamSummary, setShowTeamSummary] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [uploadPreviews, setUploadPreviews] = useState([]);
+  const [ragInfo, setRagInfo] = useState(null);
   const fileInputRef = useRef(null);
+  const ragTimeoutRef = useRef(null);
   const lastChatIdRef = useRef(null);
   const messagesInitialized = useRef(false);
 
@@ -55,6 +59,21 @@ export default function ChatPanel({
   useEffect(() => {
     console.log("[ChatPanel] input:", input);
   }, [input]);
+
+  useEffect(() => {
+    return () => {
+      if (ragTimeoutRef.current) {
+        clearTimeout(ragTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleClearRagInfo = useCallback(() => {
+    if (ragTimeoutRef.current) {
+      clearTimeout(ragTimeoutRef.current);
+    }
+    ragTimeoutRef.current = setTimeout(() => setRagInfo(null), 3000);
+  }, []);
 
   // TEMPORARILY DISABLED FOR DEBUGGING:
   // useEffect(() => {
@@ -306,12 +325,57 @@ export default function ChatPanel({
     setMessagesAndNotify((prev) => [...prev, userMessage]);
     const currentInput = input;
     const currentFiles = selectedFiles;
+    const trimmedInput = currentInput.trim();
     setInput("");
     setSelectedFiles([]);
     setUploadPreviews([]);
     setTyping(true);
 
     try {
+      let ragContext = null;
+      let usedRAG = false;
+
+      if (trimmedInput && shouldUseRAG(trimmedInput)) {
+        if (roomId) {
+          const reason = getRAGTriggerReason(trimmedInput);
+          usedRAG = true;
+          setRagInfo({ status: "searching", reason });
+
+          try {
+            const ragResults = await searchRAG(roomId, trimmedInput, 10);
+            const results =
+              ragResults?.results ||
+              ragResults?.items ||
+              ragResults?.matches ||
+              [];
+
+            if (results.length > 0) {
+              ragContext = formatRAGContext(results);
+              setRagInfo({
+                status: "found",
+                count: results.length,
+                reason,
+              });
+            } else {
+              setRagInfo({ status: "none", reason });
+            }
+          } catch (err) {
+            console.error("[Chat] RAG search failed:", err);
+            setRagInfo({ status: "none", reason: "History search failed" });
+          } finally {
+            scheduleClearRagInfo();
+          }
+        } else {
+          console.log("[Chat] RAG skipped: no roomId available");
+        }
+      } else {
+        setRagInfo(null);
+      }
+
+      const messageContent = ragContext
+        ? `${ragContext}\n\n<user_query>\n${currentInput}\n</user_query>`
+        : currentInput;
+
       setStatus("Sending to backend...");
       const target = chatId
         ? `${API_BASE_URL}/api/chats/${chatId}/ask`
@@ -321,7 +385,7 @@ export default function ChatPanel({
 
       if (currentFiles.length > 0) {
         const formData = new FormData();
-        formData.append("content", currentInput);
+        formData.append("content", messageContent);
         formData.append("user_id", user.id);
         formData.append("user_name", user.name);
         formData.append("mode", "team");
@@ -339,7 +403,7 @@ export default function ChatPanel({
         body = JSON.stringify({
           user_id: user.id,
           user_name: user.name,
-          content: currentInput,
+          content: messageContent,
           chat_id: chatId || undefined,
           room_id: roomId || undefined,
           mode: "team",
@@ -378,7 +442,8 @@ export default function ChatPanel({
         const assistantMsg = { 
           sender: "ai", 
           text: lastAssistant.content, 
-          role: "assistant" 
+          role: "assistant",
+          metadata: usedRAG ? { usedRAG: true } : undefined,
         };
         
         // notify=true updates Dashboard so it doesn't need to refetch
@@ -489,6 +554,30 @@ export default function ChatPanel({
             <p style={{ marginTop: 6, marginBottom: 0 }}>
               {teamSummary.summary || "No summary available."}
             </p>
+          </div>
+        )}
+        {ragInfo && (
+          <div className={`rag-indicator rag-${ragInfo.status}`}>
+            {ragInfo.status === "searching" && (
+              <>
+                <span className="rag-spinner">🔍</span>
+                <span>{ragInfo.reason}...</span>
+              </>
+            )}
+            {ragInfo.status === "found" && (
+              <>
+                <span className="rag-icon">✓</span>
+                <span>
+                  Found {ragInfo.count} relevant messages from history
+                </span>
+              </>
+            )}
+            {ragInfo.status === "none" && (
+              <>
+                <span className="rag-icon">ℹ️</span>
+                <span>No relevant history found - using recent context</span>
+              </>
+            )}
           </div>
         )}
         {uploadPreviews.length > 0 && (

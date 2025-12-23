@@ -89,6 +89,77 @@
   40% { transform: translateY(-3px); opacity: 1; }
 }
 
+.rag-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  margin-bottom: 8px;
+  animation: slideDown 0.2s ease;
+}
+
+.rag-searching {
+  background: #fef3c7;
+  border: 1px solid #fbbf24;
+  color: #92400e;
+}
+
+.rag-found {
+  background: #d1fae5;
+  border: 1px solid #34d399;
+  color: #065f46;
+}
+
+.rag-none {
+  background: #e0e7ff;
+  border: 1px solid #818cf8;
+  color: #3730a3;
+}
+
+[data-theme="dark"] .rag-searching {
+  background: rgba(251, 191, 36, 0.2);
+  border-color: rgba(251, 191, 36, 0.6);
+  color: #fbbf24;
+}
+
+[data-theme="dark"] .rag-found {
+  background: rgba(52, 211, 153, 0.2);
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #34d399;
+}
+
+[data-theme="dark"] .rag-none {
+  background: rgba(129, 140, 248, 0.2);
+  border-color: rgba(129, 140, 248, 0.5);
+  color: #a5b4fc;
+}
+
+.rag-spinner {
+  display: inline-block;
+  animation: spin 1s linear infinite;
+}
+
+.rag-icon {
+  font-size: 16px;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
 .chat-input {
   flex: 1;
   min-width: 200px;

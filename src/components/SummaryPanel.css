@@ -108,6 +108,18 @@
   border-bottom: none;
 }
 
+.activity-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.activity-section .summary-panel {
+  position: static;
+  height: auto;
+}
+
 @media (max-width: 1180px) {
   .summary-panel {
     position: static;

@@ -26,11 +26,12 @@ export default function SummaryPanel({
 
     const fetchActivity = async () => {
       try {
+        console.log("[Activity] Fetching team activity");
         const res = await fetch(`${API_BASE_URL}/api/team/activity`, {
           credentials: "include",
         });
         if (!res.ok) {
-          console.error("team/activity failed", res.status);
+          console.error("[Activity] Fetch failed:", res.status);
           return;
         }
         const data = await res.json();
@@ -43,6 +44,8 @@ export default function SummaryPanel({
             const at = m.last_activity.at
               ? new Date(m.last_activity.at)
               : null;
+            const rawDetail = m.last_activity.message || "";
+            const detail = rawDetail.trim() || "[No recent activity]";
 
             return {
               id: `${m.id}-${m.last_activity.at || ""}`, // unique key
@@ -50,7 +53,7 @@ export default function SummaryPanel({
               name: m.name,
               role: m.role,
               state: m.last_activity.room_name || "Active",
-              detail: m.last_activity.message || "",
+              detail,
               at,
               atLabel: at
                 ? at.toLocaleTimeString([], {
@@ -64,19 +67,24 @@ export default function SummaryPanel({
 
         if (!cancelled) {
           setActivityLog(events);
+          console.log(
+            "[Activity] ✅ Updated with",
+            events.length,
+            "activities"
+          );
         }
       } catch (err) {
-        console.error("team/activity error", err);
+        console.error("[Activity] Error fetching:", err);
       }
     };
 
     fetchActivity();
-    const id = setInterval(fetchActivity, 1000);
+    const id = setInterval(fetchActivity, 30000);
     return () => {
       cancelled = true;
       clearInterval(id);
     };
-  }, []);
+  }, [API_BASE_URL]);
 
   // ----------------------------------------
   // Fallback activity if nothing from backend

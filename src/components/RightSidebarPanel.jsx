@@ -3,6 +3,7 @@ import SummaryPanel from "./SummaryPanel";
 import TeamPanel from "./TeamPanel";
 import NotificationsPanel from "./NotificationsPanel";
 import HistoryPanel from "./history/HistoryPanel";
+import ActivityHistory from "./activity/ActivityHistory";
 
 function TeamView({ user, statuses = [], liveLog = [] }) {
   const summarize = (text) => {
@@ -88,12 +89,15 @@ export default function RightSidebarPanel({
   return (
     <div className="dashboard-right">
       {rightSidebarView === "summary" && (
-        <SummaryPanel
-          user={user}
-          activeTool={activeTool}
-          activityLog={activityLog}
-          roomData={roomData}
-        />
+        <div className="activity-section">
+          <SummaryPanel
+            user={user}
+            activeTool={activeTool}
+            activityLog={activityLog}
+            roomData={roomData}
+          />
+          <ActivityHistory days={7} />
+        </div>
       )}
       {rightSidebarView === "notifications" && <NotificationsPanel user={user} />}
       {rightSidebarView === "history" && (
