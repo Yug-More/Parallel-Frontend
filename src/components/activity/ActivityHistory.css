@@ -63,12 +63,17 @@
 
 .activity-content {
   flex: 1;
+  min-width: 0;
 }
 
 .activity-summary {
   font-size: 14px;
   color: #111827;
   line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  white-space: normal;
+  max-width: 100%;
 }
 
 .status-badge {

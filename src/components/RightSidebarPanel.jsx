@@ -96,7 +96,7 @@ export default function RightSidebarPanel({
             activityLog={activityLog}
             roomData={roomData}
           />
-          <ActivityHistory days={7} />
+          <ActivityHistory days={7} isAdmin={user?.is_platform_admin === true} />
         </div>
       )}
       {rightSidebarView === "notifications" && <NotificationsPanel user={user} />}

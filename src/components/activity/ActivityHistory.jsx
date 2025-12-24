@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getActivityHistory } from "../../api/activityApi";
 import "./ActivityHistory.css";
 
-export default function ActivityHistory({ userId = null, days = 7 }) {
+export default function ActivityHistory({ userId = null, days = 7, isAdmin = false }) {
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -128,18 +128,19 @@ export default function ActivityHistory({ userId = null, days = 7 }) {
                   <span className="status-badge">Status Change</span>
                 )}
               </div>
-              {activity.similarity_to_status != null && (
-                <div className="activity-debug">
-                  Similarity to status:{" "}
-                  {(activity.similarity_to_status * 100).toFixed(0)}%
-                  {activity.similarity_to_previous != null && (
-                    <>
-                      , to previous:{" "}
-                      {(activity.similarity_to_previous * 100).toFixed(0)}%
-                    </>
-                  )}
-                </div>
-              )}
+              {isAdmin &&
+                activity.similarity_to_status != null && (
+                  <div className="activity-debug">
+                    Similarity to status:{" "}
+                    {(activity.similarity_to_status * 100).toFixed(0)}%
+                    {activity.similarity_to_previous != null && (
+                      <>
+                        , to previous:{" "}
+                        {(activity.similarity_to_previous * 100).toFixed(0)}%
+                      </>
+                    )}
+                  </div>
+                )}
             </div>
           ))
         )}
