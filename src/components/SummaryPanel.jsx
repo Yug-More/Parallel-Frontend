@@ -2,6 +2,7 @@
 import { useEffect, useState, useMemo } from "react";
 import "./SummaryPanel.css";
 import { API_BASE_URL } from "../config";
+import { logger } from "../utils/logger";
 
 const statusMap = {
   Chat: { label: "In chat", detail: "Responding to workspace asks." },
@@ -26,12 +27,12 @@ export default function SummaryPanel({
 
     const fetchActivity = async () => {
       try {
-        console.log("[Activity] Fetching team activity");
+        logger.debug("[Activity] Fetching team activity");
         const res = await fetch(`${API_BASE_URL}/api/team/activity`, {
           credentials: "include",
         });
         if (!res.ok) {
-          console.error("[Activity] Fetch failed:", res.status);
+          logger.error("[Activity] Fetch failed:", res.status);
           return;
         }
         const data = await res.json();
@@ -67,14 +68,14 @@ export default function SummaryPanel({
 
         if (!cancelled) {
           setActivityLog(events);
-          console.log(
+          logger.debug(
             "[Activity] ✅ Updated with",
             events.length,
             "activities"
           );
         }
       } catch (err) {
-        console.error("[Activity] Error fetching:", err);
+        logger.error("[Activity] Error fetching:", err);
       }
     };
 

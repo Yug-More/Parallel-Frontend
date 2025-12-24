@@ -5,6 +5,7 @@ import { API_BASE_URL } from "../config";
 import { getUserAgent } from "../lib/tasksApi";
 import { searchRAG, formatRAGContext } from "../api/ragApi";
 import { shouldUseRAG, getRAGTriggerReason } from "../utils/ragTriggers";
+import { logger } from "../utils/logger";
 
 export default function ChatPanel({
   user,
@@ -13,7 +14,7 @@ export default function ChatPanel({
   initialMessages = [],
   onMessagesUpdate = null,
 }) {
-  console.log("[ChatPanel] Rendered with:", {
+  logger.debug("[ChatPanel] Rendered with:", {
     chatId,
     roomId,
     user: user?.email || user?.name || user?.id,
@@ -46,18 +47,18 @@ export default function ChatPanel({
   const messagesInitialized = useRef(false);
 
   useEffect(() => {
-    console.log("[DEBUG] chatId:", chatId);
-    console.log("[DEBUG] roomId:", roomId);
-    console.log("[DEBUG] user:", user);
-    console.log("[DEBUG] input disabled?", !chatId && !roomId);
+    logger.debug("[DEBUG] chatId:", chatId);
+    logger.debug("[DEBUG] roomId:", roomId);
+    logger.debug("[DEBUG] user:", user);
+    logger.debug("[DEBUG] input disabled?", !chatId && !roomId);
   }, [chatId, roomId, user]);
 
   useEffect(() => {
-    console.log("[ChatPanel] messages:", messages);
+    logger.debug("[ChatPanel] messages:", messages);
   }, [messages]);
 
   useEffect(() => {
-    console.log("[ChatPanel] input:", input);
+    logger.debug("[ChatPanel] input:", input);
   }, [input]);
 
   useEffect(() => {
@@ -123,7 +124,7 @@ export default function ChatPanel({
         setAgentId(nextAgentId);
       } catch (err) {
         if (!cancelled) {
-          console.error("[ChatPanel] Failed to load agent", err);
+          logger.error("[ChatPanel] Failed to load agent", err);
         }
       }
     };
@@ -170,7 +171,7 @@ export default function ChatPanel({
       setShowTeamSummary(true);
       setTeamUpdatesCount(0);
     } catch (err) {
-      console.error("Failed to load team updates summary", err);
+      logger.error("Failed to load team updates summary", err);
     }
   };
 
@@ -244,7 +245,7 @@ export default function ChatPanel({
           setStatus(`Error: ${data.message}`);
         }
       } catch (err) {
-        console.error("Error parsing event", err);
+        logger.error("Error parsing event", err);
       }
     };
 
@@ -360,13 +361,13 @@ export default function ChatPanel({
               setRagInfo({ status: "none", reason });
             }
           } catch (err) {
-            console.error("[Chat] RAG search failed:", err);
+            logger.error("[Chat] RAG search failed:", err);
             setRagInfo({ status: "none", reason: "History search failed" });
           } finally {
             scheduleClearRagInfo();
           }
         } else {
-          console.log("[Chat] RAG skipped: no roomId available");
+          logger.debug("[Chat] RAG skipped: no roomId available");
         }
       } else {
         setRagInfo(null);
@@ -420,7 +421,7 @@ export default function ChatPanel({
       if (!res.ok) {
         const detail = await res.json().catch(() => ({}));
         const msg = detail?.detail || `Request failed (${res.status})`;
-        console.error("Ask failed", res.status, msg);
+        logger.error("Ask failed", res.status, msg);
         throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
       }
 
