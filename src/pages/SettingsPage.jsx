@@ -334,6 +334,8 @@ export default function SettingsPage() {
           {providers.map((p) => {
             const info = providerState[p.id] || {};
             const connected = !!info.connected;
+            const healthy = info.healthy !== false;
+            const needsReconnect = info.needs_reconnect === true;
             const updated =
               info.updated_at &&
               new Date(info.updated_at).toLocaleString(undefined, {
@@ -342,6 +344,17 @@ export default function SettingsPage() {
                 hour: "numeric",
                 minute: "2-digit",
               });
+
+            // Determine status badge
+            let statusBadge = { text: "Not connected", bg: "rgba(255,255,255,0.04)", color: "var(--text-secondary)", icon: "❌" };
+            if (connected && needsReconnect) {
+              statusBadge = { text: "Expired", bg: "#FFF4E6", color: "#FF9500", icon: "⚠️" };
+            } else if (connected && healthy) {
+              statusBadge = { text: "Connected", bg: "rgba(0,200,0,0.1)", color: "#0a8", icon: "✅" };
+            } else if (connected && !healthy) {
+              statusBadge = { text: "Unhealthy", bg: "#FEF2F2", color: "#DC2626", icon: "⚠️" };
+            }
+
             return (
               <div key={p.id} className="settings-card">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -352,16 +365,22 @@ export default function SettingsPage() {
                     </div>
                   </div>
                   <span
+                    className="integration-status-badge"
                     style={{
-                      padding: "4px 8px",
+                      padding: "6px 10px",
                       borderRadius: "999px",
                       border: "1px solid var(--border)",
-                      background: connected ? "rgba(0,200,0,0.1)" : "rgba(255,255,255,0.04)",
-                      color: connected ? "#0a8" : "var(--text-secondary)",
+                      background: statusBadge.bg,
+                      color: statusBadge.color,
                       fontSize: 12,
+                      fontWeight: 600,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
                     }}
                   >
-                    {connected ? "Connected" : "Not connected"}
+                    <span>{statusBadge.icon}</span>
+                    <span>{statusBadge.text}</span>
                   </span>
                 </div>
 
@@ -373,14 +392,34 @@ export default function SettingsPage() {
 
                 <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
                   {connected ? (
-                    <button
-                      className="auth-button"
-                      style={{ width: "auto", padding: "10px 14px" }}
-                      disabled={busy[p.id]}
-                      onClick={() => handleDisconnect(p.disconnectKey)}
-                    >
-                      {busy[p.id] ? "Disconnecting…" : "Disconnect"}
-                    </button>
+                    <>
+                      {needsReconnect && (
+                        <button
+                          className="auth-button"
+                          style={{
+                            width: "auto",
+                            padding: "10px 14px",
+                            background: "linear-gradient(135deg, #FF9500, #FFB340)",
+                          }}
+                          onClick={() => handleConnect(p.connectPath)}
+                        >
+                          Reconnect
+                        </button>
+                      )}
+                      <button
+                        className="auth-button"
+                        style={{
+                          width: "auto",
+                          padding: "10px 14px",
+                          background: needsReconnect ? "rgba(0,0,0,0.05)" : undefined,
+                          color: needsReconnect ? "#6E6E73" : undefined,
+                        }}
+                        disabled={busy[p.id]}
+                        onClick={() => handleDisconnect(p.disconnectKey)}
+                      >
+                        {busy[p.id] ? "Disconnecting…" : "Disconnect"}
+                      </button>
+                    </>
                   ) : (
                     <button
                       className="auth-button"

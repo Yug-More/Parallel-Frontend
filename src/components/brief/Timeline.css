@@ -162,6 +162,21 @@
   border-left: 4px solid #d1d5db;
 }
 
+/* Timeline Hero Header */
+.timeline-hero-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.timeline-hero-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: #111827;
+}
+
 @media (max-width: 768px) {
   .timeline-container {
     padding: 12px;
@@ -178,5 +193,11 @@
   .task-actions {
     flex-direction: column;
     align-items: flex-end;
+  }
+
+  .timeline-hero-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
 }

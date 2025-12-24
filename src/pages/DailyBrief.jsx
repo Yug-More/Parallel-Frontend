@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import "./Auth.css";
 import { API_BASE_URL } from "../config";
 import { getIntegrationsStatus } from "../lib/tasksApi";
@@ -26,6 +26,20 @@ const formatRemaining = (totalSeconds) => {
   }
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 };
+
+function formatRelativeTime(isoString) {
+  if (!isoString) return "";
+  const now = new Date();
+  const then = new Date(isoString);
+  const diffMs = now - then;
+  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+  const diffDays = Math.floor(diffHours / 24);
+
+  if (diffHours < 1) return "Just now";
+  if (diffHours < 24) return `${diffHours} hours ago`;
+  if (diffDays === 1) return "Yesterday";
+  return `${diffDays} days ago`;
+}
 
 export default function DailyBrief({
   onHistoryChange = () => {},
@@ -191,6 +205,10 @@ export default function DailyBrief({
       const canonPersonal = {
         timeline: data.timeline || {},
         priorities: data.priorities || [],
+        integrations: data.integrations || {},
+        data_stale: data.data_stale || false,
+        needs_reconnect: data.needs_reconnect || false,
+        last_sync: data.last_sync || data.last_ai_sync || null,
       };
 
       setCanonicalPlan({ personal: canonPersonal });
@@ -626,25 +644,49 @@ export default function DailyBrief({
                         </button>
                       </div>
                     )}
+
+                  {/* OAuth Connection Warning */}
+                  {filteredPersonal?.needs_reconnect && (
+                    <div className="integration-warning">
+                      <div className="warning-icon">⚠️</div>
+                      <div className="warning-content">
+                        <h4>Connection Issue</h4>
+                        <p>
+                          Your{" "}
+                          {filteredPersonal.integrations?.gmail?.needs_reconnect ? "Gmail" : ""}
+                          {filteredPersonal.integrations?.gmail?.needs_reconnect &&
+                          filteredPersonal.integrations?.calendar?.needs_reconnect
+                            ? " and "
+                            : ""}
+                          {filteredPersonal.integrations?.calendar?.needs_reconnect ? "Calendar" : ""}{" "}
+                          connection expired.{" "}
+                          <Link to="/settings">Reconnect in Settings</Link> to get fresh updates.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className={`canon-section ${filteredPersonal?.data_stale ? "stale-data" : ""}`}>
                     <div className="timeline-hero-header">
                       <h2 className="timeline-hero-title">Timeline</h2>
-                      {/* <button
-                        className="ai-handled"
-                        onClick={() => {}}
-                        type="button"
-                        title="AI handled count (coming soon)"
-                      >
-                        🤖 AI handled 0 tasks today
-                      </button> */}
+                      {filteredPersonal?.last_sync && (
+                        <div className="last-sync-indicator">
+                          Last updated: {formatRelativeTime(filteredPersonal.last_sync)}
+                          {filteredPersonal.data_stale && " (Data may be outdated)"}
+                        </div>
+                      )}
                     </div>
-                    <Timeline
-                      items={heroTimeline}
-                      onComplete={handleComplete}
-                      onDelete={handleDelete}
-                      onRefresh={handleTimelineRefresh}
-                    />
-                  </>
-                )}
+                    <div className="canon-content">
+                      <Timeline
+                        items={heroTimeline}
+                        onComplete={handleComplete}
+                        onDelete={handleDelete}
+                        onRefresh={handleTimelineRefresh}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
               {activeTab === "org" && <OrgIntelligenceGraph />}
               {activeTab === "outbound" && (
                 <OutboundBrief data={activeBrief.outbound} />
