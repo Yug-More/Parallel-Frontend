@@ -211,6 +211,15 @@ export default function DailyBrief({
         last_sync: data.last_sync || data.last_ai_sync || null,
       };
 
+      // Debug logging for OAuth status
+      console.log('[Canon API] Raw response:', {
+        needs_reconnect: data.needs_reconnect,
+        data_stale: data.data_stale,
+        integrations: data.integrations,
+        last_sync: data.last_sync,
+      });
+      console.log('[Canon API] Constructed canonPersonal:', canonPersonal);
+
       setCanonicalPlan({ personal: canonPersonal });
       setLastAiSync(data.last_ai_sync || null);
       setLastSync(data.last_sync || data.last_ai_sync || null);
@@ -402,7 +411,7 @@ export default function DailyBrief({
 
   const filteredPersonal = useMemo(() => {
     const p = personalData || {};
-    return {
+    const result = {
       ...p,
       priorities: filterList(p.priorities),
       unread_emails: filterList(p.unread_emails),
@@ -412,6 +421,18 @@ export default function DailyBrief({
       actions: filterList(p.actions),
       timeline: filteredTimeline,
     };
+
+    // Debug logging for OAuth warning
+    console.log('[DailyBrief] filteredPersonal debug:', {
+      needs_reconnect: result.needs_reconnect,
+      data_stale: result.data_stale,
+      integrations: result.integrations,
+      last_sync: result.last_sync,
+      personalData_needs_reconnect: p.needs_reconnect,
+      personalData_integrations: p.integrations,
+    });
+
+    return result;
   }, [personalData, filteredTimeline, dismissedItems]);
 
   const heroTimeline = useMemo(() => {
@@ -646,20 +667,57 @@ export default function DailyBrief({
                     )}
 
                   {/* OAuth Connection Warning */}
-                  {filteredPersonal?.needs_reconnect && (
+                  {(() => {
+                    // Comprehensive debug logging
+                    const debugInfo = {
+                      filteredPersonal_exists: !!filteredPersonal,
+                      needs_reconnect_value: filteredPersonal?.needs_reconnect,
+                      needs_reconnect_type: typeof filteredPersonal?.needs_reconnect,
+                      integrations: filteredPersonal?.integrations,
+                      gmail_needs_reconnect: filteredPersonal?.integrations?.gmail?.needs_reconnect,
+                      calendar_needs_reconnect: filteredPersonal?.integrations?.calendar?.needs_reconnect,
+                      data_stale: filteredPersonal?.data_stale,
+                      last_sync: filteredPersonal?.last_sync,
+                      will_show_warning: !!filteredPersonal?.needs_reconnect,
+                      canonicalPlan: canonicalPlan?.personal,
+                      brief: brief?.personal,
+                    };
+                    console.log('[DailyBrief Render] OAuth Warning Debug:', debugInfo);
+
+                    // Also check if integrations have needs_reconnect without top-level flag
+                    const hasIntegrationIssues =
+                      filteredPersonal?.integrations?.gmail?.needs_reconnect ||
+                      filteredPersonal?.integrations?.calendar?.needs_reconnect;
+
+                    if (hasIntegrationIssues && !filteredPersonal?.needs_reconnect) {
+                      console.warn('[DailyBrief] ⚠️ Integration needs reconnect but top-level flag is false!', {
+                        gmail: filteredPersonal?.integrations?.gmail,
+                        calendar: filteredPersonal?.integrations?.calendar,
+                        topLevel: filteredPersonal?.needs_reconnect,
+                      });
+                    }
+
+                    return null;
+                  })()}
+
+                  {/* Show warning if either top-level needs_reconnect OR any integration needs reconnect */}
+                  {(filteredPersonal?.needs_reconnect ||
+                    filteredPersonal?.integrations?.gmail?.needs_reconnect ||
+                    filteredPersonal?.integrations?.calendar?.needs_reconnect) && (
                     <div className="integration-warning">
                       <div className="warning-icon">⚠️</div>
                       <div className="warning-content">
                         <h4>Connection Issue</h4>
                         <p>
                           Your{" "}
-                          {filteredPersonal.integrations?.gmail?.needs_reconnect ? "Gmail" : ""}
-                          {filteredPersonal.integrations?.gmail?.needs_reconnect &&
-                          filteredPersonal.integrations?.calendar?.needs_reconnect
+                          {filteredPersonal?.integrations?.gmail?.needs_reconnect ? "Gmail" : ""}
+                          {filteredPersonal?.integrations?.gmail?.needs_reconnect &&
+                          filteredPersonal?.integrations?.calendar?.needs_reconnect
                             ? " and "
                             : ""}
-                          {filteredPersonal.integrations?.calendar?.needs_reconnect ? "Calendar" : ""}{" "}
-                          connection expired.{" "}
+                          {filteredPersonal?.integrations?.calendar?.needs_reconnect ? "Calendar" : ""}{" "}
+                          connection{filteredPersonal?.integrations?.gmail?.needs_reconnect &&
+                          filteredPersonal?.integrations?.calendar?.needs_reconnect ? "s" : ""} expired.{" "}
                           <Link to="/settings">Reconnect in Settings</Link> to get fresh updates.
                         </p>
                       </div>
