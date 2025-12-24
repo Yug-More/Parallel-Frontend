@@ -235,7 +235,14 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         throw new Error("Invalid canon response");
       }
       if (data?.exists) {
-        setCanonicalPlan({ timeline: data.timeline, priorities: data.priorities });
+        setCanonicalPlan({
+          timeline: data.timeline,
+          priorities: data.priorities,
+          integrations: data.integrations || {},
+          data_stale: data.data_stale || false,
+          needs_reconnect: data.needs_reconnect || false,
+          last_sync: data.last_sync || data.last_ai_sync || null,
+        });
         setRecommendations(data.recommendations || []);
         setLoadedCanon(true);
         setOAuthError(null);
@@ -402,7 +409,14 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         return;
       }
 
-      setCanonicalPlan({ timeline, priorities });
+      setCanonicalPlan({
+        timeline,
+        priorities,
+        integrations: data.integrations || {},
+        data_stale: data.data_stale || false,
+        needs_reconnect: data.needs_reconnect || false,
+        last_sync: data.last_sync || data.last_ai_sync || null,
+      });
       setRecommendations(data.recommendations || []);
       setLoadedCanon(true);
       setOAuthError(null);
@@ -638,6 +652,10 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
                 ? {
                     timeline: canonicalPlan?.timeline || {},
                     priorities: canonicalPlan?.priorities || [],
+                    integrations: canonicalPlan?.integrations || {},
+                    data_stale: canonicalPlan?.data_stale || false,
+                    needs_reconnect: canonicalPlan?.needs_reconnect || false,
+                    last_sync: canonicalPlan?.last_sync || null,
                   }
                 : null
             }
