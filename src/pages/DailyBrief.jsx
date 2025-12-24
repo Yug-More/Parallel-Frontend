@@ -668,61 +668,115 @@ export default function DailyBrief({
 
                   {/* OAuth Connection Warning */}
                   {(() => {
-                    // Comprehensive debug logging
-                    const debugInfo = {
+                    // Check for integration issues
+                    const gmailNeedsReconnect = filteredPersonal?.integrations?.gmail?.needs_reconnect === true;
+                    const calendarNeedsReconnect = filteredPersonal?.integrations?.calendar?.needs_reconnect === true;
+                    const gmailNotConnected = filteredPersonal?.integrations?.gmail?.connected === false;
+                    const calendarNotConnected = filteredPersonal?.integrations?.calendar?.connected === false;
+
+                    const hasIssues =
+                      filteredPersonal?.needs_reconnect ||
+                      gmailNeedsReconnect ||
+                      calendarNeedsReconnect ||
+                      gmailNotConnected ||
+                      calendarNotConnected;
+
+                    // Calculate stale data check for debugging
+                    const lastSyncDate = filteredPersonal?.last_sync ? new Date(filteredPersonal.last_sync) : null;
+                    const hoursSinceSync = lastSyncDate ? (Date.now() - lastSyncDate.getTime()) / (1000 * 60 * 60) : 0;
+                    const isVeryStale = filteredPersonal?.data_stale && hoursSinceSync > 2;
+
+                    // Debug logging
+                    console.log('[DailyBrief Render] OAuth Warning Debug:', {
                       filteredPersonal_exists: !!filteredPersonal,
                       needs_reconnect_value: filteredPersonal?.needs_reconnect,
-                      needs_reconnect_type: typeof filteredPersonal?.needs_reconnect,
                       integrations: filteredPersonal?.integrations,
-                      gmail_needs_reconnect: filteredPersonal?.integrations?.gmail?.needs_reconnect,
-                      calendar_needs_reconnect: filteredPersonal?.integrations?.calendar?.needs_reconnect,
+                      gmail_connected: filteredPersonal?.integrations?.gmail?.connected,
+                      gmail_needs_reconnect: gmailNeedsReconnect,
+                      calendar_connected: filteredPersonal?.integrations?.calendar?.connected,
+                      calendar_needs_reconnect: calendarNeedsReconnect,
                       data_stale: filteredPersonal?.data_stale,
                       last_sync: filteredPersonal?.last_sync,
-                      will_show_warning: !!filteredPersonal?.needs_reconnect,
-                      canonicalPlan: canonicalPlan?.personal,
-                      brief: brief?.personal,
-                    };
-                    console.log('[DailyBrief Render] OAuth Warning Debug:', debugInfo);
-
-                    // Also check if integrations have needs_reconnect without top-level flag
-                    const hasIntegrationIssues =
-                      filteredPersonal?.integrations?.gmail?.needs_reconnect ||
-                      filteredPersonal?.integrations?.calendar?.needs_reconnect;
-
-                    if (hasIntegrationIssues && !filteredPersonal?.needs_reconnect) {
-                      console.warn('[DailyBrief] ⚠️ Integration needs reconnect but top-level flag is false!', {
-                        gmail: filteredPersonal?.integrations?.gmail,
-                        calendar: filteredPersonal?.integrations?.calendar,
-                        topLevel: filteredPersonal?.needs_reconnect,
-                      });
-                    }
+                      hours_since_sync: hoursSinceSync.toFixed(1),
+                      is_very_stale: isVeryStale,
+                      will_show_warning: hasIssues,
+                    });
 
                     return null;
                   })()}
 
-                  {/* Show warning if either top-level needs_reconnect OR any integration needs reconnect */}
-                  {(filteredPersonal?.needs_reconnect ||
-                    filteredPersonal?.integrations?.gmail?.needs_reconnect ||
-                    filteredPersonal?.integrations?.calendar?.needs_reconnect) && (
-                    <div className="integration-warning">
-                      <div className="warning-icon">⚠️</div>
-                      <div className="warning-content">
-                        <h4>Connection Issue</h4>
-                        <p>
-                          Your{" "}
-                          {filteredPersonal?.integrations?.gmail?.needs_reconnect ? "Gmail" : ""}
-                          {filteredPersonal?.integrations?.gmail?.needs_reconnect &&
-                          filteredPersonal?.integrations?.calendar?.needs_reconnect
-                            ? " and "
-                            : ""}
-                          {filteredPersonal?.integrations?.calendar?.needs_reconnect ? "Calendar" : ""}{" "}
-                          connection{filteredPersonal?.integrations?.gmail?.needs_reconnect &&
-                          filteredPersonal?.integrations?.calendar?.needs_reconnect ? "s" : ""} expired.{" "}
-                          <Link to="/settings">Reconnect in Settings</Link> to get fresh updates.
-                        </p>
+                  {/* Show warning if integrations need reconnection OR are not connected */}
+                  {(() => {
+                    const gmailNeedsReconnect = filteredPersonal?.integrations?.gmail?.needs_reconnect === true;
+                    const calendarNeedsReconnect = filteredPersonal?.integrations?.calendar?.needs_reconnect === true;
+                    const gmailNotConnected = filteredPersonal?.integrations?.gmail?.connected === false;
+                    const calendarNotConnected = filteredPersonal?.integrations?.calendar?.connected === false;
+
+                    // Check if data is stale AND very old (more than 2 hours)
+                    const lastSyncDate = filteredPersonal?.last_sync ? new Date(filteredPersonal.last_sync) : null;
+                    const hoursSinceSync = lastSyncDate ? (Date.now() - lastSyncDate.getTime()) / (1000 * 60 * 60) : 0;
+                    const isVeryStale = filteredPersonal?.data_stale && hoursSinceSync > 2;
+
+                    const gmailHasIssue = gmailNeedsReconnect || gmailNotConnected;
+                    const calendarHasIssue = calendarNeedsReconnect || calendarNotConnected;
+
+                    const showWarning =
+                      filteredPersonal?.needs_reconnect ||
+                      gmailHasIssue ||
+                      calendarHasIssue ||
+                      isVeryStale;
+
+                    if (!showWarning) return null;
+
+                    // Determine the message
+                    const affectedServices = [];
+                    if (gmailHasIssue) affectedServices.push('Gmail');
+                    if (calendarHasIssue) affectedServices.push('Calendar');
+
+                    const isExpired = gmailNeedsReconnect || calendarNeedsReconnect;
+                    const isNotConnected = gmailNotConnected || calendarNotConnected;
+
+                    let message = '';
+
+                    // If only showing because data is very stale (fallback detection)
+                    if (isVeryStale && !gmailHasIssue && !calendarHasIssue && !filteredPersonal?.needs_reconnect) {
+                      message = 'Your data hasn\'t updated in over 2 hours. This usually means your Gmail or Calendar connection has expired. ';
+                    } else {
+                      message = 'Your ';
+                      if (affectedServices.length === 2) {
+                        message += affectedServices.join(' and ');
+                      } else if (affectedServices.length === 1) {
+                        message += affectedServices[0];
+                      } else {
+                        message += 'integrations';
+                      }
+
+                      if (isExpired && isNotConnected) {
+                        message += ' connections need attention. ';
+                      } else if (isExpired) {
+                        message += affectedServices.length > 1 ? ' connections expired. ' : ' connection expired. ';
+                      } else if (isNotConnected) {
+                        message += affectedServices.length > 1 ? ' are not connected. ' : ' is not connected. ';
+                      } else {
+                        message += ' need attention. ';
+                      }
+                    }
+
+                    return (
+                      <div className="integration-warning">
+                        <div className="warning-icon">⚠️</div>
+                        <div className="warning-content">
+                          <h4>Connection Issue</h4>
+                          <p>
+                            {message}
+                            <Link to="/settings">
+                              {isNotConnected && !isExpired ? 'Connect' : 'Reconnect'} in Settings
+                            </Link> to get fresh updates.
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   <div className={`canon-section ${filteredPersonal?.data_stale ? "stale-data" : ""}`}>
                     <div className="timeline-hero-header">
