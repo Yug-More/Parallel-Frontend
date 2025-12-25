@@ -161,6 +161,11 @@
   gap: 10px;
 }
 
+.nav-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
 .chat-list {
   margin-top: 4px;
   display: flex;

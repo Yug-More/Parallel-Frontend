@@ -114,6 +114,10 @@ export default function App() {
         {/* Settings / Integrations (standalone fallback; main is via /app) */}
         <Route path="/settings" element={<Navigate to="/app/settings" replace />} />
 
+        {/* VS Code extension (direct entry) */}
+        <Route path="/vscode" element={<Navigate to="/app/vscode" replace />} />
+        <Route path="/ide" element={<Navigate to="/app/vscode" replace />} />
+
         {/* Entire app under /app */}
         <Route path="/app/*" element={<DashboardApp />} />
       </Routes>

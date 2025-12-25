@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
+import { FiTerminal } from "react-icons/fi";
 import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/parallel-logo.png";
 import "./Sidebar.css";
@@ -27,6 +28,7 @@ export default function Sidebar({
   const navItems = [
     { label: "Intelligence" },
     { label: "Manager" },
+    { label: "VS Code", route: "/app/vscode", icon: <FiTerminal size={16} /> },
     { label: "Settings", route: "/app/settings" },
   ];
 
@@ -100,6 +102,7 @@ export default function Sidebar({
                 className={navLinkClass}
                 title={item.label}
               >
+                {item.icon && <span className="nav-icon">{item.icon}</span>}
                 <span className="nav-text">{item.label}</span>
               </NavLink>
             ) : (
@@ -111,6 +114,7 @@ export default function Sidebar({
                 onClick={() => onSelect(item.label)}
                 title={item.label}
               >
+                {item.icon && <span className="nav-icon">{item.icon}</span>}
                 <span className="nav-text">{item.label}</span>
               </button>
             )

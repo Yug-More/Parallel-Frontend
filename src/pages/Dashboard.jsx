@@ -9,6 +9,7 @@ import { fetchTeam, updateInboxTask, getChatMessages, createChat, listAllChats }
 import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
 import SettingsPage from "./SettingsPage";
+import VscodePage from "./VscodePage";
 import RightSidebarPanel from "../components/RightSidebarPanel";
 import { logger } from "../utils/logger";
 
@@ -620,6 +621,7 @@ export default function Dashboard() {
 
   const location = useLocation();
   const isSettings = location.pathname.startsWith("/app/settings");
+  const isVscode = location.pathname.startsWith("/app/vscode");
 
   useEffect(() => {
     const move = (e) => {
@@ -701,6 +703,12 @@ export default function Dashboard() {
       setActiveTool("Chat");
     }
   }, [location.pathname, selectedChatId]);
+
+  useEffect(() => {
+    if (isVscode && activeTool !== "VS Code") {
+      setActiveTool("VS Code");
+    }
+  }, [activeTool, isVscode]);
 
   useEffect(() => {
     const fetchChats = async () => {
@@ -836,6 +844,10 @@ export default function Dashboard() {
         <div style={{ gridColumn: "span 2", width: "100%", padding: 12 }}>
           <SettingsPage />
         </div>
+      ) : isVscode ? (
+        <div style={{ gridColumn: "span 2", width: "100%", padding: 12 }}>
+          <VscodePage user={user} />
+        </div>
       ) : activeTool === "Manager" ? (
         <div style={{ gridColumn: "span 2", width: "100%" }}>
           <Manager currentUser={user} />
@@ -921,7 +933,7 @@ export default function Dashboard() {
                 </div>
               )}
           </div>
-          {!isSettings && (
+          {!isSettings && !isVscode && (
             <div
               className={`dashboard-right-wrapper ${
                 rightCollapsed ? "collapsed" : ""
