@@ -227,7 +227,7 @@ export default function DailyBrief({
       setLoadingBrief(false);
       setSyncing(false);
     }
-  }, [externalPersonalData, onHistoryChange]);
+  }, [externalPersonalData]);
 
   const loadStatus = useCallback(async () => {
     if (externalPersonalData) return;
@@ -399,9 +399,10 @@ export default function DailyBrief({
     return () => clearInterval(timer);
   }, [effectiveRefreshInterval, effectiveLastSync]);
 
-  const isDismissed = (item) => dismissedItems.some((d) => isSameItem(d, item));
-
-  const filterList = (list) => (Array.isArray(list) ? list.filter((i) => !isDismissed(i)) : []);
+  const isDismissed = useCallback(
+    (item) => dismissedItems.some((d) => isSameItem(d, item)),
+    [dismissedItems]
+  );
 
   const activeBrief = externalPersonalData ? { personal: externalPersonalData } : canonicalPlan || brief;
   const personalData = useMemo(
@@ -412,6 +413,11 @@ export default function DailyBrief({
       brief?.personal ||
       {},
     [externalPersonalData, canonicalPlan, brief]
+  );
+
+  const filterList = useCallback(
+    (list) => (Array.isArray(list) ? list.filter((i) => !isDismissed(i)) : []),
+    [isDismissed]
   );
 
   const filteredTimeline = useMemo(() => {
@@ -428,7 +434,7 @@ export default function DailyBrief({
       out[k] = filtered;
     });
     return out;
-  }, [personalData, dismissedItems]);
+  }, [personalData, filterList]);
 
   const filteredPersonal = useMemo(() => {
     const p = personalData || {};
@@ -454,7 +460,7 @@ export default function DailyBrief({
     }
 
     return result;
-  }, [personalData, filteredTimeline, dismissedItems]);
+  }, [personalData, filteredTimeline, filterList]);
 
   const heroTimeline = useMemo(() => {
     const tl = filteredPersonal?.timeline || {};

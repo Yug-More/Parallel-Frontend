@@ -41,7 +41,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
       }
     };
     loadMe();
-  }, [API_BASE_URL]);
+  }, []);
 
   useEffect(() => {
     if (loadingUser) return;
@@ -189,10 +189,12 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   }, [personalChatId, personalRoomId]);
 
   useEffect(() => {
-    if (personalChatId) {
+    if (!personalChatId) return;
+    const run = () => {
       loadChatMessages();
-    }
-  }, [personalChatId]);
+    };
+    run();
+  }, [personalChatId, loadChatMessages]);
 
   const generateInitialCanon = useCallback(async () => {
     console.log("[Canon] Generating initial canon with AI...");
@@ -247,7 +249,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     } finally {
       setLoadingBrief(false);
     }
-  }, [API_BASE_URL]);
+  }, []);
 
   const performCanonRefresh = useCallback(async () => {
     const response = await fetch(`${API_BASE_URL}/api/canon/refresh`, {
@@ -266,7 +268,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     }
 
     return { response, data, raw };
-  }, [API_BASE_URL]);
+  }, []);
 
   const loadCanon = useCallback(async ({ skipEmptyCheck = false } = {}) => {
     setLoadingBrief(true);
@@ -406,7 +408,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     finally {
       setLoadingBrief(false);
     }
-  }, [API_BASE_URL, generateInitialCanon, performCanonRefresh]);
+  }, [generateInitialCanon, performCanonRefresh]);
 
   useEffect(() => {
     loadCanonRef.current = loadCanon;
@@ -498,7 +500,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     };
   }, [refreshInterval, handleRefresh]);
 
-  const loadChatMessages = async () => {
+  const loadChatMessages = useCallback(async () => {
     if (!personalChatId) return;
     try {
       const res = await fetch(
@@ -530,7 +532,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     } catch (err) {
       console.error("Failed to load assistant messages:", err);
     }
-  };
+  }, [personalChatId, lastSeenAssistantMessageId]);
 
   if (loadingUser || loadingChat) {
     return <div className="intelligence-loading">Loading your assistant…</div>;

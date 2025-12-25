@@ -1,5 +1,5 @@
 // src/pages/LandingPage.jsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import "./LandingPage.css";
 
 import yugImg from "../assets/yug-parallel.png";
@@ -22,28 +22,31 @@ export default function LandingPage() {
   /* ======================================================
      🔥 ADVANCED TYPING ANIMATION — LONG PHRASE LIST
   ====================================================== */
-  const phrases = [
-    "AI boosts clarity",
-    "AI accelerates teamwork",
-    "Parallel simplifies work",
-    "Parallel enhances focus",
-    "Parallel unifies workflow",
-    "AI removes friction",
-    "Teams move faster",
-    "Parallel amplifies output",
-    "AI sharpens execution",
-    "Clarity powers progress",
-    "Parallel aligns teams",
-    "AI automates context",
-    "Work becomes effortless",
-    "Everything stays in sync",
-    "Parallel boosts momentum",
-    "AI strengthens decisions",
-    "Parallel reduces meetings",
-    "Parallel brings awareness",
-    "Alignment drives speed",
-    "Parallel powers productivity"
-  ];
+  const phrases = useMemo(
+    () => [
+      "AI boosts clarity",
+      "AI accelerates teamwork",
+      "Parallel simplifies work",
+      "Parallel enhances focus",
+      "Parallel unifies workflow",
+      "AI removes friction",
+      "Teams move faster",
+      "Parallel amplifies output",
+      "AI sharpens execution",
+      "Clarity powers progress",
+      "Parallel aligns teams",
+      "AI automates context",
+      "Work becomes effortless",
+      "Everything stays in sync",
+      "Parallel boosts momentum",
+      "AI strengthens decisions",
+      "Parallel reduces meetings",
+      "Parallel brings awareness",
+      "Alignment drives speed",
+      "Parallel powers productivity"
+    ],
+    []
+  );
 
   const [text, setText] = useState("");
   const [index, setIndex] = useState(0);
@@ -70,7 +73,7 @@ export default function LandingPage() {
     }, speed);
 
     return () => clearTimeout(t);
-  }, [text, isDeleting, index]);
+  }, [text, isDeleting, index, phrases]);
 
   /* ======================================================
      EMAIL HANDLER
