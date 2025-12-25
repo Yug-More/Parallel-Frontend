@@ -107,7 +107,7 @@ export default function LandingPage() {
           <button type="button" onClick={() => scrollToSection("mission")}>Mission</button>
           <button type="button" onClick={() => scrollToSection("product")}>Product</button>
           <button type="button" onClick={() => scrollToSection("team")}>Team</button>
-          <a href="/app/" className="nav-cta">Launch App</a>
+          <a href="/app" className="nav-cta">Launch App</a>
         </nav>
       </header>
 
