@@ -1,19 +1,17 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { FiTerminal } from "react-icons/fi";
 import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/parallel-logo.png";
 import "./Sidebar.css";
 import { API_BASE_URL } from "../config";
-import { listAllChats, createChat, renameChat, deleteChat } from "../lib/tasksApi";
+import { createChat, renameChat, deleteChat } from "../lib/tasksApi";
 import MentionInput from "./common/MentionInput";
 
 export default function Sidebar({
   active = "Team",
   onSelect = () => {},
-  onToggle = () => {},
   onLogout = () => {},
-  currentRoomId = null,
   onRoomClick = () => {},
   currentUser = null,
   collapsed = false,
@@ -35,10 +33,8 @@ export default function Sidebar({
   const navLinkClass = ({ isActive }) =>
     `sidebar-btn ghost${isActive ? " active" : ""}`;
 
-  const [loading, setLoading] = useState(false);
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [newRoomName, setNewRoomName] = useState("");
-  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   const handleCreateRoom = async (e) => {
     e.preventDefault();
@@ -56,24 +52,6 @@ export default function Sidebar({
       alert("Failed to create chat. Please try again.");
     }
   };
-
-  useEffect(() => {
-    const fetchUnread = async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/notifications/unread-count`, {
-          credentials: "include",
-          headers: { Authorization: `Bearer ${localStorage.getItem("token") || ""}` },
-        });
-        const data = await res.json();
-        setUnreadNotifications(data?.count || 0);
-      } catch (err) {
-        console.error("Failed to fetch unread notifications", err);
-      }
-    };
-    fetchUnread();
-    const interval = setInterval(fetchUnread, 30000);
-    return () => clearInterval(interval);
-  }, []);
 
   return (
     <div
@@ -210,8 +188,7 @@ export default function Sidebar({
 
           <div className="chat-items">
             {/* Remove loading state - Dashboard handles it */}
-          
-          {!loading && chats.length === 0 && (
+          {chats.length === 0 && (
             <div style={{ padding: "8px", fontSize: "13px", opacity: 0.6 }}>
               No chats yet. Create one!
             </div>
@@ -254,7 +231,7 @@ export default function Sidebar({
                       const name = prompt("Rename chat", chat.name || "Chat");
                       if (name && name.trim()) {
                         renameChat(chat.id || chat.chat_id, name.trim())
-                          .then((updated) => {
+                          .then(() => {
                             onChatRename(chat.id || chat.chat_id, name.trim());  // CHANGED
                           })
                           .catch(() => alert("Rename failed"));

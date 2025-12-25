@@ -37,7 +37,7 @@ export default function InviteGate({ user, onDone }) {
         try {
           const data = await res.json();
           if (data?.detail) detail = data.detail;
-        } catch (_) {
+        } catch {
           // ignore parse error, keep default message
         }
         setStatus(detail);

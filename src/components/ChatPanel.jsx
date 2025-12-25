@@ -31,7 +31,6 @@ export default function ChatPanel({
   
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
-  const [typing, setTyping] = useState(false);
   const [status, setStatus] = useState("");
   const [roomError, setRoomError] = useState("");
   const [_agentId, setAgentId] = useState(null);
@@ -148,7 +147,7 @@ export default function ChatPanel({
         if (cancelled) return;
         const count = data?.team_updates || 0;
         setTeamUpdatesCount(count);
-      } catch (err) {
+      } catch {
         // silently fail
       }
     };
@@ -330,7 +329,6 @@ export default function ChatPanel({
     setInput("");
     setSelectedFiles([]);
     setUploadPreviews([]);
-    setTyping(true);
 
     try {
       let ragContext = null;
@@ -464,8 +462,6 @@ export default function ChatPanel({
         ...prev,
         { sender: "ai", text: "Something went wrong. Try again." },
       ], true);
-    } finally {
-      setTyping(false);
     }
   }
 

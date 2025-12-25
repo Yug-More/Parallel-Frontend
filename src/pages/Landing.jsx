@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import "./Landing.css";
 
 export default function Landing({ goLogin }) {

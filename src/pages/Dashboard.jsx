@@ -5,7 +5,7 @@ import Sidebar from "../components/Sidebar";
 import ChatPanel from "../components/ChatPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
-import { fetchTeam, updateInboxTask, getChatMessages, createChat, listAllChats } from "../lib/tasksApi";
+import { fetchTeam, getChatMessages, createChat, listAllChats } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
 import SettingsPage from "./SettingsPage";
@@ -95,9 +95,9 @@ export default function Dashboard() {
   const [userError, setUserError] = useState("");
 
   // Room
-  const [roomId, setRoomId] = useState(null);
-  const [roomData, setRoomData] = useState(null);
-  const [roomError, setRoomError] = useState("");
+  const [roomId] = useState(null);
+  const [roomData] = useState(null);
+  const [roomError] = useState("");
   const [loadingRoom, setLoadingRoom] = useState(true);
 
   // UI state
@@ -122,10 +122,7 @@ export default function Dashboard() {
   const [activityLog, setActivityLog] = useState([]);
   const [teamMembers, setTeamMembers] = useState([]);
   const [teamStatuses, setTeamStatuses] = useState([]);
-  const [inbox, setInbox] = useState([]);
-
-  const [selectedRoomId, setSelectedRoomId] = useState(null);
-  const [roomDrawerOpen, setRoomDrawerOpen] = useState(false);
+  const [selectedRoomId] = useState(null);
 
   const { chatId } = useParams();
 
@@ -136,11 +133,9 @@ export default function Dashboard() {
   const [chatError, setChatError] = useState("");
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const chatsCountRef = useRef(0);
-  const [allChats, setAllChats] = useState([]);
   const CHAT_STORAGE_KEY = "selectedChatId";
   const [chats, setChats] = useState([]);
   const [assistantChat, setAssistantChat] = useState(null);
-  const [openRoomId, setOpenRoomId] = useState(null);
 
   useEffect(() => {
     if (assistantChat) return;
@@ -187,30 +182,19 @@ export default function Dashboard() {
         const id = newChat.id || newChat.chat_id;
         if (id) {
           chatsCountRef.current += 1;
-          setAllChats((prev) => [{ ...newChat, name: fallbackName }, ...prev]);
           setSelectedChatId(id);
           setMessagesByChat((prev) => ({ ...prev, [id]: [] }));
           setActiveTool("Chat");
           localStorage.setItem(CHAT_STORAGE_KEY, id);
           navigate(`/app/chat/${id}`);
         }
-      } catch (err) {
-        console.error("Failed to create chat", err);
-        alert("Failed to create chat. Please try again.");
-      }
-    },
-    []
-  );
-
-  const handleRoomClick = (room) => {
-    const id = room?.id || room?.chat_id || room?.room_id;
-    if (!id) return;
-    setSelectedChatId(id);
-    localStorage.setItem(CHAT_STORAGE_KEY, id);
-    setRoomDrawerOpen(false);
-    setActiveTool("Chat");
-    navigate(`/app/chat/${id}`);
-  };
+    } catch (err) {
+      console.error("Failed to create chat", err);
+      alert("Failed to create chat. Please try again.");
+    }
+  },
+  [navigate]
+);
 
   const handleChatCreate = async (chatData) => {
     // Add new chat to the list
@@ -409,7 +393,7 @@ export default function Dashboard() {
     if (chatId && chatId !== selectedChatId) {
       setSelectedChatId(chatId);
     }
-  }, [chatId]);
+  }, [chatId, selectedChatId]);
 
   const loadMessagesForChat = useCallback(
     async (chatId) => {
@@ -591,30 +575,6 @@ export default function Dashboard() {
     }
   };
 
-  const togglePin = async (task, markDone = false) => {
-    if (!user?.id || !task?.id) return;
-    try {
-      const payload = markDone
-        ? { status: "done" }
-        : { pinned: !task.pinned };
-      const updated = await updateInboxTask(user.id, task.id, payload);
-      setInbox((prev) =>
-        prev.map((t) =>
-          t.id === task.id
-            ? {
-                ...t,
-                pinned:
-                  updated?.pinned ?? (markDone ? t.pinned : !task.pinned),
-                status: updated?.status || (markDone ? "done" : t.status),
-              }
-            : t
-        )
-      );
-    } catch (err) {
-      console.error("Failed to toggle pin", err);
-    }
-  };
-
   useEffect(() => {
     localStorage.setItem("sidebarCollapsed", JSON.stringify(sidebarCollapsed));
   }, [sidebarCollapsed]);
@@ -716,7 +676,7 @@ export default function Dashboard() {
         const data = await listAllChats();
         const list = Array.isArray(data) ? data : [];
         const mergedList = mergeAssistantChat(list);
-        setAllChats(mergedList);
+        setChats(mergedList);
         chatsCountRef.current = mergedList.length;
         const assistantId = assistantChat?.id || assistantChat?.chat_id;
         const hasAssistant =

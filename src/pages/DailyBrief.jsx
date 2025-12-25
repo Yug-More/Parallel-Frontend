@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { useNavigate, Link } from "react-router-dom";
 import "./Auth.css";
@@ -87,12 +87,12 @@ export default function DailyBrief({
   const [loadingStatus, setLoadingStatus] = useState(false);
   const [activeTab, setActiveTab] = useState("personal");
   const [showDebug, setShowDebug] = useState(false);
-  const [debugContext, setDebugContext] = useState(null);
+  const [debugContext] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const userIsActive = useRef(false);
   const lastInteraction = useRef(Date.now());
   const [completedItems, setCompletedItems] = useState([]);
-  const [completingItem, setCompletingItem] = useState(null);
+  const [, setCompletingItem] = useState(null);
   const [dismissedItems, setDismissedItems] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [canonicalPlan, setCanonicalPlan] = useState(null);
@@ -139,35 +139,7 @@ export default function DailyBrief({
     loadMe();
   }, [navigate, externalPersonalData]);
 
-  const loadStatus = async () => {
-    if (externalPersonalData) return;
-    setLoadingStatus(true);
-    setError("");
-    setMissing([]);
-    try {
-      const data = await getIntegrationsStatus();
-      const missingList = [];
-      if (!(data.gmail?.connected || data.google_gmail?.connected)) {
-        missingList.push("Gmail");
-      }
-      if (!(data.calendar?.connected || data.google_calendar?.connected)) {
-        missingList.push("Calendar");
-      }
-      setMissing(missingList);
-      if (missingList.length === 0) {
-        await loadBrief();
-      } else {
-        setBrief(null);
-      }
-    } catch (err) {
-      console.error("Integration status failed", err);
-      setError("Could not load integration status.");
-    } finally {
-      setLoadingStatus(false);
-    }
-  };
-
-  const loadBrief = async () => {
+  const loadBrief = useCallback(async () => {
     if (externalPersonalData) {
       setLoadingBrief(false);
       return;
@@ -255,7 +227,35 @@ export default function DailyBrief({
       setLoadingBrief(false);
       setSyncing(false);
     }
-  };
+  }, [externalPersonalData, onHistoryChange]);
+
+  const loadStatus = useCallback(async () => {
+    if (externalPersonalData) return;
+    setLoadingStatus(true);
+    setError("");
+    setMissing([]);
+    try {
+      const data = await getIntegrationsStatus();
+      const missingList = [];
+      if (!(data.gmail?.connected || data.google_gmail?.connected)) {
+        missingList.push("Gmail");
+      }
+      if (!(data.calendar?.connected || data.google_calendar?.connected)) {
+        missingList.push("Calendar");
+      }
+      setMissing(missingList);
+      if (missingList.length === 0) {
+        await loadBrief();
+      } else {
+        setBrief(null);
+      }
+    } catch (err) {
+      console.error("Integration status failed", err);
+      setError("Could not load integration status.");
+    } finally {
+      setLoadingStatus(false);
+    }
+  }, [externalPersonalData, loadBrief]);
 
   const handleComplete = async (item) => {
     if (!item) return;
@@ -368,7 +368,7 @@ export default function DailyBrief({
   useEffect(() => {
     if (externalPersonalData) return;
     loadStatus();
-  }, [externalPersonalData]);
+  }, [externalPersonalData, loadStatus]);
 
   useEffect(() => {
     if (effectiveRefreshInterval === 0) {

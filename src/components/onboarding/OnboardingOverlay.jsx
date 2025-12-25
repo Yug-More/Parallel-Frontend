@@ -1,18 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import "./OnboardingOverlay.css";
 import { API_BASE_URL } from "../../config";
 
-export default function OnboardingOverlay({ user, onComplete, onSkip }) {
+export default function OnboardingOverlay({ onComplete, onSkip }) {
   const [step, setStep] = useState(1);
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchOnboardingStatus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const fetchOnboardingStatus = async () => {
+  const fetchOnboardingStatus = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/api/onboarding/status`, {
         credentials: "include",
@@ -28,7 +23,11 @@ export default function OnboardingOverlay({ user, onComplete, onSkip }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [onComplete]);
+
+  useEffect(() => {
+    fetchOnboardingStatus();
+  }, [fetchOnboardingStatus]);
 
   const markOnboardingComplete = async () => {
     try {

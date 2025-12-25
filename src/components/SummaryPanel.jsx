@@ -89,7 +89,7 @@ export default function SummaryPanel({
       cancelled = true;
       clearInterval(id);
     };
-  }, [API_BASE_URL]);
+  }, []);
 
   // ----------------------------------------
   // Fallback activity if nothing from backend

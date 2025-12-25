@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState } from "react";
+/* eslint-disable react-refresh/only-export-components */
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { listRooms, createRoom as apiCreateRoom } from "../lib/tasksApi";
 
 const RoomContext = createContext();
@@ -9,27 +10,28 @@ export function RoomProvider({ children }) {
   const [loading, setLoading] = useState(false);
 
   // Load rooms on mount
-  const loadRooms = async () => {
+  const loadRooms = useCallback(async () => {
     setLoading(true);
     try {
       const data = await listRooms();
       setRooms(data);
       
       // If no current room, set to first room or team room
-      if (!currentRoomId && data.length > 0) {
-        const teamRoom = data.find(r => r.name.toLowerCase() === "team");
-        setCurrentRoomId(teamRoom?.id || data[0].id);
-      }
+      setCurrentRoomId((prev) => {
+        if (prev || data.length === 0) return prev;
+        const teamRoom = data.find((r) => r.name?.toLowerCase() === "team");
+        return teamRoom?.id || data[0]?.id || prev;
+      });
     } catch (err) {
       console.error("Failed to load rooms:", err);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadRooms();
-  }, []);
+  }, [loadRooms]);
 
   const createRoom = async (roomName) => {
     try {
@@ -70,3 +72,5 @@ export function useRooms() {
   }
   return context;
 }
+
+export default RoomProvider;

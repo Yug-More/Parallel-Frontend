@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion as Motion } from "framer-motion";
 import "./Manager.css";
 
 import {
@@ -184,7 +184,7 @@ export default function Manager({ currentUser }) {
 
       <AnimatePresence mode="wait">
         {activeTab === "team" && (
-          <motion.div
+          <Motion.div
             key="team"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -235,11 +235,11 @@ export default function Manager({ currentUser }) {
                 </div>
               ))}
             </div>
-          </motion.div>
+          </Motion.div>
         )}
 
-        {activeTab === "rooms" && (
-          <motion.div
+{activeTab === "rooms" && (
+  <Motion.div
             key="rooms"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -379,7 +379,7 @@ export default function Manager({ currentUser }) {
                 })}
               </div>
             </div>
-          </motion.div>
+          </Motion.div>
         )}
 
       </AnimatePresence>

@@ -1,4 +1,4 @@
-const isDev = process.env.NODE_ENV === "development";
+const isDev = typeof import.meta !== "undefined" && import.meta.env?.DEV;
 
 export const logger = {
   debug: (...args) => {

@@ -55,7 +55,6 @@ function TeamView({ user, statuses = [], liveLog = [] }) {
 export default function RightSidebarPanel({
   activeTool = "Chat",
   rightSidebarView = "summary",
-  onRightSidebarViewChange = () => {},
   user = null,
   teamStatuses = [],
   liveLog = [],

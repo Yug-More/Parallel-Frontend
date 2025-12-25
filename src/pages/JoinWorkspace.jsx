@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import "./Auth.css";
 import { joinOrganization } from "../lib/tasksApi";
 

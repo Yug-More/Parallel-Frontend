@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import "./Auth.css";
 
 export default function ForgotPassword({ goLogin }) {

@@ -1,6 +1,5 @@
 // src/pages/Signup.jsx
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { API_BASE_URL } from '../config';
 import "./Auth.css";
 
@@ -51,7 +50,7 @@ export default function Signup({ goLogin, goDashboard }) {
         try {
           const data = JSON.parse(text);
           if (data?.detail) message = data.detail;
-        } catch (_) {
+        } catch {
           // ignore parse errors, keep default
         }
         setStatus(message);

@@ -11,7 +11,6 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   const [personalChatId, setPersonalChatId] = useState(null);
   const [personalRoomId, setPersonalRoomId] = useState(null);
   const [loadingChat, setLoadingChat] = useState(true);
-  const [messagesByChat, setMessagesByChat] = useState({});
   const [currentMessages, setCurrentMessages] = useState([]);
   const [lastSeenAssistantMessageId, setLastSeenAssistantMessageId] = useState(null);
   const [hasNewAssistantMessages, setHasNewAssistantMessages] = useState(false);
@@ -522,10 +521,6 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
       logger.debug("[PA] Assistant messages loaded", {
         count: normalizedMsgs.length,
       });
-      setMessagesByChat((prev) => ({
-        ...prev,
-        [personalChatId]: normalizedMsgs,
-      }));
       setCurrentMessages(normalizedMsgs);
       if (normalizedMsgs.length > 0 && !lastSeenAssistantMessageId) {
         const lastId = normalizedMsgs[normalizedMsgs.length - 1]?.id;
@@ -571,10 +566,6 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
               chatId={personalChatId}
               initialMessages={currentMessages}
               onMessagesUpdate={(msgs) => {
-                setMessagesByChat((prev) => ({
-                  ...prev,
-                  [personalChatId]: msgs || [],
-                }));
                 setCurrentMessages(msgs || []);
                 if (Array.isArray(msgs) && msgs.length > 0) {
                   const lastMsg = msgs[msgs.length - 1];

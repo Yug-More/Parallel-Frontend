@@ -1,6 +1,6 @@
 // src/layouts/AppLayout.jsx
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion as Motion } from "framer-motion";
 import { API_BASE_URL } from '../config';
 
 import Dashboard from "../pages/Dashboard";
@@ -195,7 +195,7 @@ export default function AppLayout() {
 
   return (
     <AnimatePresence mode="wait">
-      <motion.div
+      <Motion.div
         key={`${authState}-${page}`}
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -204,7 +204,7 @@ export default function AppLayout() {
         style={{ height: "100%" }}
       >
         {content}
-      </motion.div>
+      </Motion.div>
     </AnimatePresence>
   );
 }

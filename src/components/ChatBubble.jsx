@@ -4,7 +4,7 @@ import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 import "./ChatBubble.css";
 
-export default function ChatBubble({ sender, text, metadata: _metadata }) {
+export default function ChatBubble({ sender, text }) {
   const [copied, setCopied] = useState(false);
   const [codeCopied, setCodeCopied] = useState({});
 

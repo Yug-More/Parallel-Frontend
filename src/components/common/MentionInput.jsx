@@ -13,24 +13,28 @@ export default function MentionInput({
   const inputRef = useRef(null);
 
   useEffect(() => {
+    let cancelled = false;
+    const fetchTeammates = async () => {
+      try {
+        const res = await fetch("/api/team/members", {
+          credentials: "include",
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+          },
+        });
+        const data = await res.json();
+        if (!cancelled) {
+          setTeammates(data?.members || []);
+        }
+      } catch (err) {
+        console.error("Error fetching teammates:", err);
+      }
+    };
     fetchTeammates();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  const fetchTeammates = async () => {
-    try {
-      const res = await fetch("/api/team/members", {
-        credentials: "include",
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-        },
-      });
-      const data = await res.json();
-      setTeammates(data?.members || []);
-    } catch (err) {
-      console.error("Error fetching teammates:", err);
-    }
-  };
 
   const handleChange = (e) => {
     const newValue = e.target.value;

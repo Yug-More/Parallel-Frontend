@@ -1,22 +1,18 @@
+/* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useState } from "react";
 
 const TaskContext = createContext();
 
 export function TaskProvider({ children }) {
-  const [tasks, setTasks] = useState([]);
+  const [tasks, setTasks] = useState(() => {
+    const stored = localStorage.getItem("tasks");
+    return stored ? JSON.parse(stored) : [];
+  });
 
   // 💾 Save to localStorage whenever tasks change
   useEffect(() => {
     localStorage.setItem("tasks", JSON.stringify(tasks));
   }, [tasks]);
-
-  // 🔁 Load from localStorage when the app starts
-  useEffect(() => {
-    const stored = localStorage.getItem("tasks");
-    if (stored) {
-      setTasks(JSON.parse(stored));
-    }
-  }, []);
 
   return (
     <TaskContext.Provider value={{ tasks, setTasks }}>
@@ -28,3 +24,5 @@ export function TaskProvider({ children }) {
 export function useTasks() {
   return useContext(TaskContext);
 }
+
+export default TaskProvider;
