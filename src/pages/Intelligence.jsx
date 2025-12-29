@@ -198,18 +198,13 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   const generateInitialCanon = useCallback(async () => {
     console.log("[Canon] Generating initial canon with AI...");
     try {
-      console.log("[Canon] API URL:", `${API_BASE_URL}/api/canon/generate`);
-      console.log("[Canon] Credentials:", "include");
       const response = await fetch(`${API_BASE_URL}/api/canon/generate`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
       });
-      console.log("[Canon] Response status:", response.status);
-      console.log("[Canon] Response ok:", response.ok);
 
       const raw = await response.text();
-      console.log("[Canon] Raw response text:", raw);
 
       let data = null;
       try {
@@ -220,16 +215,15 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
       }
 
       if (!response.ok) {
-        console.error("[Canon] Failed:", response.status, raw);
+        console.error("[Canon] Generate failed:", response.status, raw);
         throw new Error("Failed to generate canon");
       }
 
-      console.log("[Canon] Response data:", data);
-      console.log(
-        "[Canon] Data keys:",
-        data && typeof data === "object" ? Object.keys(data) : []
-      );
-      console.log("[Canon] Setting state with data");
+      console.log("[Canon] Generated:", {
+        status: response.status,
+        exists: data?.exists,
+        keys: data ? Object.keys(data) : [],
+      });
       if (!data || typeof data !== "object") {
         console.error("[Canon] Unexpected response shape:", data);
         throw new Error("Invalid canon response");
@@ -257,20 +251,13 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   }, [API_BASE_URL]);
 
   const performCanonRefresh = useCallback(async () => {
-    console.log("[Canon] API URL:", `${API_BASE_URL}/api/canon/refresh`);
-    console.log("[Canon] Credentials:", "include");
-
     const response = await fetch(`${API_BASE_URL}/api/canon/refresh`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
     });
 
-    console.log("[Canon] Response status:", response.status);
-    console.log("[Canon] Response ok:", response.ok);
-
     const raw = await response.text();
-    console.log("[Canon] Raw response text:", raw);
 
     let data = null;
     try {
@@ -285,17 +272,11 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   const loadCanon = useCallback(async ({ skipEmptyCheck = false } = {}) => {
     setLoadingBrief(true);
     try {
-      console.log("[Canon] Loading existing canon...");
-      console.log("[Canon] API URL:", `${API_BASE_URL}/api/canon`);
-      console.log("[Canon] Credentials:", "include");
       const response = await fetch(`${API_BASE_URL}/api/canon`, {
         credentials: "include",
       });
-      console.log("[Canon] Response status:", response.status);
-      console.log("[Canon] Response ok:", response.ok);
 
       const raw = await response.text();
-      console.log("[Canon] Raw response text:", raw);
 
       let data = null;
       try {
@@ -322,12 +303,11 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         throw new Error("Failed to load canon");
       }
 
-      console.log("[Canon] Response data:", data);
-      console.log(
-        "[Canon] Data keys:",
-        data && typeof data === "object" ? Object.keys(data) : []
-      );
-      console.log("[Canon] Setting state with data");
+      console.log("[Canon] Loaded:", {
+        status: response.status,
+        exists: data?.exists,
+        keys: data ? Object.keys(data) : [],
+      });
       if (!data || typeof data !== "object") {
         console.error("[Canon] Unexpected response shape:", data);
         throw new Error("Invalid canon response");
@@ -478,7 +458,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         return;
       }
 
-    console.log("[Canon] Refresh successful:", refreshResult.data);
+    console.log("[Canon] Refresh successful");
     setOAuthError(null);
     localStorage.removeItem("canonOAuthError");
 

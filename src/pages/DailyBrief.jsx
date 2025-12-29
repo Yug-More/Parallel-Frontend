@@ -176,17 +176,11 @@ export default function DailyBrief({
     setError("");
     setMissing([]);
     try {
-      console.log("[Canon] Starting fetch... (DailyBrief)");
-      console.log("[Canon] API URL:", `${API_BASE_URL}/api/canon`);
-      console.log("[Canon] Credentials:", "include");
       const response = await fetch(`${API_BASE_URL}/api/canon`, {
         credentials: "include",
       });
-      console.log("[Canon] Response status:", response.status);
-      console.log("[Canon] Response ok:", response.ok);
 
       const raw = await response.text();
-      console.log("[Canon] Raw response text:", raw);
 
       let data = null;
       try {
@@ -197,16 +191,16 @@ export default function DailyBrief({
       }
 
       if (!response.ok) {
-        console.error("[Canon] Failed:", response.status, raw);
+        console.error("[Canon] Fetch failed:", response.status, raw);
         throw new Error(`HTTP ${response.status}`);
       }
 
-      console.log("[Canon] Response data:", data);
-      console.log(
-        "[Canon] Data keys:",
-        data && typeof data === "object" ? Object.keys(data) : []
-      );
-      console.log("[Canon] Setting state with data");
+      console.log("[Canon] Loaded brief:", {
+        status: response.status,
+        hasTimeline: !!data?.timeline,
+        hasPriorities: !!data?.priorities,
+        keys: data ? Object.keys(data) : [],
+      });
       if (!data || typeof data !== "object") {
         console.error("[Canon] Unexpected response shape:", data);
         throw new Error("Invalid canon response");
@@ -237,14 +231,15 @@ export default function DailyBrief({
         last_sync: data.last_sync || data.last_ai_sync || null,
       };
 
-      // Debug logging for OAuth status
-      console.log('[Canon API] Raw response:', {
-        needs_reconnect: data.needs_reconnect,
-        data_stale: data.data_stale,
-        integrations: data.integrations,
-        last_sync: data.last_sync,
-      });
-      console.log('[Canon API] Constructed canonPersonal:', canonPersonal);
+      // Log only if there are OAuth/sync issues
+      if (data.needs_reconnect || data.data_stale) {
+        console.log('[Canon] OAuth/Sync status:', {
+          needs_reconnect: data.needs_reconnect,
+          data_stale: data.data_stale,
+          integrations: data.integrations,
+          last_sync: data.last_sync,
+        });
+      }
 
       setCanonicalPlan({ personal: canonPersonal });
       setLastAiSync(data.last_ai_sync || null);
@@ -448,15 +443,15 @@ export default function DailyBrief({
       timeline: filteredTimeline,
     };
 
-    // Debug logging for OAuth warning
-    console.log('[DailyBrief] filteredPersonal debug:', {
-      needs_reconnect: result.needs_reconnect,
-      data_stale: result.data_stale,
-      integrations: result.integrations,
-      last_sync: result.last_sync,
-      personalData_needs_reconnect: p.needs_reconnect,
-      personalData_integrations: p.integrations,
-    });
+    // Debug logging only when there are issues
+    if (result.needs_reconnect || result.data_stale) {
+      console.log('[DailyBrief] OAuth/Sync Issue Detected:', {
+        needs_reconnect: result.needs_reconnect,
+        data_stale: result.data_stale,
+        integrations: result.integrations,
+        last_sync: result.last_sync,
+      });
+    }
 
     return result;
   }, [personalData, filteredTimeline, dismissedItems]);
@@ -706,21 +701,18 @@ export default function DailyBrief({
                     const hoursSinceSync = lastSyncDate ? (Date.now() - lastSyncDate.getTime()) / (1000 * 60 * 60) : 0;
                     const isVeryStale = filteredPersonal?.data_stale && hoursSinceSync > 2;
 
-                    // Debug logging
-                    console.log('[DailyBrief Render] OAuth Warning Debug:', {
-                      filteredPersonal_exists: !!filteredPersonal,
-                      needs_reconnect_value: filteredPersonal?.needs_reconnect,
-                      integrations: filteredPersonal?.integrations,
-                      gmail_connected: filteredPersonal?.integrations?.gmail?.connected,
-                      gmail_needs_reconnect: gmailNeedsReconnect,
-                      calendar_connected: filteredPersonal?.integrations?.calendar?.connected,
-                      calendar_needs_reconnect: calendarNeedsReconnect,
-                      data_stale: filteredPersonal?.data_stale,
-                      last_sync: filteredPersonal?.last_sync,
-                      hours_since_sync: hoursSinceSync.toFixed(1),
-                      is_very_stale: isVeryStale,
-                      will_show_warning: hasIssues,
-                    });
+                    // Only log when there are actual issues
+                    if (hasIssues) {
+                      console.log('[DailyBrief] OAuth/Connection Warning:', {
+                        gmail_needs_reconnect: gmailNeedsReconnect,
+                        calendar_needs_reconnect: calendarNeedsReconnect,
+                        gmail_not_connected: gmailNotConnected,
+                        calendar_not_connected: calendarNotConnected,
+                        data_stale: filteredPersonal?.data_stale,
+                        hours_since_sync: hoursSinceSync.toFixed(1),
+                        is_very_stale: isVeryStale,
+                      });
+                    }
 
                     return null;
                   })()}

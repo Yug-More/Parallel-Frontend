@@ -113,15 +113,6 @@ export default function RoomDrawer({
     }
   };
 
-  // Debug state after handlers are defined
-  console.log("[RoomDrawer] Component state:", {
-    roomId,
-    creating,
-    newChatName,
-    chatsCount: chats.length,
-    handleCreateChatDefined: typeof handleCreateChat === "function",
-  });
-
   return (
     <div
       ref={backdropRef}
@@ -215,7 +206,6 @@ export default function RoomDrawer({
             <button
               className="chip ghost"
               onClick={() => {
-                console.log("+ New clicked, toggling form");
                 setShowForm((v) => !v);
                 if (!showForm) {
                   setNewChatName("");
@@ -228,17 +218,14 @@ export default function RoomDrawer({
           </div>
 
           {showForm && (
-            <div className="new-chat" onClick={() => console.log("Form div clicked")}>
-              {console.log("Rendering new chat form, newChatName:", newChatName)}
+            <div className="new-chat">
               <input
                 type="text"
                 value={newChatName}
                 onChange={(e) => {
-                  console.log("Input onChange:", e.target.value);
                   setNewChatName(e.target.value);
                 }}
                 placeholder="New chat name"
-                onClick={() => console.log("Input clicked")}
                 autoFocus
               />
               <div style={{ display: "flex", gap: "8px" }}>
@@ -247,11 +234,6 @@ export default function RoomDrawer({
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    console.log("🖱️ CREATE BUTTON CLICKED");
-                    console.log("Button disabled?", creating || !newChatName.trim());
-                    console.log('newChatName:', `"${newChatName}"`);
-                    console.log("roomId:", roomId);
-                    console.log("creating state:", creating);
                     handleCreateChat();
                   }}
                   disabled={creating || !newChatName.trim()}
