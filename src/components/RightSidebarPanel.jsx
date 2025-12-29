@@ -4,6 +4,7 @@ import TeamPanel from "./TeamPanel";
 import NotificationsPanel from "./NotificationsPanel";
 import HistoryPanel from "./history/HistoryPanel";
 import ActivityHistory from "./activity/ActivityHistory";
+import "./RightSidebarPanel.css";
 
 function TeamView({ user, statuses = [], liveLog = [] }) {
   const summarize = (text) => {
@@ -72,6 +73,12 @@ export default function RightSidebarPanel({
     return () => clearInterval(timer);
   }, [onAutoRefreshHistory]);
 
+  const tabs = [
+    { id: "summary", label: "Activity", icon: "👥" },
+    { id: "notifications", label: "Notifications", icon: "🔔" },
+    { id: "history", label: "History", icon: "📋" },
+  ];
+
   if (activeTool === "Manager") return <div className="dashboard-right"><SummaryPanel user={user} activityLog={activityLog} roomData={roomData} /></div>;
   if (activeTool === "Team")
     return (
@@ -88,21 +95,39 @@ export default function RightSidebarPanel({
 
   return (
     <div className="dashboard-right">
-      {rightSidebarView === "summary" && (
-        <div className="activity-section">
-          <SummaryPanel
-            user={user}
-            activeTool={activeTool}
-            activityLog={activityLog}
-            roomData={roomData}
-          />
-          <ActivityHistory days={7} isAdmin={user?.is_platform_admin === true} />
-        </div>
-      )}
-      {rightSidebarView === "notifications" && <NotificationsPanel user={user} />}
-      {rightSidebarView === "history" && (
-        <HistoryPanel refreshToken={historyRefreshKey} />
-      )}
+      {/* Tab Navigation */}
+      <div className="sidebar-tabs">
+        {tabs.map(tab => (
+          <button
+            key={tab.id}
+            className={`sidebar-tab ${rightSidebarView === tab.id ? 'active' : ''}`}
+            onClick={() => onRightSidebarViewChange(tab.id)}
+            title={tab.label}
+          >
+            <span className="tab-icon">{tab.icon}</span>
+            <span className="tab-label">{tab.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Tab Content */}
+      <div className="sidebar-content">
+        {rightSidebarView === "summary" && (
+          <div className="activity-section">
+            <SummaryPanel
+              user={user}
+              activeTool={activeTool}
+              activityLog={activityLog}
+              roomData={roomData}
+            />
+            <ActivityHistory days={7} isAdmin={user?.is_platform_admin === true} />
+          </div>
+        )}
+        {rightSidebarView === "notifications" && <NotificationsPanel user={user} />}
+        {rightSidebarView === "history" && (
+          <HistoryPanel refreshToken={historyRefreshKey} />
+        )}
+      </div>
     </div>
   );
 }

@@ -763,27 +763,7 @@ export default function Dashboard() {
     [selectedChatId]
   );
 
-  const rightSections = ["summary", "notifications", "history"];
-  const handleRightScroll = (e) => {
-    if (rightCollapsed || isSettings) return;
-    if (rightScrollTimer.current) {
-      return;
-    }
-    if (Math.abs(e.deltaY) < 80) return;
-    const dir = e.deltaY > 0 ? 1 : -1;
-    const idx = rightSections.indexOf(rightSidebarView);
-    if (idx === -1) return;
-    const nextIdx = Math.min(
-      rightSections.length - 1,
-      Math.max(0, idx + dir)
-    );
-    if (nextIdx !== idx) {
-      setRightSidebarView(rightSections[nextIdx]);
-    }
-    rightScrollTimer.current = setTimeout(() => {
-      rightScrollTimer.current = null;
-    }, 300);
-  };
+  // Scroll handler removed - tabs now used for navigation
 
   const handleChatRename = (chatId, newName) => {
     setChats((prev) =>
@@ -967,7 +947,6 @@ export default function Dashboard() {
                   setRightRatio(0);
                 }, 150);
               }}
-              onWheel={handleRightScroll}
             >
               {rightCollapsed ? (
                 <div

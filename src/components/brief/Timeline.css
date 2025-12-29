@@ -86,12 +86,27 @@
   font-size: 14px;
 }
 
-.task-deadline {
-  font-size: 12px;
-  color: #6b7280;
+.task-deadline-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.task-deadline-date {
+  font-size: 13px;
+  color: #374151;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-weight: 500;
+}
+
+.task-deadline-relative {
+  font-size: 12px;
+  color: #6b7280;
+  font-weight: 400;
 }
 
 .task-actions {

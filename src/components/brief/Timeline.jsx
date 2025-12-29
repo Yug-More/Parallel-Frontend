@@ -124,7 +124,9 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
     urgent: "border-urgent",
     normal: "border-normal",
   }[priority];
-  const deadlineText = formatDeadline(task.deadline || task.date);
+  const deadline = task.deadline || task.date;
+  const deadlineText = formatDeadline(deadline);
+  const relativeTime = formatRelativeTime(deadline);
 
   return (
     <div className={`task-card ${priorityBorder}`}>
@@ -133,12 +135,14 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
           <h3>{task.title || "Task"}</h3>
           {task.detail || task.description ? <p>{task.detail || task.description}</p> : null}
           {deadlineText && (
-            <span className="task-deadline">
-              <span role="img" aria-label="deadline">
-                ⏰
-              </span>{" "}
-              {deadlineText}
-            </span>
+            <div className="task-deadline-container">
+              <span className="task-deadline-date">
+                <span role="img" aria-label="deadline">⏰</span> {deadlineText}
+              </span>
+              {relativeTime && (
+                <span className="task-deadline-relative">({relativeTime})</span>
+              )}
+            </div>
           )}
         </div>
         <div className="task-actions">
@@ -162,11 +166,47 @@ function getTotalTaskCount(data) {
 
 function formatDeadline(deadline) {
   if (!deadline) return "";
+
+  const date = new Date(deadline);
+  const now = new Date();
+
+  // Compare calendar dates (ignoring time)
+  const deadlineDate = date.toDateString();
+  const todayDate = now.toDateString();
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowDate = tomorrow.toDateString();
+
+  // Format time
+  const timeStr = date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  });
+
+  // Determine day label
+  let dayLabel;
+  if (deadlineDate === todayDate) {
+    dayLabel = "today";
+  } else if (deadlineDate === tomorrowDate) {
+    dayLabel = "tomorrow";
+  } else {
+    const options = { weekday: 'long', month: 'short', day: 'numeric' };
+    dayLabel = date.toLocaleDateString('en-US', options);
+  }
+
+  return `${dayLabel} at ${timeStr}`;
+}
+
+function formatRelativeTime(deadline) {
+  if (!deadline) return "";
   const date = new Date(deadline);
   const now = new Date();
   const diffHours = (date - now) / (1000 * 60 * 60);
-  if (diffHours < 0) return date.toLocaleString();
-  if (diffHours < 1) return `Due in ${Math.round(diffHours * 60)} minutes`;
-  if (diffHours < 24) return `Due in ${Math.round(diffHours)} hours`;
-  return date.toLocaleDateString();
+
+  if (diffHours < 0) return "Overdue";
+  if (diffHours < 1) return `in ${Math.round(diffHours * 60)} min`;
+  if (diffHours < 24) return `in ${Math.round(diffHours)} hrs`;
+  const diffDays = Math.round(diffHours / 24);
+  return `in ${diffDays} day${diffDays > 1 ? 's' : ''}`;
 }

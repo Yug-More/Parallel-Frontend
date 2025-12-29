@@ -46,7 +46,11 @@ export default function SummaryPanel({
               ? new Date(m.last_activity.at)
               : null;
             const rawDetail = m.last_activity.message || "";
-            const detail = rawDetail.trim() || "[No recent activity]";
+
+            // Truncate if too long
+            const detail = rawDetail.length > 100
+              ? rawDetail.substring(0, 100).trim() + "..."
+              : rawDetail.trim() || "[No recent activity]";
 
             return {
               id: `${m.id}-${m.last_activity.at || ""}`, // unique key

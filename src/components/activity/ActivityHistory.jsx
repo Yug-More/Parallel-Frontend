@@ -7,16 +7,32 @@ export default function ActivityHistory({ userId = null, days = 7, isAdmin = fal
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [timeRange, setTimeRange] = useState(days);
+  const [retryCount, setRetryCount] = useState(0);
 
-  const loadActivities = async () => {
+  const loadActivities = async (isRetry = false) => {
     try {
       setLoading(true);
+      if (!isRetry) {
+        setError(null);
+      }
+
       const data = await getActivityHistory(userId, timeRange, 50);
       setActivities(data.activities || []);
       setError(null);
+      setRetryCount(0); // Reset retry count on success
+
     } catch (err) {
       console.error("[Activity History] Failed to load:", err);
       setError("Failed to load activity history");
+
+      // Auto-retry up to 2 times
+      if (retryCount < 2 && !isRetry) {
+        setTimeout(() => {
+          setRetryCount(prev => prev + 1);
+          loadActivities(true);
+        }, 2000); // Retry after 2 seconds
+      }
+
     } finally {
       setLoading(false);
     }
@@ -26,10 +42,16 @@ export default function ActivityHistory({ userId = null, days = 7, isAdmin = fal
     loadActivities();
 
     // Refresh every minute
-    const interval = setInterval(loadActivities, 60000);
+    const interval = setInterval(() => loadActivities(), 60000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, timeRange]);
+
+  // Manual retry handler
+  const handleRetry = () => {
+    setRetryCount(0);
+    loadActivities();
+  };
 
   const formatTimestamp = (isoString) => {
     if (!isoString) return "";
@@ -89,8 +111,16 @@ export default function ActivityHistory({ userId = null, days = 7, isAdmin = fal
     return <div className="activity-history-loading">Loading activity...</div>;
   }
 
-  if (error) {
-    return <div className="activity-history-error">{error}</div>;
+  if (error && activities.length === 0) {
+    return (
+      <div className="activity-history-error">
+        <p>{error}</p>
+        {retryCount < 2 && <p className="retry-info">Retrying... ({retryCount + 1}/2)</p>}
+        <button onClick={handleRetry} className="retry-btn">
+          🔄 Retry
+        </button>
+      </div>
+    );
   }
 
   return (
