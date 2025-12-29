@@ -41,6 +41,32 @@ function formatRelativeTime(isoString) {
   return `${diffDays} days ago`;
 }
 
+function validateTimelineSchema(timeline) {
+  if (!timeline || typeof timeline !== "object") {
+    return {};
+  }
+
+  const validatedTimeline = { ...timeline };
+
+  for (const timeframe of ["1d", "7d", "28d", "today", "this_week", "this_month"]) {
+    const section = validatedTimeline[timeframe];
+    if (!section) continue;
+
+    // Check for old schema keys
+    const oldKeys = ["critical", "high", "high_priority", "medium", "low", "upcoming", "goals", "milestones"];
+    const hasOldSchema = oldKeys.some(key => key in section);
+    if (hasOldSchema) {
+      console.warn(`⚠️ Timeline has old schema in ${timeframe}:`, Object.keys(section));
+    }
+
+    // Ensure new schema keys exist
+    if (!("urgent" in section)) section.urgent = [];
+    if (!("normal" in section)) section.normal = [];
+  }
+
+  return validatedTimeline;
+}
+
 export default function DailyBrief({
   onHistoryChange = () => {},
   externalPersonalData = null,
@@ -203,7 +229,7 @@ export default function DailyBrief({
       }
 
       const canonPersonal = {
-        timeline: data.timeline || {},
+        timeline: validateTimelineSchema(data.timeline || {}),
         priorities: data.priorities || [],
         integrations: data.integrations || {},
         data_stale: data.data_stale || false,
@@ -438,14 +464,8 @@ export default function DailyBrief({
   const heroTimeline = useMemo(() => {
     const tl = filteredPersonal?.timeline || {};
     const mapSection = (section) => ({
-      critical: section?.critical || section?.high_priority || [],
-      high: section?.high_priority || section?.milestones || [],
-      normal:
-        section?.normal ||
-        section?.low ||
-        section?.upcoming ||
-        section?.goals ||
-        [],
+      urgent: section?.urgent || [],
+      normal: section?.normal || [],
     });
     return {
       today: mapSection(tl["1d"] || tl.today || {}),

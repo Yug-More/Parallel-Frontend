@@ -17,21 +17,21 @@ export default function Timeline({
         fallbacks: ["1d"],
         title: "Daily Goals",
         icon: "",
-        empty: "No critical tasks today 🎉",
+        empty: "No urgent tasks today 🎉",
       },
       {
         key: "this_week",
         fallbacks: ["7d"],
         title: "Weekly Focus",
         icon: "",
-        empty: "No tasks scheduled this week",
+        empty: "Week is clear - great planning!",
       },
       {
         key: "this_month",
         fallbacks: ["28d"],
         title: "Monthly Objectives",
         icon: "",
-        empty: "No monthly goals set",
+        empty: "No monthly milestones set yet",
       },
     ],
     []
@@ -99,7 +99,7 @@ function TimelineSection({
             )}
           </div>
         ) : (
-          ["critical", "high", "normal"].map(
+          ["urgent", "normal"].map(
             (priority) =>
               Array.isArray(items?.[priority]) &&
               items[priority].map((task) => (
@@ -121,9 +121,8 @@ function TimelineSection({
 function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
   const signature = task.signature || task.id || task.title;
   const priorityBorder = {
-    critical: "border-red-500",
-    high: "border-yellow-500",
-    normal: "border-gray-300",
+    urgent: "border-urgent",
+    normal: "border-normal",
   }[priority];
   const deadlineText = formatDeadline(task.deadline || task.date);
 
@@ -158,7 +157,7 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
 // Helpers
 function getTotalTaskCount(data) {
   if (!data) return 0;
-  return ["critical", "high", "normal"].reduce((sum, key) => sum + ((data[key] || []).length || 0), 0);
+  return ["urgent", "normal"].reduce((sum, key) => sum + ((data[key] || []).length || 0), 0);
 }
 
 function formatDeadline(deadline) {
