@@ -10,6 +10,7 @@ import { API_BASE_URL } from "../config";
 import Intelligence from "./Intelligence";
 import SettingsPage from "./SettingsPage";
 import RightSidebarPanel from "../components/RightSidebarPanel";
+import { logger } from "../utils/logger";
 
 function InboxView({ inbox, onTogglePin }) {
   return (
@@ -154,7 +155,7 @@ export default function Dashboard() {
   }, [assistantChat]);
 
   useEffect(() => {
-    console.log("🔍 [DASHBOARD STATE]", {
+    logger.debug("🔍 [DASHBOARD STATE]", {
       chatsCount: chats.length,
       chats: chats,
       selectedChatId,
@@ -163,14 +164,14 @@ export default function Dashboard() {
   }, [chats, selectedChatId, activeTool]);
 
   useEffect(() => {
-    console.log("[Dashboard] User:", user);
-    console.log("[Dashboard] Chats:", chats);
-    console.log("[Dashboard] Selected chat:", selectedChatId);
+    logger.debug("[Dashboard] User:", user);
+    logger.debug("[Dashboard] Chats:", chats);
+    logger.debug("[Dashboard] Selected chat:", selectedChatId);
   }, [user, chats, selectedChatId]);
 
   // Add this after const [chats, setChats] = useState([]);
   useEffect(() => {
-    console.log("🔍 [CHATS STATE CHANGED]", {
+    logger.debug("🔍 [CHATS STATE CHANGED]", {
       count: chats.length,
       firstChat: chats[0],
       allChatIds: chats.map(c => c.id || c.chat_id)
@@ -255,23 +256,23 @@ export default function Dashboard() {
 
     const loadAssistantChat = async () => {
       try {
-        console.log("[Dashboard] Loading PA chat...");
+        logger.debug("[Dashboard] Loading PA chat...");
 
         const response = await fetch(`${API_BASE_URL}/api/assistant/chat`, {
           credentials: "include",
         });
 
-        console.log("[Dashboard] PA response status:", response.status);
+        logger.debug("[Dashboard] PA response status:", response.status);
 
         const text = await response.text();
-        console.log("[Dashboard] PA raw response:", text);
+        logger.debug("[Dashboard] PA raw response:", text);
 
         let data;
         try {
           data = JSON.parse(text);
-          console.log("[Dashboard] PA parsed data:", data);
+          logger.debug("[Dashboard] PA parsed data:", data);
         } catch (err) {
-          console.error("[Dashboard] PA JSON parse error:", err);
+          logger.error("[Dashboard] PA JSON parse error:", err);
           return;
         }
 
@@ -296,7 +297,7 @@ export default function Dashboard() {
           data?.room?.room_id;
 
         if (!chatId) {
-          console.error("[Dashboard] ❌ No chat_id in response!", data);
+          logger.error("[Dashboard] ❌ No chat_id in response!", data);
           return;
         }
 
@@ -311,9 +312,9 @@ export default function Dashboard() {
           localStorage.setItem("assistantRoomId", roomId);
         }
 
-        console.log("[Dashboard] ✅ PA chat set:", chatId);
+        logger.debug("[Dashboard] ✅ PA chat set:", chatId);
       } catch (err) {
-        console.error("[Dashboard] PA error:", err);
+        logger.error("[Dashboard] PA error:", err);
       }
     };
     loadAssistantChat();
@@ -551,10 +552,10 @@ export default function Dashboard() {
   useEffect(() => {
     const loadChats = async () => {
       try {
-        console.log("📥 [LOAD CHATS] Starting...");
+        logger.debug("📥 [LOAD CHATS] Starting...");
         const data = await listAllChats();
-        console.log("📥 [LOAD CHATS] Raw response:", data);
-        console.log("📥 [LOAD CHATS] Type check:", {
+        logger.debug("📥 [LOAD CHATS] Raw response:", data);
+        logger.debug("📥 [LOAD CHATS] Type check:", {
           typeofData: typeof data,
           isArray: Array.isArray(data),
           hasChatsKey: data?.chats !== undefined,
@@ -563,14 +564,14 @@ export default function Dashboard() {
         
         const normalizedChats = data?.chats || data || [];
         const mergedChats = mergeAssistantChat(normalizedChats);
-        console.log("📥 [LOAD CHATS] Normalized to:", normalizedChats);
-        console.log("📥 [LOAD CHATS] Will set state with count:", mergedChats.length);
+        logger.debug("📥 [LOAD CHATS] Normalized to:", normalizedChats);
+        logger.debug("📥 [LOAD CHATS] Will set state with count:", mergedChats.length);
         
         setChats(mergedChats);
         
-        console.log("📥 [LOAD CHATS] ✅ State set complete");
+        logger.debug("📥 [LOAD CHATS] ✅ State set complete");
       } catch (err) {
-        console.error("❌ [LOAD CHATS] Failed:", err);
+        logger.error("❌ [LOAD CHATS] Failed:", err);
       }
     };
     loadChats();

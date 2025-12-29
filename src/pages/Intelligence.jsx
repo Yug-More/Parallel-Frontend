@@ -3,6 +3,7 @@ import "./Intelligence.css";
 import ChatPanel from "../components/ChatPanel";
 import DailyBrief from "./DailyBrief";
 import { API_BASE_URL } from "../config";
+import { logger } from "../utils/logger";
 
 export default function Intelligence({ onHistoryChange = () => {} }) {
   const [user, setUser] = useState(null);
@@ -90,7 +91,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     const cachedChatId = localStorage.getItem("assistantChatId");
     const cachedRoomId = localStorage.getItem("assistantRoomId");
     if (cachedChatId) {
-      console.log("[PA Chat] Using cached chatId from localStorage:", cachedChatId);
+      logger.debug("[PA Chat] Using cached chatId from localStorage:", cachedChatId);
       setPersonalChatId(cachedChatId);
       if (cachedRoomId) {
         setPersonalRoomId(cachedRoomId);
@@ -104,24 +105,24 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
 
     const fetchPersonalAssistantChat = async () => {
       try {
-        console.log("[PA Chat] Starting fetch...");
+        logger.debug("[PA Chat] Starting fetch...");
 
         const response = await fetch(`${API_BASE_URL}/api/assistant/chat`, {
           credentials: "include",
         });
 
-        console.log("[PA Chat] Response status:", response.status);
-        console.log("[PA Chat] Response ok:", response.ok);
+        logger.debug("[PA Chat] Response status:", response.status);
+        logger.debug("[PA Chat] Response ok:", response.ok);
 
         const text = await response.text();
-        console.log("[PA Chat] Raw response text:", text);
+        logger.debug("[PA Chat] Raw response text:", text);
 
         let data;
         try {
           data = JSON.parse(text);
-          console.log("[PA Chat] Parsed data:", data);
+          logger.debug("[PA Chat] Parsed data:", data);
         } catch (e) {
-          console.error("[PA Chat] JSON parse error:", e);
+          logger.error("[PA Chat] JSON parse error:", e);
           return;
         }
 
@@ -146,12 +147,11 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
           data?.room?.id ||
           data?.room?.room_id;
 
-        console.log("[PA Chat] Extracted chatId:", chatId);
-        console.log("[PA Chat] Extracted roomId:", roomId);
+        logger.debug("[PA Chat] Extracted chatId:", chatId);
+        logger.debug("[PA Chat] Extracted roomId:", roomId);
 
         if (!chatId) {
-          console.error("[PA Chat] ❌ NO CHAT_ID IN RESPONSE!");
-          console.error("[PA Chat] Full response:", data);
+          logger.error("[PA Chat] ❌ NO CHAT_ID IN RESPONSE!", data);
           if (!cancelled && attempts < 2) {
             attempts += 1;
             setTimeout(fetchPersonalAssistantChat, 1500);
@@ -166,10 +166,10 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
           localStorage.setItem("assistantRoomId", roomId);
         }
 
-        console.log("[PA Chat] ✅ State updated");
-        console.log("[PA Chat] personalChatId should now be:", chatId);
+        logger.debug("[PA Chat] ✅ State updated");
+        logger.debug("[PA Chat] personalChatId should now be:", chatId);
       } catch (err) {
-        console.error("[PA Chat] ❌ Fetch error:", err);
+        logger.error("[PA Chat] ❌ Fetch error:", err);
         if (!cancelled && attempts < 2) {
           attempts += 1;
           setTimeout(fetchPersonalAssistantChat, 1500);
@@ -185,8 +185,8 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   }, [user?.id, personalChatId]);
 
   useEffect(() => {
-    console.log("[PA Chat State] personalChatId:", personalChatId);
-    console.log("[PA Chat State] personalRoomId:", personalRoomId);
+    logger.debug("[PA Chat State] personalChatId:", personalChatId);
+    logger.debug("[PA Chat State] personalRoomId:", personalRoomId);
   }, [personalChatId, personalRoomId]);
 
   useEffect(() => {
@@ -528,7 +528,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
       );
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        console.error("[PA] Failed to load assistant messages", {
+        logger.error("[PA] Failed to load assistant messages", {
           status: res.status,
           body: data,
         });
@@ -539,7 +539,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         : Array.isArray(data.messages)
         ? data.messages
         : [];
-      console.log("[PA] Assistant messages loaded", {
+      logger.debug("[PA] Assistant messages loaded", {
         count: normalizedMsgs.length,
       });
       setMessagesByChat((prev) => ({

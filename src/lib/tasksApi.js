@@ -1,21 +1,22 @@
 // Simple API adapter for tasks + team info + rooms + memberships
 import { API_BASE_URL } from "../config";
+import { logger } from "../utils/logger";
 
 // Always use backend (manager features)
 async function j(path, opts = {}) {
   const url = `${API_BASE_URL}/api${path}`;
-  console.log(`[API] ${opts.method || "GET"} ${url}`);
+  logger.debug(`[API] ${opts.method || "GET"} ${url}`);
 
   const res = await fetch(url, {
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     ...opts,
   });
-  console.log(`[API] Response status: ${res.status} ${res.statusText}`);
+  logger.debug(`[API] Response status: ${res.status} ${res.statusText}`);
 
   if (!res.ok) {
     const errorText = await res.text().catch(() => res.statusText);
-    console.error(`[API] Error response (${res.status}): ${errorText}`);
+    logger.error(`[API] Error response (${res.status}): ${errorText}`);
     const error = new Error(`${res.status}: ${errorText}`);
     error.status = res.status;
     error.body = errorText;
@@ -24,12 +25,12 @@ async function j(path, opts = {}) {
   }
 
   if (res.status === 204) {
-    console.log("[API] No content (204)");
+    logger.debug("[API] No content (204)");
     return null;
   }
 
   const data = await res.json();
-  console.log("[API] Response data:", data);
+  logger.debug("[API] Response data:", data);
   return data;
 }
 
@@ -356,24 +357,24 @@ export async function createRoomChat(roomId, name) {
       body: JSON.stringify(payload),
     });
 
-    console.log("✅ API Success");
-    console.log("Response:", response);
-    console.log("Response type:", typeof response);
-    console.log("Response keys:", Object.keys(response || {}));
+    logger.debug("✅ API Success");
+    logger.debug("Response:", response);
+    logger.debug("Response type:", typeof response);
+    logger.debug("Response keys:", Object.keys(response || {}));
     console.groupEnd();
 
     return response;
   } catch (err) {
-    console.error("❌ API Error");
-    console.error("Error:", err);
-    console.error("Error message:", err.message);
+    logger.error("❌ API Error");
+    logger.error("Error:", err);
+    logger.error("Error message:", err.message);
     console.groupEnd();
     throw err;
   }
 }
 
 export async function getChatMessages(chatId) {
-  console.log("[API] getChatMessages:", chatId);
+  logger.debug("[API] getChatMessages:", chatId);
   try {
     const data = await j(`/chats/${chatId}/messages`);
     const messages = Array.isArray(data)
@@ -381,25 +382,25 @@ export async function getChatMessages(chatId) {
       : Array.isArray(data?.messages)
       ? data.messages
       : [];
-    console.log("[API] getChatMessages response:", {
+    logger.debug("[API] getChatMessages response:", {
       count: messages.length,
     });
     return messages;
   } catch (err) {
-    console.error("[API] getChatMessages failed:", err);
+    logger.error("[API] getChatMessages failed:", err);
     throw err;
   }
 }
 
 // Resolve the agent for a given user (auto-creates if missing)
 export async function getUserAgent(userId) {
-  console.log("[API] getUserAgent:", userId);
+  logger.debug("[API] getUserAgent:", userId);
   try {
     const data = await j(`/users/${userId}/agent`);
-    console.log("[API] getUserAgent response:", data);
+    logger.debug("[API] getUserAgent response:", data);
     return data;
   } catch (err) {
-    console.error("[API] getUserAgent failed:", err);
+    logger.error("[API] getUserAgent failed:", err);
     throw err;
   }
 }
