@@ -74,9 +74,9 @@ export default function RightSidebarPanel({
   }, [onAutoRefreshHistory]);
 
   const tabs = [
-    { id: "summary", label: "Activity", icon: "👥" },
-    { id: "notifications", label: "Notifications", icon: "🔔" },
-    { id: "history", label: "History", icon: "📋" },
+    { id: "summary", label: "Activity", icon: "👥", description: "Team status & activity" },
+    { id: "notifications", label: "Alerts", icon: "🔔", description: "Notifications" },
+    { id: "history", label: "History", icon: "📋", description: "Task history" },
   ];
 
   if (activeTool === "Manager") return <div className="dashboard-right"><SummaryPanel user={user} activityLog={activityLog} roomData={roomData} /></div>;
@@ -95,38 +95,40 @@ export default function RightSidebarPanel({
 
   return (
     <div className="dashboard-right">
-      {/* Tab Navigation */}
-      <div className="sidebar-tabs">
-        {tabs.map(tab => (
-          <button
-            key={tab.id}
-            className={`sidebar-tab ${rightSidebarView === tab.id ? 'active' : ''}`}
-            onClick={() => onRightSidebarViewChange(tab.id)}
-            title={tab.label}
-          >
-            <span className="tab-icon">{tab.icon}</span>
-            <span className="tab-label">{tab.label}</span>
-          </button>
-        ))}
-      </div>
+      <div className="dashboard-right-container">
+        {/* Main content area */}
+        <div className="sidebar-content-area">
+          {rightSidebarView === "summary" && (
+            <div className="activity-section">
+              <SummaryPanel
+                user={user}
+                activeTool={activeTool}
+                activityLog={activityLog}
+                roomData={roomData}
+              />
+              <ActivityHistory days={7} isAdmin={user?.is_platform_admin === true} />
+            </div>
+          )}
+          {rightSidebarView === "notifications" && <NotificationsPanel user={user} />}
+          {rightSidebarView === "history" && (
+            <HistoryPanel refreshToken={historyRefreshKey} />
+          )}
+        </div>
 
-      {/* Tab Content */}
-      <div className="sidebar-content">
-        {rightSidebarView === "summary" && (
-          <div className="activity-section">
-            <SummaryPanel
-              user={user}
-              activeTool={activeTool}
-              activityLog={activityLog}
-              roomData={roomData}
-            />
-            <ActivityHistory days={7} isAdmin={user?.is_platform_admin === true} />
-          </div>
-        )}
-        {rightSidebarView === "notifications" && <NotificationsPanel user={user} />}
-        {rightSidebarView === "history" && (
-          <HistoryPanel refreshToken={historyRefreshKey} />
-        )}
+        {/* Vertical tab strip on the right edge */}
+        <div className="sidebar-tab-strip">
+          {tabs.map(tab => (
+            <button
+              key={tab.id}
+              className={`sidebar-tab-vertical ${rightSidebarView === tab.id ? 'active' : ''}`}
+              onClick={() => onRightSidebarViewChange(tab.id)}
+              title={tab.description}
+            >
+              <span className="tab-icon-vertical">{tab.icon}</span>
+              <span className="tab-label-vertical">{tab.label}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
