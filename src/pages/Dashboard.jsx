@@ -84,14 +84,14 @@ function IdeView() {
 
 // ----- Main dashboard -----
 
-export default function Dashboard() {
+export default function Dashboard({ user: propUser }) {
   const navigate = useNavigate();
   const [liveLog, setLiveLog] = useState([]);
   const [chatStyle, setChatStyle] = useState("windowed"); // "windowed" | "glass" | "bare"
 
-  // User / auth
-  const [user, setUser] = useState(null);
-  const [loadingUser, setLoadingUser] = useState(true);
+  // User / auth - use prop if provided, otherwise fetch
+  const [user, setUser] = useState(propUser || null);
+  const [loadingUser, setLoadingUser] = useState(!propUser);
   const [userError, setUserError] = useState("");
 
   // Room
@@ -338,6 +338,19 @@ export default function Dashboard() {
   }, [roomData]);
 
   useEffect(() => {
+    // Skip fetching if user was provided via props
+    if (propUser) {
+      setUser({
+        id: propUser.id,
+        name: propUser.name || propUser.email || "You",
+        email: propUser.email,
+        role: propUser.role,
+        is_platform_admin: propUser.is_platform_admin,
+      });
+      setLoadingUser(false);
+      return;
+    }
+
     const fetchMe = async () => {
       try {
         setLoadingUser(true);
@@ -370,7 +383,7 @@ export default function Dashboard() {
     };
 
     fetchMe();
-  }, []);
+  }, [propUser]);
 
   useEffect(() => {
     if (!user) return;
@@ -631,7 +644,8 @@ export default function Dashboard() {
       return;
     }
     setActiveTool(label);
-    if (isSettings) {
+    // Navigate back to /app when leaving Settings or VS Code
+    if (isSettings || isVscode) {
       navigate("/app");
     }
   };

@@ -4,7 +4,7 @@ import LandingPage from "./pages/LandingPage";
 import AppLayout from "./layouts/AppLayout";
 import { ThemeProvider } from "./context/ThemeContext";
 import { TaskProvider } from "./context/TaskContext";
-import { RoomProvider } from "./context/RoomContext"; // NEW IMPORT
+import { RoomProvider } from "./context/RoomContext";
 import JoinWorkspace from "./pages/JoinWorkspace";
 import AdminPanel from "./pages/AdminPanel";
 import SettingsPage from "./pages/SettingsPage";
@@ -12,6 +12,8 @@ import DailyBrief from "./pages/DailyBrief";
 import OrgMap from "./pages/OrgMap";
 import Outbound from "./pages/Outbound";
 import Intelligence from "./pages/Intelligence";
+import OAuthAuthorize from "./pages/OAuthAuthorize";
+import ErrorBoundary from "./components/ErrorBoundary";
 
 function DashboardApp() {
   return (
@@ -95,6 +97,16 @@ function IntelligenceApp() {
   );
 }
 
+function OAuthApp() {
+  return (
+    <ThemeProvider>
+      <ErrorBoundary message="OAuth authorization encountered an error. Please try starting the flow again from VS Code.">
+        <OAuthAuthorize />
+      </ErrorBoundary>
+    </ThemeProvider>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -117,6 +129,10 @@ export default function App() {
         {/* VS Code extension (direct entry) */}
         <Route path="/vscode" element={<Navigate to="/app/vscode" replace />} />
         <Route path="/ide" element={<Navigate to="/app/vscode" replace />} />
+
+        {/* OAuth authorization flow for VS Code extension */}
+        <Route path="/oauth/authorize" element={<OAuthApp />} />
+        <Route path="/oauth/callback" element={<OAuthApp />} />
 
         {/* Entire app under /app */}
         <Route path="/app/*" element={<DashboardApp />} />

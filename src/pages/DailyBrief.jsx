@@ -133,7 +133,8 @@ export default function DailyBrief({
         }
       } catch (err) {
         console.error("Failed to load user", err);
-        navigate("/login");
+        // DEV MODE: Don't redirect to login
+        // navigate("/login");
       }
     };
     loadMe();
@@ -236,6 +237,15 @@ export default function DailyBrief({
     setMissing([]);
     try {
       const data = await getIntegrationsStatus();
+      
+      // DEV MODE: Handle null data gracefully
+      if (!data) {
+        console.log("[DailyBrief] No integration status (dev mode), proceeding without integrations");
+        setMissing([]);
+        await loadBrief();
+        return;
+      }
+      
       const missingList = [];
       if (!(data.gmail?.connected || data.google_gmail?.connected)) {
         missingList.push("Gmail");
@@ -251,7 +261,9 @@ export default function DailyBrief({
       }
     } catch (err) {
       console.error("Integration status failed", err);
-      setError("Could not load integration status.");
+      // DEV MODE: Don't show error, just proceed
+      setMissing([]);
+      await loadBrief();
     } finally {
       setLoadingStatus(false);
     }

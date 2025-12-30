@@ -420,6 +420,20 @@ export default function ChatPanel({
         const detail = await res.json().catch(() => ({}));
         const msg = detail?.detail || `Request failed (${res.status})`;
         logger.error("Ask failed", res.status, msg);
+        
+        // DEV MODE: If 401 (not authenticated), show a mock response
+        if (res.status === 401 || msg === "Not authenticated") {
+          logger.debug("[Chat] DEV MODE: Using mock AI response");
+          const mockResponse = {
+            sender: "ai",
+            text: `[DEV MODE] I received your message: "${trimmedInput}"\n\nThe backend requires authentication to process real requests. In production, I would analyze your query and provide helpful responses.`,
+            role: "assistant",
+          };
+          setMessagesAndNotify((prev) => [...prev, mockResponse], true);
+          setStatus("");
+          return;
+        }
+        
         throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
       }
 

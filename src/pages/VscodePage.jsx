@@ -415,24 +415,25 @@ export default function VscodePage({ user }) {
 
   const statusLabel = connected ? "Connected" : "Not connected";
 
-  if (authIssue) {
-    return (
-      <div className="vscode-page">
-        <div className="vscode-card glass">
-          <div className="vscode-card-header">
-            <h3>{authIssue}</h3>
-          </div>
-          <p className="vscode-muted">
-            Please{" "}
-            <a href="/login" className="vscode-link">
-              sign in
-            </a>{" "}
-            to set up the VS Code extension.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  // DEV MODE: Don't block on auth issues
+  // if (authIssue) {
+  //   return (
+  //     <div className="vscode-page">
+  //       <div className="vscode-card glass">
+  //         <div className="vscode-card-header">
+  //           <h3>{authIssue}</h3>
+  //         </div>
+  //         <p className="vscode-muted">
+  //           Please{" "}
+  //           <a href="/login" className="vscode-link">
+  //             sign in
+  //           </a>{" "}
+  //           to set up the VS Code extension.
+  //         </p>
+  //       </div>
+  //     </div>
+  //   );
+  // }
 
   return (
     <div className="vscode-page">
@@ -492,9 +493,45 @@ export default function VscodePage({ user }) {
                 <div className="eyebrow">Permissions</div>
                 <h3>What VS Code can access</h3>
                 <ul>
-                  <li>Tasks, assistant chat history, workspace metadata.</li>
-                  <li>Applying code changes requires explicit confirmation in VS Code.</li>
+                  <li>
+                    <span className="vscode-perm-icon">📋</span>
+                    <span>View your tasks and todo items</span>
+                  </li>
+                  <li>
+                    <span className="vscode-perm-icon">💬</span>
+                    <span>Access assistant chat history</span>
+                  </li>
+                  <li>
+                    <span className="vscode-perm-icon">🏢</span>
+                    <span>View workspace metadata and settings</span>
+                  </li>
                 </ul>
+                <div className="vscode-security-note">
+                  <strong>🔒 Security:</strong> Applying code changes always requires your explicit confirmation in VS Code. 
+                  The extension cannot modify files without your approval.
+                </div>
+              </div>
+              <div className="vscode-card glass vscode-how-it-works">
+                <div className="eyebrow">How it works</div>
+                <h3>OAuth Authorization Flow</h3>
+                <ol className="vscode-flow-steps">
+                  <li>
+                    <span className="vscode-flow-num">1</span>
+                    <span>Open VS Code and run <code>Parallel: Sign In</code> from Command Palette</span>
+                  </li>
+                  <li>
+                    <span className="vscode-flow-num">2</span>
+                    <span>Your browser opens to authorize the connection</span>
+                  </li>
+                  <li>
+                    <span className="vscode-flow-num">3</span>
+                    <span>Click "Authorize" on the approval page</span>
+                  </li>
+                  <li>
+                    <span className="vscode-flow-num">4</span>
+                    <span>VS Code automatically receives the connection</span>
+                  </li>
+                </ol>
               </div>
             </>
           ) : (

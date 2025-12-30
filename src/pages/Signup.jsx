@@ -1,5 +1,6 @@
 // src/pages/Signup.jsx
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { API_BASE_URL } from '../config';
 import "./Auth.css";
 
@@ -49,7 +50,16 @@ export default function Signup({ goLogin, goDashboard }) {
         let message = `Signup failed (${res.status}).`;
         try {
           const data = JSON.parse(text);
-          if (data?.detail) message = data.detail;
+          if (data?.detail) {
+            // Handle FastAPI validation errors (array of objects)
+            if (Array.isArray(data.detail)) {
+              message = data.detail.map(err => err.msg || JSON.stringify(err)).join(', ');
+            } else if (typeof data.detail === 'string') {
+              message = data.detail;
+            } else {
+              message = JSON.stringify(data.detail);
+            }
+          }
         } catch {
           // ignore parse errors, keep default
         }

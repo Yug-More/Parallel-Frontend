@@ -1,5 +1,6 @@
 // src/pages/Login.jsx
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { API_BASE_URL } from '../config';
 import "./Auth.css";
 

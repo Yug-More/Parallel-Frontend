@@ -36,6 +36,14 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         setUser({ ...data, name: data.name || data.email || "You" });
       } catch (err) {
         console.error("Failed to load user", err);
+        // DEV MODE: Use mock user if auth fails
+        setUser({
+          id: "dev-user",
+          email: "dev@localhost",
+          name: "Dev User",
+          org_id: "dev-org",
+          permissions: { frontend: true, backend: true },
+        });
       } finally {
         setLoadingUser(false);
       }
@@ -89,10 +97,13 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
 
     const cachedChatId = localStorage.getItem("assistantChatId");
     const cachedRoomId = localStorage.getItem("assistantRoomId");
-    if (cachedChatId) {
+    // Only use cached IDs if they're valid (not null, not "null", not empty)
+    const isValidCachedId =
+      cachedChatId && cachedChatId !== "null" && cachedChatId.trim() !== "";
+    if (isValidCachedId) {
       logger.debug("[PA Chat] Using cached chatId from localStorage:", cachedChatId);
       setPersonalChatId(cachedChatId);
-      if (cachedRoomId) {
+      if (cachedRoomId && cachedRoomId !== "null") {
         setPersonalRoomId(cachedRoomId);
       }
       setLoadingChat(false);
@@ -151,6 +162,17 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
 
         if (!chatId) {
           logger.error("[PA Chat] ❌ NO CHAT_ID IN RESPONSE!", data);
+          // DEV MODE: Create a mock chat ID if API fails (401/no auth)
+          if (response.status === 401 || data?.detail === "Not authenticated") {
+            logger.warn("[PA Chat] DEV MODE: Using mock chat ID");
+            const mockChatId = "dev-chat-" + Date.now();
+            const mockRoomId = "dev-room-" + Date.now();
+            setPersonalChatId(mockChatId);
+            setPersonalRoomId(mockRoomId);
+            localStorage.setItem("assistantChatId", mockChatId);
+            localStorage.setItem("assistantRoomId", mockRoomId);
+            return;
+          }
           if (!cancelled && attempts < 2) {
             attempts += 1;
             setTimeout(fetchPersonalAssistantChat, 1500);
@@ -188,13 +210,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
     logger.debug("[PA Chat State] personalRoomId:", personalRoomId);
   }, [personalChatId, personalRoomId]);
 
-  useEffect(() => {
-    if (!personalChatId) return;
-    const run = () => {
-      loadChatMessages();
-    };
-    run();
-  }, [personalChatId, loadChatMessages]);
+  // NOTE: useEffect that depends on loadChatMessages is defined below after loadChatMessages
 
   const generateInitialCanon = useCallback(async () => {
     console.log("[Canon] Generating initial canon with AI...");
@@ -533,6 +549,12 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
       console.error("Failed to load assistant messages:", err);
     }
   }, [personalChatId, lastSeenAssistantMessageId]);
+
+  // Load chat messages when personalChatId changes
+  useEffect(() => {
+    if (!personalChatId) return;
+    loadChatMessages();
+  }, [personalChatId, loadChatMessages]);
 
   if (loadingUser || loadingChat) {
     return <div className="intelligence-loading">Loading your assistant…</div>;

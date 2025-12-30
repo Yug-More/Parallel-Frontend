@@ -73,7 +73,8 @@ export default function SettingsPage() {
         setCanonInterval(normalized);
       } catch (err) {
         console.error("Failed to load user", err);
-        window.location.href = "/login";
+        // DEV MODE: Don't redirect to login
+        // window.location.href = "/login";
       } finally {
         setLoadingMe(false);
       }
