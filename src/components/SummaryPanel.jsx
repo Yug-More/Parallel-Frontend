@@ -45,12 +45,8 @@ export default function SummaryPanel({
             const at = m.last_activity.at
               ? new Date(m.last_activity.at)
               : null;
-            const rawDetail = m.last_activity.message || "";
-
-            // Truncate if too long
-            const detail = rawDetail.length > 100
-              ? rawDetail.substring(0, 100).trim() + "..."
-              : rawDetail.trim() || "[No recent activity]";
+            // Backend now returns AI summaries, so we don't need to truncate
+            const detail = m.last_activity.message?.trim() || "[No recent activity]";
 
             return {
               id: `${m.id}-${m.last_activity.at || ""}`, // unique key

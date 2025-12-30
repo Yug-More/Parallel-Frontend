@@ -80,29 +80,15 @@ export default function ActivityHistory({ userId = null, days = 7, isAdmin = fal
   };
 
   const getSummaryText = (activity) => {
-    const summary = typeof activity.summary === "string" ? activity.summary : "";
-    const description =
-      typeof activity.description === "string" ? activity.description : "";
-    const message = typeof activity.message === "string" ? activity.message : "";
-    const detail = typeof activity.detail === "string" ? activity.detail : "";
-    const verb = typeof activity.verb === "string" ? activity.verb : "";
-    const subject = typeof activity.subject === "string" ? activity.subject : "";
-    const combined = [verb, subject].filter(Boolean).join(" ");
-    const baseText = summary || description || message || detail || combined;
-    const trimmed = baseText.trim();
-    const actor = getActorName(activity);
+    // Backend now returns AI summaries, so we don't need complex fallback logic
+    const summary = activity.summary || activity.message || activity.description || "";
+    const trimmed = summary.trim();
 
     if (trimmed) {
-      if (actor) {
-        const lower = trimmed.toLowerCase();
-        const actorLower = actor.toLowerCase();
-        if (!lower.startsWith(actorLower)) {
-          return `${actor}: ${trimmed}`;
-        }
-      }
       return trimmed;
     }
 
+    const actor = getActorName(activity);
     if (actor) return `${actor}: [No recent activity]`;
     return "[No recent activity]";
   };

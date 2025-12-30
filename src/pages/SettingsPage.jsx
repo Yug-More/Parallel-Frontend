@@ -7,6 +7,7 @@ import {
   disconnectIntegration,
   setCanonRefreshInterval,
 } from "../lib/tasksApi";
+import FilteredEventsPanel from "../components/FilteredEventsPanel";
 
 const CANON_REFRESH_OPTIONS = [
   { value: 0, label: "Disabled" },
@@ -434,6 +435,11 @@ export default function SettingsPage() {
               </div>
             );
           })}
+        </div>
+
+        {/* Filtered Events Management */}
+        <div style={{ marginTop: 32 }}>
+          <FilteredEventsPanel />
         </div>
       </div>
     </div>
