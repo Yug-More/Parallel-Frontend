@@ -70,9 +70,9 @@ export default function RoomDrawer({
   const handleCreateChat = async () => {
     const trimmedName = newChatName.trim();
 
-    console.log("🔵 [CREATE CHAT] Starting");
-    console.log("Chat name:", trimmedName);
-    console.log("Room ID:", roomId);
+    // console.log("🔵 [CREATE CHAT] Starting");
+    // console.log("Chat name:", trimmedName);
+    // console.log("Room ID:", roomId);
 
     if (!trimmedName) {
       setError("Chat name cannot be empty");
@@ -88,14 +88,14 @@ export default function RoomDrawer({
     setError("");
 
     try {
-      console.log("🔷 [CREATE CHAT] Calling API");
+      // console.log("🔷 [CREATE CHAT] Calling API");
       const chat = await createRoomChat(roomId, trimmedName);
-      console.log("✅ [CREATE CHAT] Success:", chat);
+      // console.log("✅ [CREATE CHAT] Success:", chat);
 
       setChats((prev) => [chat, ...prev]);
 
       const chatId = chat.id || chat.chat_id || chat.uuid;
-      console.log("📌 [CREATE CHAT] Chat ID:", chatId);
+      // console.log("📌 [CREATE CHAT] Chat ID:", chatId);
 
       if (chatId) {
         setShowForm(false);

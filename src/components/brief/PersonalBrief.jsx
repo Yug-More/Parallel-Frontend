@@ -21,8 +21,8 @@ export default function PersonalBrief({
   showApprovedBadge = false,
 }) {
   useEffect(() => {
-    console.log("[PersonalBrief] Unread emails:", data?.unread_emails);
-    console.log("[PersonalBrief] Sample email with link:", data?.unread_emails?.[0]);
+    // console.log("[PersonalBrief] Unread emails:", data?.unread_emails);
+    // console.log("[PersonalBrief] Sample email with link:", data?.unread_emails?.[0]);
   }, [data]);
 
   return (

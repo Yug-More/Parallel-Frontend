@@ -59,7 +59,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
       const parsed = Number(intervalFromUser);
       const interval = Number.isNaN(parsed) ? 1 : parsed;
       setRefreshInterval(interval);
-      console.log("[Canon] Auto-refresh interval:", interval, "minutes");
+      // console.log("[Canon] Auto-refresh interval:", interval, "minutes");
       return;
     }
 
@@ -76,7 +76,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         const parsed = Number(pref);
         const interval = Number.isNaN(parsed) ? 1 : parsed;
         setRefreshInterval(interval);
-        console.log("[Canon] Auto-refresh interval:", interval, "minutes");
+        // console.log("[Canon] Auto-refresh interval:", interval, "minutes");
       } catch (err) {
         console.error("[Canon] Failed to load preferences:", err);
       }
@@ -213,7 +213,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
   // NOTE: useEffect that depends on loadChatMessages is defined below after loadChatMessages
 
   const generateInitialCanon = useCallback(async () => {
-    console.log("[Canon] Generating initial canon with AI...");
+    // console.log("[Canon] Generating initial canon with AI...");
     try {
       const response = await fetch(`${API_BASE_URL}/api/canon/generate`, {
         method: "POST",
@@ -236,11 +236,11 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         throw new Error("Failed to generate canon");
       }
 
-      console.log("[Canon] Generated:", {
-        status: response.status,
-        exists: data?.exists,
-        keys: data ? Object.keys(data) : [],
-      });
+      // console.log("[Canon] Generated:", {
+      //   status: response.status,
+      //   exists: data?.exists,
+      //   keys: data ? Object.keys(data) : [],
+      // });
       if (!data || typeof data !== "object") {
         console.error("[Canon] Unexpected response shape:", data);
         throw new Error("Invalid canon response");
@@ -320,18 +320,18 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         throw new Error("Failed to load canon");
       }
 
-      console.log("[Canon] Loaded:", {
-        status: response.status,
-        exists: data?.exists,
-        keys: data ? Object.keys(data) : [],
-      });
+      // console.log("[Canon] Loaded:", {
+      //   status: response.status,
+      //   exists: data?.exists,
+      //   keys: data ? Object.keys(data) : [],
+      // });
       if (!data || typeof data !== "object") {
         console.error("[Canon] Unexpected response shape:", data);
         throw new Error("Invalid canon response");
       }
 
       if (data.exists === false) {
-        console.log("[Canon] First-time user detected, generating initial canon");
+        // console.log("[Canon] First-time user detected, generating initial canon");
         await generateInitialCanon();
         return;
       }
@@ -349,7 +349,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         });
 
       if (isEmpty && priorities.length === 0) {
-        console.log("[Canon] Canon exists but is empty, triggering refresh...");
+        // console.log("[Canon] Canon exists but is empty, triggering refresh...");
         setOAuthError({
           message: "Your timeline is empty. Refreshing from Gmail and Calendar...",
           error: "empty_canon",
@@ -436,15 +436,15 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
 
   const handleRefresh = useCallback(async ({ source = "manual" } = {}) => {
     if (refreshingRef.current) {
-      console.log("[Canon] Refresh skipped; already in progress");
+      // console.log("[Canon] Refresh skipped; already in progress");
       return;
     }
 
     refreshingRef.current = true;
     setRefreshing(true);
-    console.log(
-      `[Canon] ${source === "auto" ? "Auto" : "Manual"} refresh triggered`
-    );
+    // console.log(
+    //   `[Canon] ${source === "auto" ? "Auto" : "Manual"} refresh triggered`
+    // );
 
     try {
       const refreshResult = await performCanonRefresh();
@@ -475,7 +475,7 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
         return;
       }
 
-    console.log("[Canon] Refresh successful");
+    // console.log("[Canon] Refresh successful");
     setOAuthError(null);
     localStorage.removeItem("canonOAuthError");
 
@@ -494,24 +494,24 @@ export default function Intelligence({ onHistoryChange = () => {} }) {
 
   useEffect(() => {
     if (refreshInterval === 0) {
-      console.log("[Canon] Auto-refresh disabled by user");
+      // console.log("[Canon] Auto-refresh disabled by user");
       return;
     }
 
     if (!refreshInterval || Number.isNaN(refreshInterval)) return;
 
-    console.log(
-      `[Canon] Setting up auto-refresh every ${refreshInterval} minutes`
-    );
+    // console.log(
+    //   `[Canon] Setting up auto-refresh every ${refreshInterval} minutes`
+    // );
 
     const intervalMs = refreshInterval * 60 * 1000;
     const timer = setInterval(() => {
-      console.log("[Canon] Auto-refresh triggered");
+      // console.log("[Canon] Auto-refresh triggered");
       handleRefresh({ source: "auto" });
     }, intervalMs);
 
     return () => {
-      console.log("[Canon] Clearing auto-refresh timer");
+      // console.log("[Canon] Clearing auto-refresh timer");
       clearInterval(timer);
     };
   }, [refreshInterval, handleRefresh]);

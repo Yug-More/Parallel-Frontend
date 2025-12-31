@@ -51,11 +51,11 @@ export const config = getConfig();
 export const API_BASE_URL = config.apiBaseUrl;
 
 // Log config in development (helps debugging)
-if (import.meta.env.DEV) {
-  console.log("🔧 App Config:", {
-    apiBaseUrl: config.apiBaseUrl,
-    mode: config.mode,
-    isDev: config.isDev,
-    features: config.features,
-  });
-}
+// if (import.meta.env.DEV) {
+//   console.log("🔧 App Config:", {
+//     apiBaseUrl: config.apiBaseUrl,
+//     mode: config.mode,
+//     isDev: config.isDev,
+//     features: config.features,
+//   });
+// }

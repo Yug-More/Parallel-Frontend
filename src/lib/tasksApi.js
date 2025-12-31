@@ -192,13 +192,13 @@ export async function listRooms() {
 
 export async function listAllChats() {
   try {
-    console.log("📡 [listAllChats] Calling /chats endpoint...");
+    // console.log("📡 [listAllChats] Calling /chats endpoint...");
     const data = await j(`/chats`);
-    console.log("📡 [listAllChats] Raw response:", data);
+    // console.log("📡 [listAllChats] Raw response:", data);
 
     // If null (auth skipped in dev mode), return empty array
     if (data === null) {
-      console.log("📡 [listAllChats] No data (dev mode), returning empty array");
+      // console.log("📡 [listAllChats] No data (dev mode), returning empty array");
       return [];
     }
 
@@ -211,7 +211,7 @@ export async function listAllChats() {
       ? data.items
       : [];
     const normalized = rawList.map(normalizeChat).filter(Boolean);
-    console.log("📡 [listAllChats] Final chats:", normalized);
+    // console.log("📡 [listAllChats] Final chats:", normalized);
     return normalized;
   } catch (err) {
     console.error("❌ [listAllChats] Error:", err);
@@ -230,7 +230,7 @@ export async function createChat(chatName) {
     
     // If null (auth skipped in dev mode), return mock chat
     if (data === null) {
-      console.log("[API] createChat: Auth skipped, returning mock chat");
+      // console.log("[API] createChat: Auth skipped, returning mock chat");
       return {
         id: `dev-chat-${Date.now()}`,
         chat_id: `dev-chat-${Date.now()}`,
@@ -388,16 +388,16 @@ export async function listRoomChats(roomId) {
 }
 
 export async function createRoomChat(roomId, name) {
-  console.group("🔷 [API] createRoomChat");
-  console.log("Room ID:", roomId);
-  console.log("Chat name:", name);
-  console.log("API Base URL:", API_BASE_URL);
+  // console.group("🔷 [API] createRoomChat");
+  // console.log("Room ID:", roomId);
+  // console.log("Chat name:", name);
+  // console.log("API Base URL:", API_BASE_URL);
 
   const url = `${API_BASE_URL}/api/rooms/${roomId}/chats`;
-  console.log("Full URL:", url);
+  // console.log("Full URL:", url);
 
   const payload = { name };
-  console.log("Payload:", JSON.stringify(payload, null, 2));
+  // console.log("Payload:", JSON.stringify(payload, null, 2));
 
   try {
     const response = await j(`/rooms/${roomId}/chats`, {

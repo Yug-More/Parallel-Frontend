@@ -62,6 +62,7 @@ export default function RightSidebarPanel({
   roomData = null,
   historyRefreshKey = 0,
   onAutoRefreshHistory = null,
+  onRightSidebarViewChange = null,
 }) {
   // Optional auto-refresh hook for history/notifications
   useEffect(() => {
