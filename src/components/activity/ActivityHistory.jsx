@@ -81,8 +81,11 @@ export default function ActivityHistory({ userId = null, days = 7, isAdmin = fal
 
   const normalizeSummary = (value) => {
     const text = typeof value === "string" ? value : String(value || "");
-    // Collapse stray line breaks/whitespace so summaries don't render one character per line
-    return text.replace(/[\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
+    // Collapse ALL types of line breaks and whitespace so summaries don't render one character per line
+    return text
+      .replace(/[\u2028\u2029\n\r\f\v\u0085\u00A0]/g, " ")  // Remove all line/paragraph separators and non-breaking spaces
+      .replace(/\s+/g, " ")  // Collapse multiple spaces into one
+      .trim();
   };
 
   const getSummaryText = (activity) => {

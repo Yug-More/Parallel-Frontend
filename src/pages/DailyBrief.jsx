@@ -306,17 +306,77 @@ export default function DailyBrief({
 
   const handleDelete = (item) => {
     if (!item) return;
+
+    // Optimistically add to dismissed items (using signature for unique matching)
     setDismissedItems((prev) => [...prev, item]);
+
     const deleteItem = async () => {
       try {
         const signature = item.signature || item.source_id || item.id || item.title;
         if (!signature) return;
+
+        // Delete the item
         await fetch(`${API_BASE_URL}/api/brief/items/delete`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ signature }),
+          body: JSON.stringify({
+            signature,
+            title: item.title  // Send title for pattern tracking
+          }),
         });
+
+        // Check for deletion pattern (3-strike system)
+        if (item.title) {
+          try {
+            const patternResponse = await fetch(
+              `${API_BASE_URL}/api/brief/check-deletion-pattern?title=${encodeURIComponent(item.title)}`,
+              { credentials: 'include' }
+            );
+
+            if (patternResponse.ok) {
+              const pattern = await patternResponse.json();
+
+              console.log('[Delete Pattern]', pattern);
+
+              // If should prompt (≥3 deletions + ≥80% deletion rate)
+              if (pattern.should_prompt) {
+                const confirmed = window.confirm(
+                  `📊 Deletion Pattern Detected\n\n` +
+                  `You've deleted "${item.title}" ${pattern.deletion_count} times ` +
+                  `(${Math.round(pattern.deletion_rate * 100)}% deletion rate).\n\n` +
+                  `Would you like to HIDE all future "${item.title}" events?\n\n` +
+                  `You can always re-enable them in Settings → Filtered Events.`
+                );
+
+                if (confirmed) {
+                  // Add to filter list
+                  const filterResponse = await fetch(`${API_BASE_URL}/api/brief/filter-event`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      title: item.title,
+                      filter: true
+                    }),
+                    credentials: 'include',
+                  });
+
+                  if (filterResponse.ok) {
+                    alert(
+                      `✅ Filter Applied\n\n` +
+                      `All "${item.title}" events will now be hidden.\n\n` +
+                      `Manage filters in Settings → Filtered Events.`
+                    );
+                  }
+                }
+              }
+            }
+          } catch (patternErr) {
+            // Don't fail the whole delete if pattern check fails
+            console.error('[Pattern Check Error]', patternErr);
+          }
+        }
+
         setTimeout(() => {
           if (externalReloadCanon) {
             externalReloadCanon();

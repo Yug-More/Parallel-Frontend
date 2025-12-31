@@ -54,6 +54,7 @@ export default function SettingsPage() {
   const [canonToast, setCanonToast] = useState("");
   const [canonError, setCanonError] = useState("");
   const [canonOAuthWarning, setCanonOAuthWarning] = useState(null);
+  const [resetting, setResetting] = useState(false);
 
   // Load current user to gate access
   useEffect(() => {
@@ -230,6 +231,48 @@ export default function SettingsPage() {
       }
     } finally {
       setSavingCanon(false);
+    }
+  };
+
+  const handleResetTimeline = async () => {
+    if (!window.confirm(
+      'This will DELETE all timeline data and deletion history.\n\n' +
+      'Your calendar events will regenerate fresh in ~1 minute.\n\n' +
+      'Continue?'
+    )) {
+      return;
+    }
+
+    try {
+      setResetting(true);
+      setToast('');
+      setError('');
+
+      const response = await fetch(`${API_BASE_URL}/api/debug/reset-timeline`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ detail: 'Unknown error' }));
+        throw new Error(errorData.detail || `HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      alert(
+        `✅ Timeline Reset Complete!\n\n` +
+        `Deleted: ${data.deleted_items || 0} items\n\n` +
+        `Timeline will regenerate in ~1 minute.`
+      );
+
+      // Reload the page to refresh timeline
+      window.location.reload();
+    } catch (err) {
+      console.error('[Reset Error]', err);
+      setError(`Reset failed: ${err.message}`);
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -440,6 +483,19 @@ export default function SettingsPage() {
         {/* Filtered Events Management */}
         <div style={{ marginTop: 32 }}>
           <FilteredEventsPanel />
+        </div>
+
+        {/* Debug Tools */}
+        <div className="debug-section">
+          <h3>⚠️ Debug Tools</h3>
+          <p className="subhead">Reset timeline and deletion history for testing</p>
+          <button
+            onClick={handleResetTimeline}
+            disabled={resetting}
+            className="btn-danger"
+          >
+            {resetting ? 'Resetting...' : '🔄 Reset Timeline & History'}
+          </button>
         </div>
       </div>
     </div>
