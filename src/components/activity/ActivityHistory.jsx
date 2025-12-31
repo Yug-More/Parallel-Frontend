@@ -79,10 +79,16 @@ export default function ActivityHistory({ userId = null, days = 7, isAdmin = fal
     return typeof actor === "string" ? actor.trim() : "";
   };
 
+  const normalizeSummary = (value) => {
+    const text = typeof value === "string" ? value : String(value || "");
+    // Collapse stray line breaks/whitespace so summaries don't render one character per line
+    return text.replace(/[\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
+  };
+
   const getSummaryText = (activity) => {
     // Backend now returns AI summaries, so we don't need complex fallback logic
     const summary = activity.summary || activity.message || activity.description || "";
-    const trimmed = summary.trim();
+    const trimmed = normalizeSummary(summary);
 
     if (trimmed) {
       return trimmed;

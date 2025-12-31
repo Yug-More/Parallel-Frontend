@@ -113,6 +113,8 @@ export default function DailyBrief({
   const isSameItem = (a, b) => {
     if (!a || !b) return false;
     if (a.source_id && b.source_id && a.source_id === b.source_id) return true;
+    // Use signature for unique identification instead of title
+    if (a.signature && b.signature) return a.signature === b.signature;
     return a.title === b.title && a.source_type === b.source_type;
   };
 
