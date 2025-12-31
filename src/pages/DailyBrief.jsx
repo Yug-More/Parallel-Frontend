@@ -659,6 +659,65 @@ export default function DailyBrief({
             </button>
             <button
               className="auth-button"
+              style={{
+                width: "auto",
+                padding: "10px 14px",
+                marginLeft: 8,
+                background: "linear-gradient(135deg, #ff4757 0%, #ff6348 100%)",
+                border: "none"
+              }}
+              onClick={async () => {
+                if (!window.confirm(
+                  "⚠️ WARNING: Debug Reset\n\n" +
+                  "This will DELETE:\n" +
+                  "• All timeline items\n" +
+                  "• All completion/deletion history\n" +
+                  "• All filter lists\n\n" +
+                  "Your timeline will regenerate on next refresh (within 1 minute).\n\n" +
+                  "Are you sure you want to continue?"
+                )) {
+                  return;
+                }
+
+                try {
+                  const response = await fetch(`${API_BASE_URL}/api/debug/reset-timeline`, {
+                    method: 'POST',
+                    credentials: 'include',
+                  });
+
+                  const data = await response.json();
+
+                  if (response.ok) {
+                    alert(
+                      `✅ Timeline Reset Complete\n\n` +
+                      `Deleted ${data.deleted_items} history items.\n\n` +
+                      `${data.next_steps}`
+                    );
+
+                    // Clear local state
+                    setDismissedItems([]);
+                    setCompletedItems([]);
+
+                    // Trigger refresh
+                    if (externalOnRefresh) {
+                      externalOnRefresh();
+                    } else {
+                      loadBrief();
+                    }
+                  } else {
+                    alert(`❌ Reset failed: ${data.message || 'Unknown error'}`);
+                  }
+                } catch (err) {
+                  console.error('Debug reset error:', err);
+                  alert(`❌ Reset failed: ${err.message}`);
+                }
+              }}
+              title="DEBUG: Reset timeline and deletion history"
+            >
+              🔄 Debug Reset
+            </button>
+            <button
+              className="auth-button"
               style={{ width: "auto", padding: "10px 14px", marginLeft: 8 }}
               onClick={fetchDebugContext}
               title="Download raw AI context"
