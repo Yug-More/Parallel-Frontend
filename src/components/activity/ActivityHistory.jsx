@@ -18,44 +18,89 @@ export default function ActivityHistory({ userId = null, days = 7, isAdmin = fal
 
       const data = await getActivityHistory(userId, timeRange, 50);
 
-      // === DEBUG LOGGING ===
+      // ============ DEBUG LOGGING ============
       if (data.activities && data.activities.length > 0) {
         const firstActivity = data.activities[0];
 
-        console.group("[Activity Debug] First Activity Analysis");
-        console.log("Raw summary:", firstActivity.summary);
-        console.log("Summary type:", typeof firstActivity.summary);
-        console.log("Summary length:", firstActivity.summary?.length);
+        console.group('🔍 [Activity Debug] Complete Analysis');
+
+        // 1. Raw data inspection
+        console.log('📦 Raw Activity Object:', firstActivity);
+        console.log('📝 Raw Summary:', firstActivity.summary);
+        console.log('📊 Summary Type:', typeof firstActivity.summary);
+        console.log('📏 Summary Length:', firstActivity.summary?.length);
 
         if (firstActivity.summary) {
-          // Show character codes
-          const charCodes = firstActivity.summary.split("").map((c, i) => ({
-            char: c,
-            code: c.charCodeAt(0),
-            index: i,
+          // 2. Character code analysis
+          const first30Chars = firstActivity.summary.substring(0, 30);
+          const charAnalysis = first30Chars.split('').map((char, idx) => ({
+            index: idx,
+            char: char,
+            code: char.charCodeAt(0),
+            hex: '0x' + char.charCodeAt(0).toString(16),
+            isControl: char.charCodeAt(0) < 32,
+            isNewline: char === '\n' || char === '\r',
+            isSpace: char === ' ',
+            category: (() => {
+              const c = char.charCodeAt(0);
+              if (c < 32) return 'CONTROL';
+              if (c === 32) return 'SPACE';
+              if (c === 9) return 'TAB';
+              if (c === 10) return 'LF';
+              if (c === 13) return 'CR';
+              if (c >= 32 && c <= 126) return 'ASCII';
+              if (c === 0x2028) return 'LINE_SEP';
+              if (c === 0x2029) return 'PARA_SEP';
+              if (c >= 160) return 'UNICODE';
+              return 'OTHER';
+            })()
           }));
 
-          console.log("First 20 characters with codes:", charCodes.slice(0, 20));
+          console.table(charAnalysis);
 
-          // Check for suspicious patterns
-          const hasNewlines = /[\n\r]/.test(firstActivity.summary);
-          const hasControlChars = /[\x00-\x1F]/.test(firstActivity.summary);
-          const hasUnicodeSeparators = /[\u2028\u2029]/.test(firstActivity.summary);
+          // 3. Pattern detection
+          const patterns = {
+            hasNewlines: /[\n\r]/.test(firstActivity.summary),
+            hasControlChars: /[\x00-\x1F]/.test(firstActivity.summary),
+            hasLineSeparator: /\u2028/.test(firstActivity.summary),
+            hasParaSeparator: /\u2029/.test(firstActivity.summary),
+            hasNonBreakingSpace: /\u00A0/.test(firstActivity.summary),
+            hasMultipleSpaces: /\s{2,}/.test(firstActivity.summary),
+            containsOnly: firstActivity.summary.split('').every(c => {
+              const code = c.charCodeAt(0);
+              return (code >= 32 && code <= 126) || code >= 160;
+            })
+          };
 
-          console.log("Pattern detection:");
-          console.log("  - Has newlines (\\n or \\r):", hasNewlines);
-          console.log("  - Has control characters:", hasControlChars);
-          console.log("  - Has Unicode separators:", hasUnicodeSeparators);
+          console.log('🔎 Pattern Detection:', patterns);
 
-          // Test normalization
-          const normalized = normalizeSummary(firstActivity.summary);
-          console.log("After normalization:", normalized);
-          console.log("Normalized length:", normalized.length);
+          // 4. Test normalization
+          const beforeNorm = firstActivity.summary;
+          const afterNorm = normalizeSummary(beforeNorm);
+
+          console.log('🧪 Normalization Test:');
+          console.log('  Before length:', beforeNorm.length);
+          console.log('  After length:', afterNorm.length);
+          console.log('  Before (first 100):', beforeNorm.substring(0, 100));
+          console.log('  After (first 100):', afterNorm.substring(0, 100));
+          console.log('  Changed:', beforeNorm !== afterNorm);
+
+          // 5. Check if it's an array somehow
+          if (Array.isArray(firstActivity.summary)) {
+            console.error('❌ SUMMARY IS AN ARRAY! This is the bug!');
+            console.log('Array contents:', firstActivity.summary);
+          }
+
+          // 6. Check if it's an object
+          if (typeof firstActivity.summary === 'object' && firstActivity.summary !== null) {
+            console.error('❌ SUMMARY IS AN OBJECT! This is the bug!');
+            console.log('Object contents:', firstActivity.summary);
+          }
         }
 
         console.groupEnd();
       }
-      // === END DEBUG ===
+      // ============ END DEBUG ============
 
       setActivities(data.activities || []);
       setError(null);
@@ -122,44 +167,67 @@ export default function ActivityHistory({ userId = null, days = 7, isAdmin = fal
   const normalizeSummary = (value) => {
     if (!value) return "";
 
-    // Convert to string
+    // Convert to string if not already
     let text = typeof value === "string" ? value : String(value);
 
-    // NUCLEAR OPTION: Strip ALL control characters
-    let cleaned = "";
+    // NUCLEAR OPTION 1: Strip ALL control characters byte-by-byte
+    let cleaned = '';
     for (let i = 0; i < text.length; i++) {
       const code = text.charCodeAt(i);
 
-      // Keep: printable ASCII (32-126), extended chars (160+), and convert whitespace
+      // Only keep safe printable characters
       if (code >= 32 && code <= 126) {
+        // Standard ASCII printable (space through tilde)
         cleaned += text[i];
-      } else if (code >= 160) {
+      } else if (code >= 160 && code <= 55295) {
+        // Extended Unicode (excluding surrogates and special chars)
         cleaned += text[i];
-      } else if (code === 9 || code === 10 || code === 13 || code === 32) {
-        // Convert tabs, newlines, carriage returns to single space
-        cleaned += " ";
+      } else if (code >= 57344 && code <= 65533) {
+        // Private use and higher Unicode (excluding special)
+        cleaned += text[i];
+      } else if (code === 9 || code === 32) {
+        // Tab or space - convert to single space
+        cleaned += ' ';
+      } else if (code === 10 || code === 13) {
+        // Line feed or carriage return - convert to space
+        cleaned += ' ';
       }
-      // Everything else (control chars) is DROPPED
+      // Everything else (including \u2028, \u2029, control chars) is DROPPED
     }
 
-    // Collapse multiple spaces into one
-    cleaned = cleaned.replace(/\s+/g, " ").trim();
+    // NUCLEAR OPTION 2: Collapse ALL whitespace
+    cleaned = cleaned
+      .replace(/\s+/g, ' ')           // Multiple spaces → one space
+      .replace(/\u00A0+/g, ' ')       // Non-breaking spaces → regular space
+      .replace(/[\u2000-\u200B]/g, ' ') // All Unicode spaces → regular space
+      .trim();                         // Remove leading/trailing
+
+    // NUCLEAR OPTION 3: Limit length to prevent issues
+    if (cleaned.length > 500) {
+      cleaned = cleaned.substring(0, 497) + '...';
+    }
 
     return cleaned;
   };
 
   const getSummaryText = (activity) => {
-    // Backend now returns AI summaries, so we don't need complex fallback logic
-    const summary = activity.summary || activity.message || activity.description || "";
-    const trimmed = normalizeSummary(summary);
+    // Get raw text from any available field
+    const rawText = activity.summary ||
+                    activity.message ||
+                    activity.description ||
+                    "";
 
-    if (trimmed) {
-      return trimmed;
+    // ALWAYS normalize, even if it looks clean
+    const cleaned = normalizeSummary(rawText);
+
+    // Fallback if normalization results in empty string
+    if (!cleaned || cleaned.trim().length === 0) {
+      const actor = getActorName(activity);
+      if (actor) return `${actor}: [No recent activity]`;
+      return "[No recent activity]";
     }
 
-    const actor = getActorName(activity);
-    if (actor) return `${actor}: [No recent activity]`;
-    return "[No recent activity]";
+    return cleaned;
   };
 
   if (loading && activities.length === 0) {
@@ -200,12 +268,15 @@ export default function ActivityHistory({ userId = null, days = 7, isAdmin = fal
           activities.map((activity, index) => {
             const summaryText = getSummaryText(activity);
 
-            // DEBUG: Log first item's render
-            if (index === 0) {
-              console.log("[Activity Render] Rendering first item:", {
+            // DEBUG: Log render data for first 3 items
+            if (index < 3) {
+              console.log(`🎨 [Render ${index}]`, {
                 summaryText,
                 length: summaryText.length,
                 type: typeof summaryText,
+                isArray: Array.isArray(summaryText),
+                isObject: typeof summaryText === 'object',
+                first20Chars: summaryText.substring(0, 20)
               });
             }
 
@@ -220,7 +291,7 @@ export default function ActivityHistory({ userId = null, days = 7, isAdmin = fal
                   {formatTimestamp(activity.timestamp)}
                 </div>
                 <div className="activity-content">
-                  <div className="activity-summary">{summaryText}</div>
+                  <div className="activity-summary">{String(summaryText)}</div>
                   {activity.is_status_change && (
                     <span className="status-badge">Status Change</span>
                   )}

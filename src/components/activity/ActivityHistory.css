@@ -99,17 +99,42 @@
 .activity-content {
   flex: 1;
   min-width: 0;
+  display: block !important;
+  overflow: visible;
 }
 
 .activity-summary {
+  /* Force block display */
+  display: block !important;
+
+  /* Force normal text flow */
+  white-space: normal !important;
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
+
+  /* Prevent any vertical layouts */
+  writing-mode: horizontal-tb !important;
+  text-orientation: mixed !important;
+
+  /* Prevent flexbox issues */
+  flex-direction: row !important;
+
+  /* Standard styling */
   font-size: 14px;
   color: #111827;
   line-height: 1.5;
-  display: block;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  white-space: normal;
   max-width: 100%;
+  width: 100%;
+
+  /* Ensure proper text rendering */
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Ensure no nested elements cause issues */
+.activity-summary * {
+  display: inline !important;
+  white-space: normal !important;
 }
 
 .status-badge {
@@ -209,4 +234,7 @@
 
 [data-theme="dark"] .activity-summary {
   color: #f9fafb;
+  /* Ensure no override of display/white-space */
+  display: block !important;
+  white-space: normal !important;
 }
