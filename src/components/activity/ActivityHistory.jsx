@@ -291,24 +291,24 @@ export default function ActivityHistory({ userId = null, days = 7, isAdmin = fal
                   {formatTimestamp(activity.timestamp)}
                 </div>
                 <div className="activity-content">
+                  {isAdmin &&
+                    activity.similarity_to_status != null && (
+                      <div className="activity-debug">
+                        Similarity to status:{" "}
+                        {(activity.similarity_to_status * 100).toFixed(0)}%
+                        {activity.similarity_to_previous != null && (
+                          <>
+                            , to previous:{" "}
+                            {(activity.similarity_to_previous * 100).toFixed(0)}%
+                          </>
+                        )}
+                      </div>
+                    )}
                   <div className="activity-summary">{String(summaryText)}</div>
                   {activity.is_status_change && (
                     <span className="status-badge">Status Change</span>
                   )}
                 </div>
-                {isAdmin &&
-                  activity.similarity_to_status != null && (
-                    <div className="activity-debug">
-                      Similarity to status:{" "}
-                      {(activity.similarity_to_status * 100).toFixed(0)}%
-                      {activity.similarity_to_previous != null && (
-                        <>
-                          , to previous:{" "}
-                          {(activity.similarity_to_previous * 100).toFixed(0)}%
-                        </>
-                      )}
-                    </div>
-                  )}
               </div>
             );
           })

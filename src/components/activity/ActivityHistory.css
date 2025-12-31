@@ -78,6 +78,7 @@
   border-radius: 8px;
   border-left: 3px solid #e5e7eb;
   transition: all 0.2s;
+  align-items: flex-start;
 }
 
 .activity-item.status-change {
@@ -99,7 +100,9 @@
 .activity-content {
   flex: 1;
   min-width: 0;
-  display: block !important;
+  display: flex !important;
+  flex-direction: column;
+  gap: 4px;
   overflow: visible;
 }
 
