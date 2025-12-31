@@ -127,14 +127,34 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
   const deadline = task.deadline || task.date;
   const deadlineText = formatDeadline(deadline);
   const relativeTime = formatRelativeTime(deadline);
+  const isRecurring = task.is_recurring === true;
 
   return (
-    <div className={`task-card ${priorityBorder}`}>
+    <div className={`task-card ${priorityBorder} ${isRecurring ? 'recurring' : ''}`}>
       <div className="task-top">
         <div className="task-titles">
-          <h3>{task.title || "Task"}</h3>
+          <div className="task-title-row">
+            <h3>{task.title || "Task"}</h3>
+            {isRecurring && (
+              <span className="recurrence-badge" title={task.recurrence_description || "Recurring event"}>
+                🔁 {task.recurrence_description || "Recurring"}
+              </span>
+            )}
+          </div>
           {task.detail || task.description ? <p>{task.detail || task.description}</p> : null}
-          {deadlineText && (
+          {isRecurring && task.instance_count > 1 && (
+            <div className="recurrence-info">
+              <span className="instance-count">
+                {task.instance_count} upcoming occurrence{task.instance_count !== 1 ? 's' : ''}
+              </span>
+              {task.next_occurrence && (
+                <span className="next-occurrence">
+                  Next: {formatDeadline(task.next_occurrence)}
+                </span>
+              )}
+            </div>
+          )}
+          {deadlineText && !isRecurring && (
             <div className="task-deadline-container">
               <span className="task-deadline-date">
                 <span role="img" aria-label="deadline">⏰</span> {deadlineText}
@@ -149,7 +169,12 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
           <button onClick={() => onComplete({ ...task, signature })} title="Complete">
             ✓
           </button>
-          <button onClick={() => onDelete({ ...task, signature })} title="Delete">
+          <button
+            onClick={() => onDelete({ ...task, signature })}
+            title={isRecurring && task.instance_count > 1
+              ? `Delete all ${task.instance_count} occurrences`
+              : "Delete"}
+          >
             ✕
           </button>
         </div>
