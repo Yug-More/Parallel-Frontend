@@ -124,10 +124,29 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
     urgent: "border-urgent",
     normal: "border-normal",
   }[priority];
-  const deadline = task.deadline || task.date;
+
+  // Extract deadline from multiple sources, including from detail field if missing
+  let deadline = task.deadline || task.date;
+  const description = task.detail || task.description;
+
+  // If no deadline but description contains ISO timestamp, extract it
+  if (!deadline && description) {
+    const isoMatch = description.match(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}/i);
+    if (isoMatch) {
+      deadline = isoMatch[0].replace(' ', 'T'); // Normalize space to T
+    }
+  }
+
   const deadlineText = formatDeadline(deadline);
   const relativeTime = formatRelativeTime(deadline);
   const isRecurring = task.is_recurring === true;
+
+  // Filter out raw ISO timestamp patterns from description (both T and space separators, case insensitive)
+  const cleanDescription = description
+    ? description.replace(/Scheduled for \d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}\.?/gi, '')
+                 .replace(/Tasks at \d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}\.?/gi, '')
+                 .trim()
+    : '';
 
   return (
     <div className={`task-card ${priorityBorder} ${isRecurring ? 'recurring' : ''}`}>
@@ -141,7 +160,7 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
               </span>
             )}
           </div>
-          {task.detail || task.description ? <p>{task.detail || task.description}</p> : null}
+          {cleanDescription ? <p>{cleanDescription}</p> : null}
           {isRecurring && task.instance_count > 1 && (
             <div className="recurrence-info">
               <span className="instance-count">
