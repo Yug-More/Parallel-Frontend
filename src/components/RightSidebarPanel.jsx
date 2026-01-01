@@ -79,6 +79,9 @@ export default function RightSidebarPanel({
     { id: "history", label: "History", icon: "📋", description: "Task history" },
   ];
 
+  // Check if user is admin
+  const isAdmin = user?.is_platform_admin === true;
+
   if (activeTool === "Manager") return <div className="dashboard-right"><SummaryPanel user={user} activityLog={activityLog} roomData={roomData} /></div>;
   if (activeTool === "Team")
     return (
@@ -93,6 +96,11 @@ export default function RightSidebarPanel({
       </div>
     );
 
+  // Hide right sidebar tabs for non-admin users
+  if (!isAdmin) {
+    return <div className="dashboard-right" />;
+  }
+
   return (
     <div className="dashboard-right">
       <div className="dashboard-right-container">
@@ -106,7 +114,7 @@ export default function RightSidebarPanel({
                 activityLog={activityLog}
                 roomData={roomData}
               />
-              <ActivityHistory days={7} isAdmin={user?.is_platform_admin === true} />
+              <ActivityHistory days={7} isAdmin={isAdmin} />
             </div>
           )}
           {rightSidebarView === "notifications" && <NotificationsPanel user={user} />}
