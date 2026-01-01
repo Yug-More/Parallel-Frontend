@@ -19,6 +19,8 @@ export default function ActivityHistory({ userId = null, days = 7, isAdmin = fal
       const data = await getActivityHistory(userId, timeRange, 50);
 
       // ============ DEBUG LOGGING ============
+      console.log('📊 [Activity Count] Total activities received:', data.activities?.length || 0);
+
       if (data.activities && data.activities.length > 0) {
         const firstActivity = data.activities[0];
 
