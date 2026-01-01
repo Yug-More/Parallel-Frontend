@@ -7,6 +7,8 @@ import seanImg from "../assets/sean-parallel.png";
 import severinImg from "../assets/severin-parallel.png";
 import nayabImg from "../assets/nayab-parallel.png";
 import logoImg from "../assets/parallel-logo.png";
+import MissionGlobeChat from "../components/MissionGlobeChat";
+import linkedinIcon from "../../linkedin.png";
 
 function scrollToSection(id) {
   const el = document.getElementById(id);
@@ -143,40 +145,33 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* MISSION */}
-      <section className="section" id="mission">
-        <h2>Our Mission</h2>
-        <p>
-          To redefine teamwork by giving every person instant visibility into what
-          the entire team is doing. When awareness becomes automatic —
-          productivity skyrockets.
-        </p>
+      {/* MISSION + PRODUCT */}
+      <section className="section mission-product" id="mission">
+        <div className="mission-product-left" id="product">
+          <h2>What We Built</h2>
+          <div className="product-grid">
+            <div className="product-card">
+              <h3>One Agent Per Teammate</h3>
+              <p>Each person gets a representative agent that tracks their work.</p>
+            </div>
+            <div className="product-card">
+              <h3>Live Awareness Layer</h3>
+              <p>See real-time updates across tools in one unified place.</p>
+            </div>
+            <div className="product-card">
+              <h3>Manager-Ready Briefings</h3>
+              <p>AI-generated briefs so leaders stay aligned effortlessly.</p>
+            </div>
+            <div className="product-card">
+              <h3>Unified Awareness</h3>
+              <p>Your entire team stays in sync — instantly.</p>
+            </div>
+          </div>
 
-        <div className="mission-3d">
-          <div className="sphere" />
         </div>
-      </section>
 
-      {/* PRODUCT */}
-      <section className="section" id="product">
-        <h2>What We Built</h2>
-        <div className="product-grid">
-          <div className="product-card">
-            <h3>One Agent Per Teammate</h3>
-            <p>Each person gets a representative agent that tracks their work.</p>
-          </div>
-          <div className="product-card">
-            <h3>Live Awareness Layer</h3>
-            <p>See real-time updates across tools in one unified place.</p>
-          </div>
-          <div className="product-card">
-            <h3>Manager-Ready Briefings</h3>
-            <p>AI-generated briefs so leaders stay aligned effortlessly.</p>
-          </div>
-          <div className="product-card">
-            <h3>Unified Awareness</h3>
-            <p>Your entire team stays in sync — instantly.</p>
-          </div>
+        <div className="mission-product-right">
+          <MissionGlobeChat />
         </div>
       </section>
 
@@ -186,42 +181,54 @@ export default function LandingPage() {
 
         <div className="team-grid">
           <div className="team-card">
-            <img src={yugImg} className="team-img" alt="Yug" />
-            <h3>Yug</h3>
-            <p>Full Stack · Product Vision</p>
-            <a href="https://www.linkedin.com/in/yugmore13/" target="_blank" className="team-link">LinkedIn ↗</a>
-          </div>
-
-          <div className="team-card">
             <img src={seanImg} className="team-img" alt="Sean" />
-            <h3>Sean</h3>
-            <p>Backend Systems · Architecture</p>
-            <a href="https://www.linkedin.com/in/sean-aminov/" target="_blank" className="team-link">LinkedIn ↗</a>
-          </div>
-
-          <div className="team-card">
-            <img src={severinImg} className="team-img" alt="Severin" />
-            <h3>Severin</h3>
-            <p>Data Flow · Infrastructure</p>
+            <h3>Sean Aminov</h3>
             <a
-              href="https://www.linkedin.com/in/severin-spagnola-698a39396/"
+              href="https://www.linkedin.com/in/sean-aminov/"
               target="_blank"
               className="team-link"
+              aria-label="Sean LinkedIn"
             >
-              LinkedIn ↗
+              <img src={linkedinIcon} alt="LinkedIn" className="team-link-icon" />
             </a>
           </div>
 
           <div className="team-card">
             <img src={nayabImg} className="team-img" alt="Nayab" />
-            <h3>Nayab</h3>
-            <p>Coordinator · AI Integrations</p>
+            <h3>Nayab Hossain</h3>
             <a
               href="https://www.linkedin.com/in/nayabhossain/"
               target="_blank"
               className="team-link"
+              aria-label="Nayab LinkedIn"
             >
-              LinkedIn ↗
+              <img src={linkedinIcon} alt="LinkedIn" className="team-link-icon" />
+            </a>
+          </div>
+
+          <div className="team-card">
+            <img src={yugImg} className="team-img" alt="Yug" />
+            <h3>Yug More</h3>
+            <a
+              href="https://www.linkedin.com/in/yugmore13/"
+              target="_blank"
+              className="team-link"
+              aria-label="Yug LinkedIn"
+            >
+              <img src={linkedinIcon} alt="LinkedIn" className="team-link-icon" />
+            </a>
+          </div>
+
+          <div className="team-card">
+            <img src={severinImg} className="team-img" alt="Severin" />
+            <h3>Severin Spagnola</h3>
+            <a
+              href="https://www.linkedin.com/in/severin-spagnola-698a39396/"
+              target="_blank"
+              className="team-link"
+              aria-label="Severin LinkedIn"
+            >
+              <img src={linkedinIcon} alt="LinkedIn" className="team-link-icon" />
             </a>
           </div>
         </div>
