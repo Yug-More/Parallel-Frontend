@@ -172,7 +172,14 @@ export default function OrgIntelligenceGraph() {
 
       if (graphData && graphData.rooms) {
         // Backend provided pre-calculated data
-        setRawRooms(graphData.rooms);
+        // Normalize members to strings
+        const normalizedRooms = graphData.rooms.map((room) => ({
+          ...room,
+          members: (room.members || []).map((m) =>
+            typeof m === "string" ? m : m.name || m.email?.split("@")[0] || "Unknown"
+          ),
+        }));
+        setRawRooms(normalizedRooms);
         setActivities(graphData.activities || []);
         setNotifications(graphData.notifications || []);
       } else {
