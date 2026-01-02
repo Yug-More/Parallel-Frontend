@@ -10,21 +10,22 @@
  */
 
 const getConfig = () => {
+  const isDev = import.meta.env.DEV;
+
   // API Base URL - where to call the backend
   const originFallback =
     typeof window !== "undefined" && window.location?.origin
       ? window.location.origin
       : null;
+  const defaultDevApiBaseUrl = "http://localhost:8000";
   const rawApiBaseUrl =
     import.meta.env.VITE_API_BASE_URL ||
-    originFallback ||
-    "http://localhost:8000";
+    (isDev ? defaultDevApiBaseUrl : originFallback || defaultDevApiBaseUrl);
   const normalizedBaseUrl = rawApiBaseUrl.replace(/\/+$/, "");
-  const apiBaseUrl = normalizedBaseUrl.replace(/\/api$/, "");
+  const apiBaseUrl = normalizedBaseUrl.replace(/\/api(?:\/v1)?$/, "");
 
   // Deployment mode
   const mode = import.meta.env.VITE_DEPLOYMENT_MODE || "cloud";
-  const isDev = import.meta.env.DEV;
 
   // Feature flags
   const googleAuth = import.meta.env.VITE_ENABLE_GOOGLE_AUTH !== "false";

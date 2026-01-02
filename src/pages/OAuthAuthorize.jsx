@@ -40,16 +40,36 @@ export default function OAuthAuthorize() {
   const [countdown, setCountdown] = useState(3);
 
   // OAuth params
-  const clientId = searchParams.get("client_id") || "vscode";
+  const clientId = searchParams.get("client_id") || "";
   const redirectUri = searchParams.get("redirect_uri") || "";
   const state = searchParams.get("state") || "";
   const scopeParam = searchParams.get("scope") || "";
-  const responseType = searchParams.get("response_type") || "code";
+  const responseType = searchParams.get("response_type") || "";
+  const codeChallenge = searchParams.get("code_challenge") || "";
+  const codeChallengeMethod = searchParams.get("code_challenge_method") || "";
+  const workspaceId = searchParams.get("workspace_id") || "";
+  const queryError = searchParams.get("error") || "";
+  const queryErrorDescription = searchParams.get("error_description") || "";
 
   const scopes = parseScopes(scopeParam);
+  const missingParams = [
+    ["client_id", clientId],
+    ["redirect_uri", redirectUri],
+    ["response_type", responseType],
+    ["state", state],
+    ["code_challenge", codeChallenge],
+    ["code_challenge_method", codeChallengeMethod],
+  ]
+    .filter(([, value]) => !value)
+    .map(([key]) => key);
+  const hasMissingParams = missingParams.length > 0;
+  const hasQueryError = Boolean(queryError || queryErrorDescription);
 
   // Check if user is logged in
   useEffect(() => {
+    if (hasMissingParams) {
+      return;
+    }
     let cancelled = false;
 
     const checkAuth = async () => {
@@ -82,7 +102,7 @@ export default function OAuthAuthorize() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [hasMissingParams]);
 
   // Countdown after success
   useEffect(() => {
@@ -105,49 +125,48 @@ export default function OAuthAuthorize() {
     return () => clearInterval(timer);
   }, [authState, redirectUri]);
 
+  useEffect(() => {
+    if (authState !== "needsLogin" || hasMissingParams || hasQueryError) {
+      return;
+    }
+    const returnUrl = window.location.href;
+    sessionStorage.setItem("oauth_return_url", returnUrl);
+    navigate(`/app?return_to=${encodeURIComponent(returnUrl)}`, { replace: true });
+  }, [authState, hasMissingParams, hasQueryError, navigate]);
+
   const handleApprove = useCallback(async () => {
     setAuthState("approving");
     setError("");
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/oauth/authorize`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          client_id: clientId,
-          redirect_uri: redirectUri,
-          state,
-          scope: scopes.join(" "),
-          response_type: responseType,
-          approved: true,
-        }),
-      });
-
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(text || `Authorization failed (${res.status})`);
+      const authorizeUrl = new URL(`${API_BASE_URL}/oauth/authorize`);
+      authorizeUrl.searchParams.set("client_id", clientId);
+      authorizeUrl.searchParams.set("redirect_uri", redirectUri);
+      authorizeUrl.searchParams.set("response_type", responseType);
+      authorizeUrl.searchParams.set("scope", scopeParam || scopes.join(" "));
+      authorizeUrl.searchParams.set("state", state);
+      authorizeUrl.searchParams.set("code_challenge", codeChallenge);
+      authorizeUrl.searchParams.set("code_challenge_method", codeChallengeMethod);
+      if (workspaceId) {
+        authorizeUrl.searchParams.set("workspace_id", workspaceId);
       }
-
-      const data = await res.json();
-
-      // If backend returns a redirect URL, use it
-      if (data.redirect_url || data.redirect_uri) {
-        setAuthState("success");
-        setTimeout(() => {
-          window.location.href = data.redirect_url || data.redirect_uri;
-        }, 2000);
-        return;
-      }
-
-      // Otherwise show success state
-      setAuthState("success");
+      window.location.href = authorizeUrl.toString();
     } catch (err) {
       console.error("OAuth approve failed", err);
       setError(err.message || "Failed to authorize. Please try again.");
       setAuthState("ready");
     }
-  }, [clientId, redirectUri, state, scopes, responseType]);
+  }, [
+    clientId,
+    redirectUri,
+    state,
+    scopes,
+    responseType,
+    scopeParam,
+    codeChallenge,
+    codeChallengeMethod,
+    workspaceId,
+  ]);
 
   const handleCancel = useCallback(() => {
     // If we have a redirect URI, go back with error
@@ -168,8 +187,76 @@ export default function OAuthAuthorize() {
     // Store current URL to return after login
     const returnUrl = window.location.href;
     sessionStorage.setItem("oauth_return_url", returnUrl);
-    navigate("/app");
+    navigate(`/app?return_to=${encodeURIComponent(returnUrl)}`);
   }, [navigate]);
+
+  const handleRetry = useCallback(() => {
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.delete("error");
+    nextParams.delete("error_description");
+    const nextQuery = nextParams.toString();
+    navigate(`/vscode/connect${nextQuery ? `?${nextQuery}` : ""}`, { replace: true });
+  }, [searchParams, navigate]);
+
+  const handleBackToSettings = useCallback(() => {
+    navigate("/app/vscode");
+  }, [navigate]);
+
+  const errorTitleMap = {
+    access_denied: "Authorization denied",
+    invalid_request: "Invalid authorization request",
+    unauthorized_client: "Unauthorized client",
+    invalid_scope: "Invalid scope",
+    server_error: "Server error",
+    temporarily_unavailable: "Service temporarily unavailable",
+  };
+  const queryErrorTitle =
+    errorTitleMap[String(queryError).toLowerCase()] || "Authorization failed";
+  const queryErrorMessage =
+    queryErrorDescription ||
+    "We couldn't complete the authorization. Please try again.";
+  const missingParamList = missingParams.join(", ");
+
+  const queryErrorBlock = hasQueryError ? (
+    <div className="oauth-error-block">
+      <div className="oauth-error-title">{queryErrorTitle}</div>
+      <div className="oauth-error-desc">{queryErrorMessage}</div>
+      <button className="oauth-button ghost" onClick={handleRetry}>
+        Try again
+      </button>
+    </div>
+  ) : null;
+
+  if (hasMissingParams) {
+    return (
+      <div className="oauth-container">
+        <motion.div
+          className="oauth-card glass"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <div className="oauth-header">
+            <div className="oauth-app-icon">{APP_INFO.icon}</div>
+            <h2>Authorization link incomplete</h2>
+            <p className="oauth-subtitle">
+              This link is missing required details from VS Code. Please restart the sign-in flow from the extension.
+            </p>
+          </div>
+
+          <div className="oauth-error-block">
+            <div className="oauth-error-title">Missing parameters</div>
+            <div className="oauth-error-desc">{missingParamList}</div>
+          </div>
+
+          <div className="oauth-actions">
+            <button className="oauth-button primary" onClick={handleBackToSettings}>
+              Go to VS Code settings
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
 
   // Checking state
   if (authState === "checking") {
@@ -198,6 +285,7 @@ export default function OAuthAuthorize() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
         >
+          {queryErrorBlock}
           <div className="oauth-header">
             <div className="oauth-app-icon">{APP_INFO.icon}</div>
             <h2>Sign in required</h2>
@@ -250,6 +338,7 @@ export default function OAuthAuthorize() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
       >
+        {queryErrorBlock}
         <div className="oauth-header">
           <div className="oauth-app-icon">{APP_INFO.icon}</div>
           <h2>Authorize {APP_INFO.name}</h2>
@@ -305,7 +394,7 @@ export default function OAuthAuthorize() {
           <button
             className="oauth-button primary"
             onClick={handleApprove}
-            disabled={authState === "approving"}
+            disabled={authState === "approving" || hasQueryError}
           >
             {authState === "approving" ? (
               <>
@@ -341,6 +430,3 @@ export default function OAuthAuthorize() {
     </div>
   );
 }
-
-
-

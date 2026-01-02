@@ -25,6 +25,22 @@ export default function AppLayout() {
   const [page, setPage] = useState("login"); // "login" | "signup" | "forgot"
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const returnTo = params.get("return_to");
+    if (!returnTo) {
+      return;
+    }
+    try {
+      const target = new URL(returnTo, window.location.origin);
+      if (target.origin === window.location.origin) {
+        sessionStorage.setItem("oauth_return_url", target.toString());
+      }
+    } catch {
+      // ignore invalid return URL
+    }
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
 
     const checkAuth = async () => {
@@ -98,6 +114,25 @@ export default function AppLayout() {
 
     detectAndSetTimezone();
   }, [user]);
+
+  useEffect(() => {
+    if (authState !== "ready") {
+      return;
+    }
+    const returnUrl = sessionStorage.getItem("oauth_return_url");
+    if (!returnUrl) {
+      return;
+    }
+    sessionStorage.removeItem("oauth_return_url");
+    try {
+      const target = new URL(returnUrl, window.location.origin);
+      if (target.origin === window.location.origin) {
+        window.location.href = target.toString();
+      }
+    } catch {
+      // ignore invalid return URL
+    }
+  }, [authState]);
 
   const go = (to) => {
     setPage(to);

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import "./Auth.css";
 import "./SettingsPage.css";
 import { API_BASE_URL } from "../config";
+import { listOAuthApps, revokeOAuthApp } from "../api/oauthApps";
+import { startConnect } from "../api/integrations/vscode";
 import {
   getIntegrationsStatus,
   disconnectIntegration,
@@ -41,6 +43,67 @@ const providers = [
   },
 ];
 
+function normalizeOAuthApps(payload) {
+  const list =
+    Array.isArray(payload)
+      ? payload
+      : payload?.apps ||
+        payload?.items ||
+        payload?.sessions ||
+        payload?.data ||
+        [];
+  return list.map((entry) => ({
+    id: entry.id || entry.app_id || entry.session_id || entry.token_id || entry.client_id,
+    name:
+      entry.name ||
+      entry.app_name ||
+      entry.client_name ||
+      entry.application ||
+      entry.client_id ||
+      "Connected app",
+    clientId:
+      entry.client_id ||
+      entry.app_id ||
+      entry.client ||
+      entry.id ||
+      entry.session_id,
+    lastUsed:
+      entry.last_used_at ||
+      entry.last_active ||
+      entry.updated_at ||
+      entry.last_seen_at ||
+      entry.created_at,
+    scopes: entry.scopes || entry.scope || entry.permissions,
+  }));
+}
+
+function isVscodeConnection(app) {
+  const haystack = [app.name, app.clientId, app.id]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return haystack.includes("vscode") || haystack.includes("parallel-vscode");
+}
+
+function formatAppTimestamp(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function formatAppScopes(scopes) {
+  if (!scopes) return "";
+  if (Array.isArray(scopes)) return scopes.join(", ");
+  if (typeof scopes === "string") return scopes;
+  return "";
+}
+
 export default function SettingsPage() {
   const [me, setMe] = useState(null);
   const [loadingMe, setLoadingMe] = useState(true);
@@ -55,6 +118,12 @@ export default function SettingsPage() {
   const [canonError, setCanonError] = useState("");
   const [canonOAuthWarning, setCanonOAuthWarning] = useState(null);
   const [resetting, setResetting] = useState(false);
+  const [oauthApps, setOauthApps] = useState([]);
+  const [oauthAppsLoading, setOauthAppsLoading] = useState(false);
+  const [oauthAppsError, setOauthAppsError] = useState("");
+  const [oauthAppsNotice, setOauthAppsNotice] = useState("");
+  const [oauthAppsBusy, setOauthAppsBusy] = useState({});
+  const [connectingVscode, setConnectingVscode] = useState(false);
 
   // Load current user to gate access
   useEffect(() => {
@@ -125,8 +194,26 @@ export default function SettingsPage() {
     }
   };
 
+  const loadOAuthApps = async () => {
+    setOauthAppsLoading(true);
+    setOauthAppsError("");
+    try {
+      const data = await listOAuthApps();
+      setOauthApps(normalizeOAuthApps(data));
+    } catch (err) {
+      console.error("Failed to load connected apps", err);
+      setOauthAppsError("Could not load connected apps.");
+    } finally {
+      setOauthAppsLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (me) loadStatus();
+  }, [me]);
+
+  useEffect(() => {
+    if (me) loadOAuthApps();
   }, [me]);
 
   const providerState = useMemo(() => {
@@ -136,6 +223,11 @@ export default function SettingsPage() {
       calendar: base.calendar || base.google_calendar || {},
     };
   }, [status]);
+
+  const vscodeApps = useMemo(
+    () => oauthApps.filter((app) => isVscodeConnection(app)),
+    [oauthApps]
+  );
 
   const intervalStatus = useMemo(() => {
     if (savingCanon) return "Saving auto-refresh...";
@@ -190,6 +282,49 @@ export default function SettingsPage() {
       setBusy((prev) => {
         const next = { ...prev };
         delete next[providerId];
+        return next;
+      });
+    }
+  };
+
+  const handleConnectVscode = async () => {
+    setOauthAppsNotice("");
+    setOauthAppsError("");
+    setConnectingVscode(true);
+    try {
+      const data = await startConnect();
+      const url =
+        data?.authorization_url || data?.auth_url || data?.url || data?.redirect_url;
+      if (url) {
+        window.open(url, "_blank", "noopener,noreferrer");
+        setOauthAppsNotice("Browser opened for VS Code authorization.");
+      } else {
+        setOauthAppsError("No authorization URL returned.");
+      }
+    } catch (err) {
+      console.error("Failed to start VS Code connect", err);
+      setOauthAppsError("Could not start VS Code connect flow.");
+    } finally {
+      setConnectingVscode(false);
+    }
+  };
+
+  const handleRevokeApp = async (appId) => {
+    if (!appId) return;
+    setOauthAppsBusy((prev) => ({ ...prev, [appId]: true }));
+    setOauthAppsNotice("");
+    setOauthAppsError("");
+    try {
+      await revokeOAuthApp(appId);
+      setOauthAppsNotice("VS Code access revoked.");
+      await loadOAuthApps();
+    } catch (err) {
+      console.error("Failed to revoke app", err);
+      setOauthAppsError("Could not revoke app access.");
+    } finally {
+      setOauthAppsBusy((prev) => {
+        const next = { ...prev };
+        delete next[appId];
         return next;
       });
     }
@@ -478,6 +613,77 @@ export default function SettingsPage() {
               </div>
             );
           })}
+        </div>
+
+        <div className="settings-card" style={{ marginTop: 20 }}>
+          <div className="settings-card-header">
+            <div>
+              <div className="settings-card-title">Connected Apps</div>
+              <p className="settings-card-description">
+                Manage apps that can access your Parallel workspace.
+              </p>
+            </div>
+            <button
+              className="auth-button"
+              style={{ width: "auto", padding: "10px 14px" }}
+              onClick={handleConnectVscode}
+              disabled={connectingVscode}
+            >
+              {connectingVscode ? "Opening..." : "Connect VS Code"}
+            </button>
+          </div>
+
+          {oauthAppsNotice && (
+            <div className="settings-toast success" role="status">
+              <span className="settings-toast-icon">✅</span>
+              <span>{oauthAppsNotice}</span>
+            </div>
+          )}
+          {oauthAppsError && (
+            <div className="settings-toast error" role="status">
+              <span className="settings-toast-icon">⚠️</span>
+              <span>{oauthAppsError}</span>
+            </div>
+          )}
+
+          {oauthAppsLoading && <div className="subhead">Loading connected apps…</div>}
+          {!oauthAppsLoading && vscodeApps.length === 0 && (
+            <div className="subhead">No VS Code connections yet.</div>
+          )}
+
+          {!oauthAppsLoading && vscodeApps.length > 0 && (
+            <div className="settings-app-list">
+              {vscodeApps.map((app, idx) => {
+                const appId = app.id || app.clientId || `${app.name}-${idx}`;
+                const lastUsed = formatAppTimestamp(app.lastUsed);
+                const scopes = formatAppScopes(app.scopes);
+                const metaParts = [];
+                if (app.clientId) metaParts.push(`Client ID: ${app.clientId}`);
+                if (lastUsed) metaParts.push(`Last used: ${lastUsed}`);
+                if (scopes) metaParts.push(`Scopes: ${scopes}`);
+                const metaText = metaParts.join(" • ");
+
+                return (
+                  <div key={appId} className="settings-app-row">
+                    <div>
+                      <div className="settings-app-name">{app.name || "VS Code"}</div>
+                      {metaText && <div className="settings-app-meta">{metaText}</div>}
+                    </div>
+                    <div className="settings-app-actions">
+                      <button
+                        className="auth-button"
+                        style={{ width: "auto", padding: "10px 14px" }}
+                        onClick={() => handleRevokeApp(appId)}
+                        disabled={oauthAppsBusy[appId]}
+                      >
+                        {oauthAppsBusy[appId] ? "Revoking…" : "Revoke"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Filtered Events Management */}

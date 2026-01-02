@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import LandingPage from "./pages/LandingPage";
 import AppLayout from "./layouts/AppLayout";
@@ -107,6 +107,11 @@ function OAuthApp() {
   );
 }
 
+function OAuthAuthorizeRedirect() {
+  const location = useLocation();
+  return <Navigate to={`/vscode/connect${location.search || ""}`} replace />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -131,8 +136,9 @@ export default function App() {
         <Route path="/ide" element={<Navigate to="/app/vscode" replace />} />
 
         {/* OAuth authorization flow for VS Code extension */}
-        <Route path="/oauth/authorize" element={<OAuthApp />} />
-        <Route path="/oauth/callback" element={<OAuthApp />} />
+        <Route path="/vscode/connect" element={<OAuthApp />} />
+        <Route path="/oauth/authorize" element={<OAuthAuthorizeRedirect />} />
+        <Route path="/oauth/callback" element={<OAuthAuthorizeRedirect />} />
 
         {/* Entire app under /app */}
         <Route path="/app/*" element={<DashboardApp />} />

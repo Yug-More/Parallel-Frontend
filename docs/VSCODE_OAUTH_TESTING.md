@@ -7,12 +7,16 @@ This document provides a checklist for testing the VS Code extension OAuth flow.
 ### Required Environment Variables
 ```bash
 # Backend (.env)
-VITE_API_BASE_URL=http://localhost:8000
+WEB_BASE_URL=http://localhost:5173
+API_BASE_URL=http://localhost:8000
 
-# Frontend (.env.local) - Optional
-VITE_ENABLE_DEV_PAT=false  # Set to "true" to show PAT generator (dev only)
+# Frontend (.env.local)
 VITE_API_BASE_URL=http://localhost:8000
 ```
+
+### Endpoint Roles
+- Frontend entry: `/vscode/connect` (renders consent UI)
+- Backend authorize: `/oauth/authorize` or `/api/oauth/authorize` (issues code + redirects to VS Code)
 
 ## Test Scenarios
 
@@ -21,7 +25,7 @@ VITE_API_BASE_URL=http://localhost:8000
 **Steps:**
 1. Sign in to Parallel at `/app`
 2. Open VS Code and run "Parallel: Sign In" from Command Palette
-3. Browser opens to `/oauth/authorize?client_id=vscode&...`
+3. Browser opens to `/vscode/connect?client_id=...&redirect_uri=...&response_type=code&scope=...&state=...&code_challenge=...&code_challenge_method=S256`
 4. Verify approval screen shows:
    - [ ] App name "Parallel VS Code"
    - [ ] Your logged-in user badge (name + email)
@@ -40,30 +44,26 @@ VITE_API_BASE_URL=http://localhost:8000
 2. Observe the loading state
 
 **Expected:**
-- [ ] Button shows "Authorizing..." with spinner
-- [ ] Success screen appears with green checkmark
-- [ ] "Returning to VS Code..." countdown
-- [ ] Page redirects (or shows hint to close tab)
+- [ ] Browser redirects to backend `/oauth/authorize` (or `/api/oauth/authorize`) with PKCE params
+- [ ] Backend redirects to `vscode://parallel.parallel-vscode/...`
+- [ ] VS Code completes the token exchange
 
 ### 3. OAuth Authorization - Not Logged In
 
 **Steps:**
 1. Sign out of Parallel (or use incognito)
-2. Navigate directly to `/oauth/authorize?client_id=vscode`
+2. Navigate directly to `/vscode/connect?client_id=...&redirect_uri=...`
 
 **Expected:**
-- [ ] "Sign in required" screen appears
-- [ ] "Sign in to Parallel" button is visible
-- [ ] "Cancel" button is visible
-- [ ] Clicking "Sign in" navigates to login
+- [ ] Browser redirects to the login screen
+- [ ] After login, you are returned to the same `/vscode/connect` URL
 
 ### 4. OAuth Authorization - After Login Redirect
 
 **Steps:**
-1. Start from not-logged-in OAuth flow
-2. Click "Sign in to Parallel"
-3. Log in successfully
-4. Should return to OAuth flow
+1. Start from not-logged-in `/vscode/connect` flow
+2. Complete login
+3. Should return to the same `/vscode/connect` URL
 
 **Expected:**
 - [ ] After login, user is returned to approval screen
@@ -82,11 +82,11 @@ VITE_API_BASE_URL=http://localhost:8000
 
 **Steps:**
 1. Simulate backend errors (e.g., stop backend)
-2. Try to approve authorization
+2. Try to approve authorization or simulate backend redirecting back with `error` params
 
 **Expected:**
-- [ ] Error message appears (not a crash)
-- [ ] User can retry
+- [ ] Error message appears with a "Try again" button
+- [ ] Retry returns to `/vscode/connect` with params preserved
 - [ ] App doesn't "soft-brick"
 
 ### 7. VS Code Settings Page - Not Connected
@@ -98,7 +98,6 @@ VITE_API_BASE_URL=http://localhost:8000
 - [ ] Status pill shows "Not connected"
 - [ ] "Get started" card with install/connect instructions
 - [ ] "Connect from VS Code" is the recommended option
-- [ ] PAT generator is HIDDEN (unless `VITE_ENABLE_DEV_PAT=true`)
 - [ ] Permissions card visible
 
 ### 8. VS Code Settings Page - Connected
@@ -114,42 +113,18 @@ VITE_API_BASE_URL=http://localhost:8000
 - [ ] Individual "Revoke" buttons work
 - [ ] After revoke, status updates
 
-### 9. PAT Generator - Dev Mode Only
-
-**Steps:**
-1. Set `VITE_ENABLE_DEV_PAT=true` in env
-2. Rebuild/restart frontend
-3. Navigate to `/app/vscode` (not connected)
-
-**Expected:**
-- [ ] PAT generator card appears with "Dev Only" badge
-- [ ] "Generate token" button works
-- [ ] Token appears with copy button
-- [ ] Token is NOT shown when `VITE_ENABLE_DEV_PAT=false`
-
-### 10. Production Build PAT Hidden
-
-**Steps:**
-1. Build production: `npm run build`
-2. Serve the build (e.g., `npx serve dist`)
-3. Navigate to VS Code page
-
-**Expected:**
-- [ ] PAT generator is NOT visible
-- [ ] Only browser OAuth flow is shown
-
-### 11. Error Boundary - Render Crash
+### 9. Error Boundary - Render Crash
 
 **Steps:**
 1. (Dev) Intentionally break OAuthAuthorize component
-2. Navigate to `/oauth/authorize`
+2. Navigate to `/vscode/connect`
 
 **Expected:**
 - [ ] Error boundary shows friendly error
 - [ ] "Try Again" and "Go to Dashboard" buttons work
 - [ ] App doesn't white-screen
 
-### 12. Logout/Login Cycle
+### 10. Logout/Login Cycle
 
 **Steps:**
 1. Be logged in at `/app`
@@ -168,9 +143,11 @@ The following backend endpoints should exist:
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
 | `/api/me` | GET | Get current user |
-| `/api/v1/oauth/authorize` | POST | Process OAuth approval |
-| `/api/v1/oauth/revoke` | POST | Revoke OAuth token |
-| `/api/v1/oauth/sessions` | GET | List OAuth sessions |
+| `/oauth/authorize` or `/api/oauth/authorize` | GET | Process OAuth approval (browser redirect) |
+| `/api/oauth/apps` | GET | List connected OAuth apps |
+| `/api/oauth/apps/revoke` | POST | Revoke OAuth app access |
+| `/api/v1/oauth/sessions` | GET | Legacy list OAuth sessions (fallback) |
+| `/api/v1/oauth/revoke` | POST | Legacy revoke OAuth token (fallback) |
 | `/api/v1/integrations/vscode/status` | GET | Get VS Code status |
 | `/api/v1/integrations/vscode/sessions` | GET | List sessions |
 | `/api/v1/integrations/vscode/sessions/:id/revoke` | POST | Revoke session |
@@ -193,9 +170,6 @@ Test on:
 
 ## Notes
 
-- The OAuth flow is initiated from VS Code, NOT from the web UI
-- The web UI's "Connect" flow is for checking approval status, not starting auth
-- PAT is a development/fallback option only
-
-
-
+- The OAuth flow is initiated from VS Code and opens `/vscode/connect` in the browser
+- The frontend forwards to the backend authorize endpoint and does not mint tokens
+- Connected Apps uses `/api/oauth/apps` (or legacy `/api/v1/oauth/*`) for revoke/list

@@ -3,7 +3,6 @@ import "./VscodePage.css";
 import {
   getStatus,
   startConnect,
-  createToken,
   listSessions,
   revokeSession,
   disconnectAll,
@@ -12,7 +11,7 @@ import {
 import VscodeGetStartedCard from "../components/vscode/VscodeGetStartedCard";
 import VscodeSessionsTable from "../components/vscode/VscodeSessionsTable";
 
-const MARKETPLACE_URL = "https://marketplace.visualstudio.com/items?itemName=ParallelAgent.parallel";
+const MARKETPLACE_URL = "https://marketplace.visualstudio.com/items?itemName=parallel.parallel-vscode";
 const DOCS_URL = "https://docs.parallel.so/vscode";
 const CONNECT_TIMEOUT_MS = 30000;
 const CONNECT_POLL_MS = 2000;
@@ -82,12 +81,6 @@ export default function VscodePage({ user }) {
 
   const [connectState, setConnectState] = useState("idle");
   const [connectError, setConnectError] = useState("");
-
-  // Tokens stay in memory only; do not persist locally.
-  const [token, setToken] = useState("");
-  const [tokenError, setTokenError] = useState("");
-  const [tokenNotice, setTokenNotice] = useState("");
-  const [tokenBusy, setTokenBusy] = useState(false);
 
   const [selectedWorkspace, setSelectedWorkspace] = useState("");
   const [savingWorkspace, setSavingWorkspace] = useState(false);
@@ -330,43 +323,6 @@ export default function VscodePage({ user }) {
     setConnectState("idle");
   };
 
-  const handleGenerateToken = async () => {
-    setToken("");
-    setTokenError("");
-    setTokenNotice("");
-    setTokenBusy(true);
-    try {
-      const data = await createToken();
-      const nextToken =
-        (typeof data === "string" && data) ||
-        data?.token ||
-        data?.access_token ||
-        data?.value;
-      if (!nextToken) {
-        setTokenError("No token returned. Try again.");
-        return;
-      }
-      setToken(nextToken);
-      setTokenNotice("Token generated. Copy it and store securely.");
-    } catch (err) {
-      setTokenError(err?.message || "Could not generate token right now.");
-    } finally {
-      setTokenBusy(false);
-    }
-  };
-
-  const handleCopyToken = async () => {
-    if (!token) return;
-    try {
-      await navigator.clipboard.writeText(token);
-      setTokenNotice("Copied to clipboard.");
-      setTokenError("");
-      setTimeout(() => setTokenNotice(""), 1500);
-    } catch {
-      setTokenError("Copy failed. Try manually.");
-    }
-  };
-
   const handleRevokeSession = async (id) => {
     try {
       await revokeSession(id);
@@ -474,12 +430,6 @@ export default function VscodePage({ user }) {
                 connectError={connectError}
                 onApproved={handleApproved}
                 onRetry={handleRetry}
-                onGenerateToken={handleGenerateToken}
-                generatingToken={tokenBusy}
-                token={token}
-                tokenError={tokenError}
-                tokenNotice={tokenNotice}
-                onCopyToken={handleCopyToken}
                 workspaceOptions={workspaceOptions}
                 selectedWorkspace={selectedWorkspace}
                 onWorkspaceChange={setSelectedWorkspace}

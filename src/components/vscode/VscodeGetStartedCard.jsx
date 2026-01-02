@@ -1,5 +1,4 @@
 import VscodeConnectModal from "./VscodeConnectModal";
-import { config } from "../../config";
 
 export default function VscodeGetStartedCard({
   onInstall,
@@ -9,12 +8,6 @@ export default function VscodeGetStartedCard({
   connectError,
   onApproved,
   onRetry,
-  onGenerateToken,
-  generatingToken = false,
-  token = "",
-  tokenError = "",
-  tokenNotice = "",
-  onCopyToken = () => {},
   workspaceOptions = [],
   selectedWorkspace = "",
   onWorkspaceChange = () => {},
@@ -97,7 +90,7 @@ export default function VscodeGetStartedCard({
           <div className="vscode-step-header">
             <h4>Connect</h4>
             <p className="vscode-muted">
-              Sign in from your browser or create a one-time personal access token.
+              Sign in with your browser and we’ll redirect you back to VS Code.
             </p>
           </div>
 
@@ -110,8 +103,8 @@ export default function VscodeGetStartedCard({
                 </div>
               </div>
               <p className="vscode-muted">
-                Open VS Code, run "Parallel: Sign In" from the Command Palette, and follow the prompts. 
-                Your browser will open for secure authorization.
+                Open VS Code, run "Parallel: Sign In" from the Command Palette, and approve the request in your browser.
+                We’ll send you back to VS Code automatically.
               </p>
               <div className="vscode-actions">
                 <button
@@ -134,42 +127,6 @@ export default function VscodeGetStartedCard({
                 onApproved={onApproved}
               />
             </div>
-
-            {/* PAT Generator - only shown in dev mode or when explicitly enabled */}
-            {config.features.enableDevPat && (
-              <div className="vscode-subcard">
-                <div className="vscode-subcard-head">
-                  <div>
-                    <div className="eyebrow">Dev Only</div>
-                    <h5>Personal Access Token</h5>
-                  </div>
-                </div>
-                <p className="vscode-muted">
-                  Use this if the browser flow is blocked. Store securely; revoke anytime.
-                </p>
-                <button
-                  className="btn"
-                  onClick={onGenerateToken}
-                  disabled={generatingToken}
-                  style={{ marginBottom: 8 }}
-                >
-                  {generatingToken ? "Generating…" : "Generate token"}
-                </button>
-                {tokenError && <div className="vscode-inline-error">{tokenError}</div>}
-                {tokenNotice && <div className="vscode-inline-note">{tokenNotice}</div>}
-                {token && (
-                  <div className="vscode-token">
-                    <code>{token}</code>
-                    <button className="btn ghost" onClick={onCopyToken}>
-                      Copy
-                    </button>
-                  </div>
-                )}
-                <div className="vscode-token-note">
-                  In VS Code: Command Palette → Parallel: Sign In → paste token.
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>
