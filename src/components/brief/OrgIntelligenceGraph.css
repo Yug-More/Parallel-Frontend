@@ -59,10 +59,116 @@
   font-weight: 600;
 }
 
-.org-graph-body {
+/* Description Section - Above Graph */
+.org-graph-description {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--surface);
+  margin-bottom: 12px;
+}
+
+.description-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.description-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.description-status {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.description-status.healthy {
+  background: rgba(16, 185, 129, 0.15);
+  color: #065f46;
+}
+
+.description-status.strained {
+  background: rgba(245, 158, 11, 0.15);
+  color: #92400e;
+}
+
+.description-status.critical {
+  background: rgba(239, 68, 68, 0.15);
+  color: #991b1b;
+}
+
+.description-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.description-btn {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #f9fafb;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.description-btn.primary {
+  background: #111827;
+  border-color: #111827;
+  color: #ffffff;
+}
+
+.description-content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 16px;
+}
+
+.description-section {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.description-section-title {
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.description-section ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.description-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.description-chip {
+  font-size: 12px;
+  background: #eef2ff;
+  color: #4338ca;
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+
+/* Graph Body - Now Full Width */
+.org-graph-body {
+  display: flex;
+  flex-direction: column;
   min-height: 540px;
 }
 

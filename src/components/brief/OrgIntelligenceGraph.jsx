@@ -1,7 +1,20 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useEffect, useCallback } from "react";
 import { ReactFlow, Background, Controls, MiniMap, MarkerType } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "./OrgIntelligenceGraph.css";
+import { getRooms, getRoomMembers, getActivityHistory, getNotifications, getOrgGraphData } from "../../api/orgApi";
+import {
+  calculateRoomStatus,
+  calculateFires,
+  calculateOverdue,
+  calculateSentiment,
+  calculateLastActive,
+  getRoomSummary,
+  getRoomRisks,
+  getRoomActivity,
+  calculateEdges,
+  calculatePositions,
+} from "../../utils/orgCalculations";
 
 const MOCK_ROOMS = [
   {
@@ -141,20 +154,125 @@ export default function OrgIntelligenceGraph() {
   const [rfInstance, setRfInstance] = useState(null);
   const canvasRef = useRef(null);
 
+  // Real data state
+  const [rawRooms, setRawRooms] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Fetch organization data
+  const fetchOrgData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      // Try optimized endpoint first
+      const graphData = await getOrgGraphData();
+
+      if (graphData && graphData.rooms) {
+        // Backend provided pre-calculated data
+        setRawRooms(graphData.rooms);
+        setActivities(graphData.activities || []);
+        setNotifications(graphData.notifications || []);
+      } else {
+        // Fallback: Fetch individual endpoints
+        const [roomsData, activitiesData, notificationsData] = await Promise.all([
+          getRooms(),
+          getActivityHistory({ days: 7, limit: 100 }),
+          getNotifications({ unreadOnly: false, limit: 100 }),
+        ]);
+
+        // Fetch members for each room
+        const roomsWithMembers = await Promise.all(
+          (roomsData.rooms || roomsData || []).map(async (room) => {
+            try {
+              const members = await getRoomMembers(room.id);
+              return {
+                ...room,
+                members: (members.members || members || []).map(
+                  (m) => m.name || m.email?.split("@")[0] || "Unknown"
+                ),
+              };
+            } catch (err) {
+              console.warn(`Failed to fetch members for room ${room.id}:`, err);
+              return { ...room, members: [] };
+            }
+          })
+        );
+
+        setRawRooms(roomsWithMembers);
+        setActivities(activitiesData.activities || activitiesData || []);
+        setNotifications(notificationsData.notifications || notificationsData || []);
+      }
+
+      setLoading(false);
+    } catch (err) {
+      console.error("Failed to fetch org data:", err);
+      setError(err.message);
+      setLoading(false);
+
+      // Fallback to mock data if API fails
+      setRawRooms(MOCK_ROOMS);
+      setActivities([]);
+      setNotifications([]);
+    }
+  }, []);
+
+  // Fetch data on mount and set up auto-refresh
+  useEffect(() => {
+    fetchOrgData();
+
+    // Auto-refresh every 30 seconds
+    const interval = setInterval(() => {
+      fetchOrgData();
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, [fetchOrgData]);
+
+  // Calculate enriched room data from raw data
+  const enrichedRooms = useMemo(() => {
+    if (rawRooms.length === 0) return MOCK_ROOMS;
+
+    return rawRooms.map((room) => ({
+      id: room.id,
+      name: room.name || "Unnamed Room",
+      status: calculateRoomStatus(room, notifications, activities),
+      fires: calculateFires(room.id, notifications),
+      overdue: calculateOverdue(room.id, activities),
+      sentiment: calculateSentiment(room.id, activities),
+      lastActive: calculateLastActive(room.id, activities),
+      summary: getRoomSummary(room.id, activities, room.ai_summary),
+      risks: getRoomRisks(room.id, notifications),
+      activity: getRoomActivity(room.id, activities),
+      members: room.members || [],
+      position: room.position || { x: 100, y: 100 },
+    }));
+  }, [rawRooms, notifications, activities]);
+
+  // Apply positions if not already set
+  const roomsWithPositions = useMemo(() => {
+    const needsPositions = enrichedRooms.some(
+      (r) => !r.position || (r.position.x === 100 && r.position.y === 100)
+    );
+    return needsPositions ? calculatePositions(enrichedRooms) : enrichedRooms;
+  }, [enrichedRooms]);
+
   const roomById = useMemo(
-    () => new Map(MOCK_ROOMS.map((room) => [room.id, room])),
-    []
+    () => new Map(roomsWithPositions.map((room) => [room.id, room])),
+    [roomsWithPositions]
   );
 
   const filteredRooms = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return MOCK_ROOMS.filter((room) => {
+    return roomsWithPositions.filter((room) => {
       const matchesSearch = query ? room.name.toLowerCase().includes(query) : true;
       const matchesStatus =
         statusFilter === "all" || room.status.toLowerCase() === statusFilter;
       return matchesSearch && matchesStatus;
     });
-  }, [search, statusFilter]);
+  }, [search, statusFilter, roomsWithPositions]);
 
   const nodes = useMemo(() => {
     return filteredRooms.map((room) => ({
@@ -173,24 +291,33 @@ export default function OrgIntelligenceGraph() {
 
   const edges = useMemo(() => {
     const visibleIds = new Set(nodes.map((node) => node.id));
-    return MOCK_EDGES.filter(
-      (edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target)
-    ).map((edge) => ({
-      id: edge.id,
-      source: edge.source,
-      target: edge.target,
-      markerEnd: {
-        type: MarkerType.ArrowClosed,
-        color: "#94a3b8",
-      },
-      style: {
-        stroke: "#94a3b8",
-        strokeWidth: Math.max(1, edge.strength * 6),
-      },
-      label: `${edge.overlap} shared`,
-      data: edge,
-    }));
-  }, [nodes]);
+
+    // Calculate edges from real data
+    const calculatedEdges = calculateEdges(
+      roomsWithPositions,
+      activities,
+      notifications
+    );
+
+    // Filter to only show edges between visible nodes
+    return calculatedEdges
+      .filter((edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target))
+      .map((edge) => ({
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: "#94a3b8",
+        },
+        style: {
+          stroke: "#94a3b8",
+          strokeWidth: Math.max(1, edge.strength * 6),
+        },
+        label: `${edge.overlap} shared`,
+        data: edge,
+      }));
+  }, [nodes, roomsWithPositions, activities, notifications]);
 
   const nodeTypes = useMemo(() => ({ roomNode: RoomNode }), []);
 
@@ -198,18 +325,30 @@ export default function OrgIntelligenceGraph() {
 
   const relatedRooms = useMemo(() => {
     if (!selectedRoom) return [];
-    return MOCK_EDGES.filter(
-      (edge) => edge.source === selectedRoom.id || edge.target === selectedRoom.id
-    ).map((edge) => {
-      const otherId = edge.source === selectedRoom.id ? edge.target : edge.source;
-      const other = roomById.get(otherId);
-      return {
-        id: otherId,
-        name: other?.name || otherId,
-        overlap: edge.overlap,
-      };
-    });
-  }, [selectedRoom, roomById]);
+
+    // Calculate edges to find related rooms
+    const calculatedEdges = calculateEdges(
+      roomsWithPositions,
+      activities,
+      notifications
+    );
+
+    return calculatedEdges
+      .filter(
+        (edge) =>
+          edge.source === selectedRoom.id || edge.target === selectedRoom.id
+      )
+      .map((edge) => {
+        const otherId =
+          edge.source === selectedRoom.id ? edge.target : edge.source;
+        const other = roomById.get(otherId);
+        return {
+          id: otherId,
+          name: other?.name || otherId,
+          overlap: edge.overlap,
+        };
+      });
+  }, [selectedRoom, roomById, roomsWithPositions, activities, notifications]);
 
   const handleRecenter = () => {
     if (!rfInstance) return;
@@ -225,6 +364,35 @@ export default function OrgIntelligenceGraph() {
     });
     setHoveredRoom(roomById.get(node.id));
   };
+
+  // Show loading state
+  if (loading && rawRooms.length === 0) {
+    return (
+      <div className="org-graph-shell">
+        <div style={{ padding: "40px", textAlign: "center", color: "var(--text-secondary)" }}>
+          <div style={{ fontSize: "24px", marginBottom: "8px" }}>🔄</div>
+          <div>Loading organization data...</div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state with fallback to mock data
+  if (error && rawRooms.length === 0) {
+    return (
+      <div className="org-graph-shell">
+        <div style={{ padding: "40px", textAlign: "center" }}>
+          <div style={{ fontSize: "24px", marginBottom: "8px", color: "#ef4444" }}>⚠️</div>
+          <div style={{ color: "var(--text)", marginBottom: "4px", fontWeight: 600 }}>
+            Unable to load organization data
+          </div>
+          <div style={{ color: "var(--text-secondary)", fontSize: "13px" }}>
+            {error}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="org-graph-shell">
@@ -297,6 +465,67 @@ export default function OrgIntelligenceGraph() {
         </div>
       </div>
 
+      {/* Room Details Section - Above Graph */}
+      {selectedRoom && (
+        <div className="org-graph-description">
+          <div className="description-header">
+            <div>
+              <div className="description-title">{selectedRoom.name}</div>
+              <div className={`description-status ${selectedRoom.status.toLowerCase()}`}>
+                {selectedRoom.status}
+              </div>
+            </div>
+            <div className="description-actions">
+              <button className="description-btn primary">Open Chat</button>
+              <button className="description-btn">Add Member</button>
+            </div>
+          </div>
+          <div className="description-content">
+            <div className="description-section">
+              <div className="description-section-title">Summary</div>
+              <p>{selectedRoom.summary}</p>
+            </div>
+            <div className="description-section">
+              <div className="description-section-title">Key Risks</div>
+              <ul>
+                {selectedRoom.risks.map((risk) => (
+                  <li key={risk}>{risk}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="description-section">
+              <div className="description-section-title">Recent Activity</div>
+              <ul>
+                {selectedRoom.activity.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="description-section">
+              <div className="description-section-title">Top Members</div>
+              <div className="description-chips">
+                {selectedRoom.members.map((member) => (
+                  <span key={member} className="description-chip">
+                    {member}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="description-section">
+              <div className="description-section-title">Related Rooms</div>
+              <ul>
+                {relatedRooms.map((room) => (
+                  <li key={room.id}>
+                    {room.name} • {room.overlap} shared
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Graph Canvas - Full Width */}
       <div className="org-graph-body">
         <div className="org-graph-canvas" ref={canvasRef}>
           {hoveredRoom && (
@@ -337,70 +566,6 @@ export default function OrgIntelligenceGraph() {
             <Controls />
           </ReactFlow>
         </div>
-
-        <aside className="org-graph-drawer">
-          {selectedRoom ? (
-            <>
-              <div className="drawer-header">
-                <div>
-                  <div className="drawer-title">{selectedRoom.name}</div>
-                  <div className={`drawer-status ${selectedRoom.status.toLowerCase()}`}>
-                    {selectedRoom.status}
-                  </div>
-                </div>
-                <div className="drawer-actions">
-                  <button className="drawer-btn primary">Open Chat</button>
-                  <button className="drawer-btn">Add Member</button>
-                </div>
-              </div>
-              <div className="drawer-section">
-                <div className="drawer-section-title">Summary</div>
-                <p>{selectedRoom.summary}</p>
-              </div>
-              <div className="drawer-section">
-                <div className="drawer-section-title">Key Risks</div>
-                <ul>
-                  {selectedRoom.risks.map((risk) => (
-                    <li key={risk}>{risk}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="drawer-section">
-                <div className="drawer-section-title">Recent Activity</div>
-                <ul>
-                  {selectedRoom.activity.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="drawer-section">
-                <div className="drawer-section-title">Top Members</div>
-                <div className="drawer-chips">
-                  {selectedRoom.members.map((member) => (
-                    <span key={member} className="drawer-chip">
-                      {member}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <div className="drawer-section">
-                <div className="drawer-section-title">Related Rooms</div>
-                <ul>
-                  {relatedRooms.map((room) => (
-                    <li key={room.id}>
-                      {room.name} • {room.overlap} shared
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </>
-          ) : (
-            <div className="drawer-empty">
-              <div className="drawer-title">Select a room</div>
-              <p>Click a node to view deeper context, risks, and actions.</p>
-            </div>
-          )}
-        </aside>
       </div>
     </div>
   );

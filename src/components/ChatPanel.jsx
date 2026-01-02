@@ -548,12 +548,13 @@ export default function ChatPanel({
         )}
       </div>
 
+      {/* Notification Banner - shows above input but outside sticky container */}
+      <NotificationBanner
+        user={user}
+        onRequestSummary={handleNotificationSummary}
+      />
+
       <form className="input-container" onSubmit={handleSubmit}>
-        {/* Notification Banner - shows above input */}
-        <NotificationBanner
-          user={user}
-          onRequestSummary={handleNotificationSummary}
-        />
 
         {teamUpdatesCount > 0 && (
           <div
