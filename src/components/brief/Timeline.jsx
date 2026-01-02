@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import "./Timeline.css";
+import { formatDeadlineDisplay, getTimeUntil } from "../../utils/dateUtils";
 
 export default function Timeline({
   data = {},
@@ -137,8 +138,8 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
     }
   }
 
-  const deadlineText = formatDeadline(deadline);
-  const relativeTime = formatRelativeTime(deadline);
+  const deadlineText = formatDeadlineDisplay(deadline);
+  const relativeTime = getTimeUntil(deadline);
   const isRecurring = task.is_recurring === true;
 
   // Filter out raw ISO timestamp patterns from description (both T and space separators, case insensitive)
@@ -166,22 +167,30 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
               <span className="instance-count">
                 {task.instance_count} upcoming occurrence{task.instance_count !== 1 ? 's' : ''}
               </span>
-              {task.next_occurrence && (
+              {task.next_occurrence && formatDeadlineDisplay(task.next_occurrence) && (
                 <span className="next-occurrence">
-                  Next: {formatDeadline(task.next_occurrence)}
+                  Next: {formatDeadlineDisplay(task.next_occurrence)}
                 </span>
               )}
             </div>
           )}
-          {deadlineText && !isRecurring && (
-            <div className="task-deadline-container">
-              <span className="task-deadline-date">
-                <span role="img" aria-label="deadline">⏰</span> {deadlineText}
-              </span>
-              {relativeTime && (
-                <span className="task-deadline-relative">({relativeTime})</span>
-              )}
-            </div>
+          {!isRecurring && deadline && (
+            deadlineText ? (
+              <div className="task-deadline-container">
+                <span className="task-deadline-date">
+                  <span role="img" aria-label="deadline">⏰</span> {deadlineText}
+                </span>
+                {relativeTime && (
+                  <span className="task-deadline-relative">({relativeTime})</span>
+                )}
+              </div>
+            ) : (
+              <div className="task-deadline-container">
+                <span className="task-deadline-date">
+                  <span role="img" aria-label="deadline">⏰</span> Scheduled (time pending)
+                </span>
+              </div>
+            )
           )}
         </div>
         <div className="task-actions">
@@ -206,51 +215,4 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
 function getTotalTaskCount(data) {
   if (!data) return 0;
   return ["urgent", "normal"].reduce((sum, key) => sum + ((data[key] || []).length || 0), 0);
-}
-
-function formatDeadline(deadline) {
-  if (!deadline) return "";
-
-  const date = new Date(deadline);
-  const now = new Date();
-
-  // Compare calendar dates (ignoring time)
-  const deadlineDate = date.toDateString();
-  const todayDate = now.toDateString();
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowDate = tomorrow.toDateString();
-
-  // Format time
-  const timeStr = date.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-  });
-
-  // Determine day label
-  let dayLabel;
-  if (deadlineDate === todayDate) {
-    dayLabel = "today";
-  } else if (deadlineDate === tomorrowDate) {
-    dayLabel = "tomorrow";
-  } else {
-    const options = { weekday: 'long', month: 'short', day: 'numeric' };
-    dayLabel = date.toLocaleDateString('en-US', options);
-  }
-
-  return `${dayLabel} at ${timeStr}`;
-}
-
-function formatRelativeTime(deadline) {
-  if (!deadline) return "";
-  const date = new Date(deadline);
-  const now = new Date();
-  const diffHours = (date - now) / (1000 * 60 * 60);
-
-  if (diffHours < 0) return "Overdue";
-  if (diffHours < 1) return `in ${Math.round(diffHours * 60)} min`;
-  if (diffHours < 24) return `in ${Math.round(diffHours)} hrs`;
-  const diffDays = Math.round(diffHours / 24);
-  return `in ${diffDays} day${diffDays > 1 ? 's' : ''}`;
 }

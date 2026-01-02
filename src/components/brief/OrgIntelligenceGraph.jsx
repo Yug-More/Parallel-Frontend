@@ -167,11 +167,19 @@ export default function OrgIntelligenceGraph() {
       setLoading(true);
       setError(null);
 
+      console.log('[OrgGraph] Fetching organization data...');
+
       // Try optimized endpoint first
       const graphData = await getOrgGraphData();
 
       if (graphData && graphData.rooms) {
         // Backend provided pre-calculated data
+        console.log('[OrgGraph] Using optimized endpoint data:', {
+          rooms: graphData.rooms?.length,
+          activities: graphData.activities?.length,
+          notifications: graphData.notifications?.length
+        });
+
         // Normalize members to strings
         const normalizedRooms = graphData.rooms.map((room) => ({
           ...room,
@@ -184,17 +192,31 @@ export default function OrgIntelligenceGraph() {
         setNotifications(graphData.notifications || []);
       } else {
         // Fallback: Fetch individual endpoints
+        console.log('[OrgGraph] Optimized endpoint not available, fetching individual endpoints...');
+
         const [roomsData, activitiesData, notificationsData] = await Promise.all([
           getRooms(),
           getActivityHistory({ days: 7, limit: 100 }),
           getNotifications({ unreadOnly: false, limit: 100 }),
         ]);
 
+        console.log('[OrgGraph] Fetched data:', {
+          rooms: (roomsData.rooms || roomsData || []).length,
+          activities: (activitiesData.activities || activitiesData || []).length,
+          notifications: (notificationsData.notifications || notificationsData || []).length
+        });
+
+        // Log sample activity to debug
+        if ((activitiesData.activities || activitiesData || []).length > 0) {
+          console.log('[OrgGraph] Sample activity:', (activitiesData.activities || activitiesData)[0]);
+        }
+
         // Fetch members for each room
         const roomsWithMembers = await Promise.all(
           (roomsData.rooms || roomsData || []).map(async (room) => {
             try {
               const members = await getRoomMembers(room.id);
+              console.log(`[OrgGraph] Room ${room.name} members:`, members);
               return {
                 ...room,
                 members: (members.members || members || []).map(
@@ -215,7 +237,7 @@ export default function OrgIntelligenceGraph() {
 
       setLoading(false);
     } catch (err) {
-      console.error("Failed to fetch org data:", err);
+      console.error("[OrgGraph] Failed to fetch org data:", err);
       setError(err.message);
       setLoading(false);
 
@@ -242,20 +264,39 @@ export default function OrgIntelligenceGraph() {
   const enrichedRooms = useMemo(() => {
     if (rawRooms.length === 0) return MOCK_ROOMS;
 
-    return rawRooms.map((room) => ({
-      id: room.id,
-      name: room.name || "Unnamed Room",
-      status: calculateRoomStatus(room, notifications, activities),
-      fires: calculateFires(room.id, notifications),
-      overdue: calculateOverdue(room.id, activities),
-      sentiment: calculateSentiment(room.id, activities),
-      lastActive: calculateLastActive(room.id, activities),
-      summary: getRoomSummary(room.id, activities, room.ai_summary),
-      risks: getRoomRisks(room.id, notifications),
-      activity: getRoomActivity(room.id, activities),
-      members: room.members || [],
-      position: room.position || { x: 100, y: 100 },
-    }));
+    const enriched = rawRooms.map((room) => {
+      const summary = getRoomSummary(room.id, activities, room.ai_summary);
+      const roomActivities = getRoomActivity(room.id, activities);
+      const risks = getRoomRisks(room.id, notifications);
+
+      console.log(`[OrgGraph] Enriching room ${room.name}:`, {
+        roomId: room.id,
+        summary,
+        activityCount: roomActivities.length,
+        activities: roomActivities,
+        riskCount: risks.length,
+        risks,
+        totalActivities: activities.length,
+        totalNotifications: notifications.length
+      });
+
+      return {
+        id: room.id,
+        name: room.name || "Unnamed Room",
+        status: calculateRoomStatus(room, notifications, activities),
+        fires: calculateFires(room.id, notifications),
+        overdue: calculateOverdue(room.id, activities),
+        sentiment: calculateSentiment(room.id, activities),
+        lastActive: calculateLastActive(room.id, activities),
+        summary,
+        risks,
+        activity: roomActivities,
+        members: room.members || [],
+        position: room.position || { x: 100, y: 100 },
+      };
+    });
+
+    return enriched;
   }, [rawRooms, notifications, activities]);
 
   // Apply positions if not already set
@@ -481,10 +522,6 @@ export default function OrgIntelligenceGraph() {
               <div className={`description-status ${selectedRoom.status.toLowerCase()}`}>
                 {selectedRoom.status}
               </div>
-            </div>
-            <div className="description-actions">
-              <button className="description-btn primary">Open Chat</button>
-              <button className="description-btn">Add Member</button>
             </div>
           </div>
           <div className="description-content">
