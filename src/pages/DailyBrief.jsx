@@ -101,6 +101,10 @@ export default function DailyBrief({
   const [refreshIntervalMinutes, setRefreshIntervalMinutes] = useState(1);
   const [timeRemaining, setTimeRemaining] = useState("--:--");
 
+  useEffect(() => {
+    console.log("🔴 [TIMELINE] DailyBrief render");
+  }, []);
+
   const effectiveRefreshInterval =
     externalRefreshInterval !== null && externalRefreshInterval !== undefined
       ? externalRefreshInterval
@@ -151,15 +155,24 @@ export default function DailyBrief({
     setError("");
     setMissing([]);
     try {
+      console.log("🔴 [TIMELINE] About to fetch timeline / canon");
       const response = await fetch(`${API_BASE_URL}/api/canon`, {
         credentials: "include",
       });
 
       const raw = await response.text();
 
+      console.log("🔴 [TIMELINE] Response status:", response.status);
+      console.log("🔴 [TIMELINE] Raw response text length:", raw?.length || 0);
+
       let data = null;
       try {
         data = raw ? JSON.parse(raw) : null;
+        console.log("🔴 [TIMELINE] Parsed data keys:", data ? Object.keys(data) : null);
+        console.log("🔴 [TIMELINE] Timeline raw object:", data?.timeline);
+        console.log("🔴 [TIMELINE] 1d object:", data?.timeline?.["1d"]);
+        console.log("🔴 [TIMELINE] 1d.urgent:", data?.timeline?.["1d"]?.urgent);
+        console.log("🔴 [TIMELINE] 1d.normal:", data?.timeline?.["1d"]?.normal);
       } catch (err) {
         console.error("[Canon] JSON parse error:", err);
         if (response.ok) throw err;
