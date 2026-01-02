@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import "./ChatPanel.css";
 import ChatBubble from "./ChatBubble";
+import NotificationBanner from "./NotificationBanner";
 import { API_BASE_URL } from "../config";
 import { getUserAgent } from "../lib/tasksApi";
 import { searchRAG, formatRAGContext } from "../api/ragApi";
@@ -172,6 +173,41 @@ export default function ChatPanel({
     } catch (err) {
       logger.error("Failed to load team updates summary", err);
     }
+  };
+
+  const handleNotificationSummary = async (notificationData) => {
+    // Build a summary prompt for the LLM
+    const notifications = notificationData.notifications || [];
+    const { total, urgentCount, byType } = notificationData;
+
+    // Create a structured summary for the LLM
+    const summaryLines = [
+      `You have ${total} notification${total !== 1 ? 's' : ''}${urgentCount > 0 ? `, including ${urgentCount} urgent` : ''}.`,
+      "",
+    ];
+
+    // Group by type
+    Object.entries(byType).forEach(([type, notifs]) => {
+      summaryLines.push(`**${type}** (${notifs.length}):`);
+      notifs.slice(0, 3).forEach(n => {
+        summaryLines.push(`- ${n.title || n.message || 'Notification'}`);
+      });
+      if (notifs.length > 3) {
+        summaryLines.push(`  ...and ${notifs.length - 3} more`);
+      }
+      summaryLines.push("");
+    });
+
+    summaryLines.push("Would you like me to explain any of these in detail?");
+
+    // Send as an AI message in the chat
+    const aiMessage = {
+      sender: "ai",
+      text: summaryLines.join("\n"),
+      role: "assistant",
+    };
+
+    setMessagesAndNotify((prev) => [...prev, aiMessage]);
   };
 
   // OPTIMIZED: Handle messages when chat/initialMessages change
@@ -513,6 +549,12 @@ export default function ChatPanel({
       </div>
 
       <form className="input-container" onSubmit={handleSubmit}>
+        {/* Notification Banner - shows above input */}
+        <NotificationBanner
+          user={user}
+          onRequestSummary={handleNotificationSummary}
+        />
+
         {teamUpdatesCount > 0 && (
           <div
             className="team-updates-banner"
