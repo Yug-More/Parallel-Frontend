@@ -77,6 +77,8 @@ function TimelineSection({
   onDelete,
   onRefresh,
 }) {
+  const dedupedTasks = useMemo(() => dedupeTasks(items), [items]);
+
   return (
     <div className="timeline-section">
       <div className="section-header">
@@ -100,19 +102,20 @@ function TimelineSection({
             )}
           </div>
         ) : (
-          ["urgent", "normal"].map(
-            (priority) =>
-              Array.isArray(items?.[priority]) &&
-              items[priority].map((task) => (
-                <TaskCard
-                  key={task.signature || task.id || task.title}
-                  task={task}
-                  priority={priority}
-                  onComplete={onComplete}
-                  onDelete={onDelete}
-                />
-              ))
-          )
+          dedupedTasks.map(({ task, priority }) => (
+            <TaskCard
+              key={
+                task.source_id ||
+                task.signature ||
+                task.id ||
+                task.title
+              }
+              task={task}
+              priority={priority}
+              onComplete={onComplete}
+              onDelete={onDelete}
+            />
+          ))
         )}
       </div>
     </div>
@@ -128,6 +131,7 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
 
   // Extract deadline from multiple sources, including from detail field if missing
   let deadline = task.deadline || task.date;
+  const deadlineRaw = task.deadline_raw || task.deadlineRaw;
   const description = task.detail || task.description;
 
   // If no deadline but description contains ISO timestamp, extract it
@@ -138,8 +142,8 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
     }
   }
 
-  const deadlineText = formatDeadlineDisplay(deadline);
-  const relativeTime = getTimeUntil(deadline);
+  const deadlineText = formatDeadlineDisplay(deadline, deadlineRaw);
+  const relativeTime = getTimeUntil(deadline, deadlineRaw);
   const isRecurring = task.is_recurring === true;
 
   // Filter out raw ISO timestamp patterns from description (both T and space separators, case insensitive)
@@ -214,5 +218,31 @@ function TaskCard({ task = {}, priority = "normal", onComplete, onDelete }) {
 // Helpers
 function getTotalTaskCount(data) {
   if (!data) return 0;
-  return ["urgent", "normal"].reduce((sum, key) => sum + ((data[key] || []).length || 0), 0);
+  return dedupeTasks(data).length;
+}
+
+function dedupeTasks(section) {
+  const urgent = Array.isArray(section?.urgent) ? section.urgent : [];
+  const normal = Array.isArray(section?.normal) ? section.normal : [];
+  const combined = [
+    ...urgent.map((task) => ({ task, priority: "urgent" })),
+    ...normal.map((task) => ({ task, priority: "normal" })),
+  ];
+
+  const map = new Map();
+  let fallbackId = 0;
+
+  combined.forEach(({ task, priority }) => {
+    const key =
+      task?.source_id ||
+      task?.signature ||
+      task?.id ||
+      task?.title ||
+      `task-${fallbackId++}`;
+    if (!map.has(key)) {
+      map.set(key, { task, priority });
+    }
+  });
+
+  return Array.from(map.values());
 }

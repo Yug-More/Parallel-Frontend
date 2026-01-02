@@ -2,7 +2,19 @@
  * ULTRA-FLEXIBLE date parser that handles ANYTHING the backend throws at us
  * Handles: ISO strings, timestamps, human-readable text, unix epochs, RFC strings, null/undefined, broken formats
  */
-export function parseDeadline(deadline) {
+export function parseDeadline(deadline, deadlineRaw) {
+  // Priority 1: explicit raw deadline timestamp/string
+  if (deadlineRaw) {
+    try {
+      const rawDate = new Date(deadlineRaw);
+      if (!isNaN(rawDate.getTime())) {
+        return rawDate;
+      }
+    } catch (e) {
+      console.warn('[dateUtils] Failed to parse deadline_raw:', deadlineRaw);
+    }
+  }
+
   // Handle null/undefined/empty
   if (!deadline || deadline === '' || deadline === 'null' || deadline === 'undefined') {
     return null;
@@ -275,9 +287,9 @@ export function parseDeadline(deadline) {
  * Returns a user-friendly string like "tomorrow at 6:30 AM"
  * NEVER throws - always returns null or a valid string
  */
-export function formatDeadlineDisplay(deadline) {
+export function formatDeadlineDisplay(deadline, deadlineRaw) {
   try {
-    const date = parseDeadline(deadline);
+    const date = parseDeadline(deadline, deadlineRaw);
 
     if (!date || isNaN(date.getTime())) {
       return null; // Invalid date
@@ -337,9 +349,9 @@ export function formatDeadlineDisplay(deadline) {
  * Returns string like "in 8 hours" or "in 2 days"
  * NEVER throws - always returns null or a valid string
  */
-export function getTimeUntil(deadline) {
+export function getTimeUntil(deadline, deadlineRaw) {
   try {
-    const date = parseDeadline(deadline);
+    const date = parseDeadline(deadline, deadlineRaw);
 
     if (!date || isNaN(date.getTime())) {
       return null;

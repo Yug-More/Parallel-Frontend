@@ -548,6 +548,7 @@ export default function DailyBrief({
       this_month: mapSection(tl["28d"] || tl.this_month || {}),
     };
   }, [filteredPersonal?.timeline]);
+  const hiddenCount = dismissedItems.length;
 
   // Track user interactions to pause polling while user is active/reading
   useEffect(() => {
@@ -939,6 +940,40 @@ export default function DailyBrief({
                         </div>
                       )}
                     </div>
+                    {hiddenCount > 0 && (
+                      <div
+                        className="hidden-tasks-notice"
+                        style={{
+                          padding: "8px 16px",
+                          background: "#f0f0f0",
+                          borderRadius: "4px",
+                          margin: "8px 0",
+                          fontSize: "14px",
+                          color: "#666",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 12,
+                        }}
+                      >
+                        <span>
+                          {hiddenCount} task{hiddenCount !== 1 ? "s" : ""} hidden
+                        </span>
+                        <button
+                          onClick={() => setDismissedItems([])}
+                          style={{
+                            padding: "4px 12px",
+                            background: "#007bff",
+                            color: "white",
+                            border: "none",
+                            borderRadius: "4px",
+                            cursor: "pointer",
+                          }}
+                        >
+                          Show all
+                        </button>
+                      </div>
+                    )}
                     <div className="canon-content">
                       <Timeline
                         items={heroTimeline}

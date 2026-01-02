@@ -174,6 +174,7 @@ export default function OrgIntelligenceGraph() {
 
       if (graphData && graphData.rooms) {
         // Backend provided pre-calculated data
+        console.log('[OrgGraph] Raw graphData response:', graphData);
         console.log('[OrgGraph] Using optimized endpoint data:', {
           rooms: graphData.rooms?.length,
           activities: graphData.activities?.length,
