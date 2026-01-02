@@ -59,7 +59,7 @@ export async function markNotificationRead(notificationId) {
  */
 export async function markAllNotificationsRead() {
   const response = await fetch(
-    `${API_BASE_URL}/api/notifications/read-all`,
+    `${API_BASE_URL}/api/notifications/mark-all-read`,
     {
       method: "POST",
       credentials: "include",
