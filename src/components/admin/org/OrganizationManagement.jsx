@@ -15,12 +15,15 @@ const OrganizationManagement = () => {
   }, []);
 
   const loadOrgs = async () => {
+    console.log('🏢 [ADMIN/OrgManagement] Loading organizations...');
     setLoading(true);
     try {
       const data = await listOrganizations();
+      console.log('🏢 [ADMIN/OrgManagement] Organizations loaded:', data?.length || 0, 'orgs');
+      console.log('🏢 [ADMIN/OrgManagement] Organization data:', data);
       setOrgs(data || []);
     } catch (err) {
-      console.error("Failed to load orgs", err);
+      console.error('❌ [ADMIN/OrgManagement] Failed to load orgs:', err);
       setStatus("Could not load organizations.");
     } finally {
       setLoading(false);
@@ -29,19 +32,22 @@ const OrganizationManagement = () => {
 
   const handleCreate = async () => {
     if (!createName.trim()) {
+      console.warn('⚠️ [ADMIN/OrgManagement] Empty organization name');
       setStatus("Enter an organization name.");
       return;
     }
+    console.log('🏢 [ADMIN/OrgManagement] Creating organization:', createName.trim());
     setCreating(true);
     setStatus("");
     try {
       const created = await createOrganization(createName.trim());
+      console.log('✅ [ADMIN/OrgManagement] Organization created:', created);
       setOrgs((prev) => [created, ...prev]);
       setCreateName("");
       setStatus("Organization created successfully.");
       setTimeout(() => setStatus(""), 3000);
     } catch (err) {
-      console.error("Create org failed", err);
+      console.error('❌ [ADMIN/OrgManagement] Create org failed:', err);
       setStatus(err?.message || "Could not create organization.");
     } finally {
       setCreating(false);
@@ -49,13 +55,18 @@ const OrganizationManagement = () => {
   };
 
   const copyCode = async (orgId, code) => {
-    if (!code) return;
+    if (!code) {
+      console.warn('⚠️ [ADMIN/OrgManagement] No code to copy for org:', orgId);
+      return;
+    }
+    console.log('📋 [ADMIN/OrgManagement] Copying invite code for org:', orgId);
     try {
       await navigator.clipboard.writeText(code);
+      console.log('✅ [ADMIN/OrgManagement] Invite code copied to clipboard');
       setCopiedOrgId(orgId);
       setTimeout(() => setCopiedOrgId(null), 1500);
     } catch (err) {
-      console.error("Copy failed", err);
+      console.error('❌ [ADMIN/OrgManagement] Copy failed:', err);
       setStatus("Copy failed. Please copy manually.");
     }
   };

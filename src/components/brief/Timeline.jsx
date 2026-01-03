@@ -38,45 +38,45 @@ export default function Timeline({
     []
   );
 
-  // Diagnostic logging for Daily (1d) pipeline
-  useEffect(() => {
-    const timeline = timelineData || {};
-    const dailySection =
-      timeline["1d"] ||
-      timeline.today ||
-      (Array.isArray(timeline) ? timeline[0] : {});
+  // // Diagnostic logging for Daily (1d) pipeline
+  // useEffect(() => {
+  //   const timeline = timelineData || {};
+  //   const dailySection =
+  //     timeline["1d"] ||
+  //     timeline.today ||
+  //     (Array.isArray(timeline) ? timeline[0] : {});
 
-    const dailyUrgent = Array.isArray(dailySection?.urgent)
-      ? dailySection.urgent
-      : [];
-    const dailyNormal = Array.isArray(dailySection?.normal)
-      ? dailySection.normal
-      : [];
+  //   const dailyUrgent = Array.isArray(dailySection?.urgent)
+  //     ? dailySection.urgent
+  //     : [];
+  //   const dailyNormal = Array.isArray(dailySection?.normal)
+  //     ? dailySection.normal
+  //     : [];
 
-    const allDaily = [...dailyUrgent, ...dailyNormal];
-    const uniqueDaily = Array.from(
-      new Map(
-        allDaily.map((task, idx) => [
-          task?.source_id || task?.signature || task?.id || `idx-${idx}`,
-          task,
-        ])
-      ).values()
-    );
+  //   const allDaily = [...dailyUrgent, ...dailyNormal];
+  //   const uniqueDaily = Array.from(
+  //     new Map(
+  //       allDaily.map((task, idx) => [
+  //         task?.source_id || task?.signature || task?.id || `idx-${idx}`,
+  //         task,
+  //       ])
+  //     ).values()
+  //   );
 
-    console.log("📊 [TIMELINE DEBUG] timelineData:", timelineData);
-    console.log("📊 [DAILY] 1d object:", dailySection);
-    console.log("📊 [DAILY] 1d.urgent:", dailyUrgent);
-    console.log("📊 [DAILY] 1d.normal:", dailyNormal);
-    console.log("📊 [DAILY] dailyUrgent length:", dailyUrgent.length);
-    console.log("📊 [DAILY] dailyNormal length:", dailyNormal.length);
-    console.log("📊 [DAILY] combined allDaily:", allDaily);
-    console.log("📊 [DAILY] allDaily length:", allDaily.length);
-    console.log("📊 [DAILY] uniqueDaily after dedup:", uniqueDaily);
-    console.log("📊 [DAILY] uniqueDaily length:", uniqueDaily.length);
-    console.log(
-      "📊 [DAILY] dismissedItems: (not available in Timeline component)"
-    );
-  }, [timelineData]);
+  //   console.log("📊 [TIMELINE DEBUG] timelineData:", timelineData);
+  //   console.log("📊 [DAILY] 1d object:", dailySection);
+  //   console.log("📊 [DAILY] 1d.urgent:", dailyUrgent);
+  //   console.log("📊 [DAILY] 1d.normal:", dailyNormal);
+  //   console.log("📊 [DAILY] dailyUrgent length:", dailyUrgent.length);
+  //   console.log("📊 [DAILY] dailyNormal length:", dailyNormal.length);
+  //   console.log("📊 [DAILY] combined allDaily:", allDaily);
+  //   console.log("📊 [DAILY] allDaily length:", allDaily.length);
+  //   console.log("📊 [DAILY] uniqueDaily after dedup:", uniqueDaily);
+  //   console.log("📊 [DAILY] uniqueDaily length:", uniqueDaily.length);
+  //   console.log(
+  //     "📊 [DAILY] dismissedItems: (not available in Timeline component)"
+  //   );
+  // }, [timelineData]);
 
   return (
     <div className="timeline-container">

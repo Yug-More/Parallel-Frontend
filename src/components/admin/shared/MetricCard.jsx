@@ -1,3 +1,5 @@
+import React from "react";
+
 const MetricCard = ({ title, value, subtitle, icon, trend }) => {
   return (
     <div className="metric-card">
@@ -7,9 +9,9 @@ const MetricCard = ({ title, value, subtitle, icon, trend }) => {
       </div>
       <div className="metric-value">{value}</div>
       {subtitle && <div className="metric-subtitle">{subtitle}</div>}
-      {trend && (
-        <div className={`metric-trend ${trend > 0 ? 'positive' : 'negative'}`}>
-          {trend > 0 ? '↑' : '↓'} {Math.abs(trend)}%
+      {typeof trend === "number" && (
+        <div className={`metric-trend ${trend > 0 ? "positive" : trend < 0 ? "negative" : ""}`}>
+          {trend > 0 ? "up" : trend < 0 ? "down" : "flat"} {Math.abs(trend)}%
         </div>
       )}
     </div>

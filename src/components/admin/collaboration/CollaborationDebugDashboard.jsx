@@ -1,3 +1,5 @@
+import React from "react";
+
 const CollaborationDebugDashboard = () => {
   return (
     <div className="dashboard-stub">

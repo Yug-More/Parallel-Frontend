@@ -1,3 +1,5 @@
+import React from "react";
+
 const VSCodeDebugDashboard = () => {
   return (
     <div className="dashboard-stub">
