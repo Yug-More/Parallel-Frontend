@@ -7,6 +7,7 @@ import { TaskProvider } from "./context/TaskContext";
 import { RoomProvider } from "./context/RoomContext";
 import JoinWorkspace from "./pages/JoinWorkspace";
 import AdminPanel from "./pages/AdminPanel";
+import AdminDashboard from "./components/admin/AdminDashboard";
 import SettingsPage from "./pages/SettingsPage";
 import DailyBrief from "./pages/DailyBrief";
 import OrgMap from "./pages/OrgMap";
@@ -38,6 +39,16 @@ function JoinWorkspaceApp() {
 }
 
 function AdminApp() {
+  return (
+    <ThemeProvider>
+      <TaskProvider>
+        <AdminDashboard />
+      </TaskProvider>
+    </ThemeProvider>
+  );
+}
+
+function LegacyAdminApp() {
   return (
     <ThemeProvider>
       <TaskProvider>
@@ -125,8 +136,11 @@ export default function App() {
         {/* Join workspace flow */}
         <Route path="/join-workspace" element={<JoinWorkspaceApp />} />
 
-        {/* Admin org management */}
-        <Route path="/admin" element={<AdminApp />} />
+        {/* Admin Debug Dashboard (new tabbed interface) */}
+        <Route path="/admin/*" element={<AdminApp />} />
+
+        {/* Legacy Admin org management */}
+        <Route path="/admin-legacy" element={<LegacyAdminApp />} />
 
         {/* Settings / Integrations (standalone fallback; main is via /app) */}
         <Route path="/settings" element={<Navigate to="/app/settings" replace />} />
