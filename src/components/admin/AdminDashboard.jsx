@@ -3,6 +3,7 @@ import TimelineDebugDashboard from './timeline/TimelineDebugDashboard';
 import VSCodeDebugDashboard from './vscode/VSCodeDebugDashboard';
 import CollaborationDebugDashboard from './collaboration/CollaborationDebugDashboard';
 import SystemOverviewDashboard from './system/SystemOverviewDashboard';
+import OrganizationManagement from './org/OrganizationManagement';
 import './AdminDashboard.css';
 
 const AdminDashboard = () => {
@@ -11,13 +12,14 @@ const AdminDashboard = () => {
 
   // Tab configuration
   const tabs = [
+    { id: 'orgs', label: 'Organizations', path: '/admin/organizations' },
     { id: 'timeline', label: 'Timeline Debug', path: '/admin/timeline-debug' },
     { id: 'vscode', label: 'VSCode Debug', path: '/admin/vscode-debug' },
     { id: 'collaboration', label: 'Collaboration', path: '/admin/collaboration-debug' },
     { id: 'system', label: 'System Overview', path: '/admin/system-overview' }
   ];
 
-  const activeTab = tabs.find(tab => location.pathname.startsWith(tab.path))?.id || 'timeline';
+  const activeTab = tabs.find(tab => location.pathname.startsWith(tab.path))?.id || 'orgs';
 
   return (
     <div className="admin-dashboard">
@@ -43,7 +45,8 @@ const AdminDashboard = () => {
       {/* Tab Content */}
       <div className="admin-content">
         <Routes>
-          <Route path="/" element={<Navigate to="/admin/timeline-debug" replace />} />
+          <Route path="/" element={<Navigate to="/admin/organizations" replace />} />
+          <Route path="/organizations" element={<OrganizationManagement />} />
           <Route path="/timeline-debug" element={<TimelineDebugDashboard />} />
           <Route path="/vscode-debug" element={<VSCodeDebugDashboard />} />
           <Route path="/collaboration-debug" element={<CollaborationDebugDashboard />} />

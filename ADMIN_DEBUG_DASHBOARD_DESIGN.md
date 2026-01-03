@@ -5,7 +5,7 @@ This document proposes a pilot-ready admin debug dashboard system across core fe
 ## Discovery: Current Admin Surface
 - Route: `/admin` renders `AdminPanel` (org management table + invite codes) wrapped by `ThemeProvider` and `TaskProvider` (see src/pages/AdminPanel.jsx).
 - Access: Sidebar adds an "Admin" nav entry when `user.is_platform_admin === true` (see src/components/Sidebar.jsx). Right sidebar hides debug tabs for non-admins (see src/components/RightSidebarPanel.jsx).
-- Existing admin-ish debugging: `ActivityHistory` component accepts `isAdmin` to show similarity debug data and auto-refresh behavior.
+- Existing admin-ish debugging: `ActivityHistory` component accepts `isAdmin` to show similarity debug data and auto-refresh behavior. errerewr
 - No existing tabbed admin layout, feature-specific dashboards, or debug visualizations beyond org management and the small ActivityHistory debug block.
 
 ## Information Architecture & Routing
