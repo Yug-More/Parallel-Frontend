@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
-import { createOrganization, listOrganizations } from "../../../lib/tasksApi";
+import { getOrganizations, createOrganization, formatAdminError } from "../../../api/adminApi";
 import './OrganizationManagement.css';
 
 const OrganizationManagement = () => {
   const [orgs, setOrgs] = useState([]);
-  const [status, setStatus] = useState("");
   const [creating, setCreating] = useState(false);
   const [createName, setCreateName] = useState("");
   const [copiedOrgId, setCopiedOrgId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [successMessage, setSuccessMessage] = useState("");
 
   useEffect(() => {
     loadOrgs();
@@ -17,14 +18,15 @@ const OrganizationManagement = () => {
   const loadOrgs = async () => {
     console.log('🏢 [ADMIN/OrgManagement] Loading organizations...');
     setLoading(true);
+    setError(null);
     try {
-      const data = await listOrganizations();
+      const data = await getOrganizations();
       console.log('🏢 [ADMIN/OrgManagement] Organizations loaded:', data?.length || 0, 'orgs');
       console.log('🏢 [ADMIN/OrgManagement] Organization data:', data);
       setOrgs(data || []);
     } catch (err) {
       console.error('❌ [ADMIN/OrgManagement] Failed to load orgs:', err);
-      setStatus("Could not load organizations.");
+      setError(err);
     } finally {
       setLoading(false);
     }
@@ -33,22 +35,23 @@ const OrganizationManagement = () => {
   const handleCreate = async () => {
     if (!createName.trim()) {
       console.warn('⚠️ [ADMIN/OrgManagement] Empty organization name');
-      setStatus("Enter an organization name.");
+      setError({ message: "Enter an organization name" });
       return;
     }
     console.log('🏢 [ADMIN/OrgManagement] Creating organization:', createName.trim());
     setCreating(true);
-    setStatus("");
+    setError(null);
+    setSuccessMessage("");
     try {
       const created = await createOrganization(createName.trim());
       console.log('✅ [ADMIN/OrgManagement] Organization created:', created);
       setOrgs((prev) => [created, ...prev]);
       setCreateName("");
-      setStatus("Organization created successfully.");
-      setTimeout(() => setStatus(""), 3000);
+      setSuccessMessage(`Organization "${created.name}" created successfully with invite code: ${created.invite_code}`);
+      setTimeout(() => setSuccessMessage(""), 5000);
     } catch (err) {
       console.error('❌ [ADMIN/OrgManagement] Create org failed:', err);
-      setStatus(err?.message || "Could not create organization.");
+      setError(err);
     } finally {
       setCreating(false);
     }
@@ -67,7 +70,7 @@ const OrganizationManagement = () => {
       setTimeout(() => setCopiedOrgId(null), 1500);
     } catch (err) {
       console.error('❌ [ADMIN/OrgManagement] Copy failed:', err);
-      setStatus("Copy failed. Please copy manually.");
+      setError({ message: "Copy failed. Please copy manually." });
     }
   };
 
@@ -96,9 +99,78 @@ const OrganizationManagement = () => {
         </div>
       </div>
 
-      {status && (
-        <div className={`org-status ${status.includes('success') ? 'success' : 'error'}`}>
-          {status}
+      {/* Success Message */}
+      {successMessage && (
+        <div
+          style={{
+            padding: "12px 16px",
+            marginBottom: "16px",
+            background: "#d1fae5",
+            border: "1px solid #10b981",
+            borderRadius: "6px",
+            color: "#065f46",
+          }}
+        >
+          ✅ {successMessage}
+        </div>
+      )}
+
+      {/* Error Message */}
+      {error && (
+        <div
+          style={{
+            padding: "16px",
+            marginBottom: "16px",
+            background: "#fee2e2",
+            border: "1px solid #ef4444",
+            borderRadius: "8px",
+            color: "#991b1b",
+          }}
+        >
+          <div style={{ fontWeight: 600, marginBottom: "8px" }}>Failed to load organizations</div>
+          <pre
+            style={{
+              whiteSpace: "pre-wrap",
+              fontSize: "12px",
+              fontFamily: "monospace",
+              margin: 0,
+            }}
+          >
+            {formatAdminError(error)}
+          </pre>
+          {error.status && (
+            <details style={{ marginTop: "12px", fontSize: "12px" }}>
+              <summary style={{ cursor: "pointer", fontWeight: 500 }}>
+                Error Details (HTTP {error.status})
+              </summary>
+              <pre
+                style={{
+                  marginTop: "8px",
+                  padding: "12px",
+                  background: "rgba(0,0,0,0.05)",
+                  borderRadius: "4px",
+                  overflow: "auto",
+                }}
+              >
+                {JSON.stringify(error, null, 2)}
+              </pre>
+            </details>
+          )}
+          <button
+            onClick={loadOrgs}
+            style={{
+              marginTop: "12px",
+              padding: "8px 16px",
+              background: "#dc2626",
+              color: "white",
+              border: "none",
+              borderRadius: "4px",
+              cursor: "pointer",
+              fontSize: "13px",
+            }}
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -135,7 +207,16 @@ const OrganizationManagement = () => {
                     <tr key={org.org_id || org.id}>
                       <td className="org-name">{org.name || "—"}</td>
                       <td>{org.owner_email || "—"}</td>
-                      <td className="org-code">{code || "—"}</td>
+                      <td className="org-code">
+                        <code style={{
+                          background: "#f3f4f6",
+                          padding: "2px 6px",
+                          borderRadius: "3px",
+                          fontFamily: "monospace"
+                        }}>
+                          {code || "—"}
+                        </code>
+                      </td>
                       <td className="org-date">{created || "—"}</td>
                       <td>
                         <button
@@ -160,8 +241,9 @@ const OrganizationManagement = () => {
         <ul>
           <li>Each organization has a unique invite code</li>
           <li>Share the code with users to invite them to join the organization</li>
-          <li>Users enter the code during signup or in their settings</li>
-          <li>Once joined, users can collaborate in shared rooms and channels</li>
+          <li>Users can join using: <code>POST /api/org/join</code> with <code>{`{"invite_code": "abc123xyz"}`}</code></li>
+          <li>The first user to join gets full frontend and backend permissions</li>
+          <li>Users can check their organization with: <code>GET /api/org/me</code></li>
         </ul>
       </div>
     </div>

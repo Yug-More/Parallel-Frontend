@@ -191,6 +191,36 @@ export async function getSystemOverview(days = 7) {
 }
 
 /**
+ * Get list of all organizations (admin only)
+ * @returns {Promise<Array>} - Array of organization objects
+ */
+export async function getOrganizations() {
+  const url = `${API_BASE_URL}/api/admin/orgs`;
+  return adminFetch(url, { method: "GET" });
+}
+
+/**
+ * Create a new organization (admin only)
+ * @param {string} name - Organization name
+ * @returns {Promise<object>} - Created organization with invite code
+ */
+export async function createOrganization(name) {
+  if (!name || !name.trim()) {
+    throw {
+      status: 400,
+      message: "Organization name is required",
+      body: { error: "Missing name parameter" },
+    };
+  }
+
+  const url = `${API_BASE_URL}/api/admin/orgs/create`;
+  return adminFetch(url, {
+    method: "POST",
+    body: JSON.stringify({ name: name.trim() }),
+  });
+}
+
+/**
  * Helper to format error for display
  * @param {object} error - Error object from adminFetch
  * @returns {string} - Formatted error message for display

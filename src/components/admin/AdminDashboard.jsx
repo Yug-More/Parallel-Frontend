@@ -4,6 +4,7 @@ import TimelineDebugDashboard from "./timeline/TimelineDebugDashboard";
 import VSCodeDebugDashboard from "./vscode/VSCodeDebugDashboard";
 import CollaborationDebugDashboard from "./collaboration/CollaborationDebugDashboard";
 import SystemOverviewDashboard from "./system/SystemOverviewDashboard";
+import OrganizationManagement from "./org/OrganizationManagement";
 import { API_BASE_URL } from "../../config";
 import { adminPing } from "../../api/adminApi";
 import "./AdminDashboard.css";
@@ -25,6 +26,7 @@ const AdminDashboard = () => {
     { id: "vscode", label: "VSCode Debug", path: "/admin/vscode-debug" },
     { id: "collaboration", label: "Collaboration", path: "/admin/collaboration-debug" },
     { id: "system", label: "System Overview", path: "/admin/system-overview" },
+    { id: "organizations", label: "Organizations", path: "/admin/organizations" },
   ];
 
   const activeTab = tabs.find((tab) => location.pathname.startsWith(tab.path))?.id || "timeline";
@@ -177,6 +179,7 @@ const AdminDashboard = () => {
           <Route path="/vscode-debug" element={<VSCodeDebugDashboard />} />
           <Route path="/collaboration-debug" element={<CollaborationDebugDashboard />} />
           <Route path="/system-overview" element={<SystemOverviewDashboard />} />
+          <Route path="/organizations" element={<OrganizationManagement />} />
         </Routes>
       </div>
     </div>
