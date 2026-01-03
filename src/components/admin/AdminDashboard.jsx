@@ -5,6 +5,7 @@ import VSCodeDebugDashboard from "./vscode/VSCodeDebugDashboard";
 import CollaborationDebugDashboard from "./collaboration/CollaborationDebugDashboard";
 import SystemOverviewDashboard from "./system/SystemOverviewDashboard";
 import { API_BASE_URL } from "../../config";
+import { adminPing } from "../../api/adminApi";
 import "./AdminDashboard.css";
 
 const AdminDashboard = () => {
@@ -14,6 +15,10 @@ const AdminDashboard = () => {
   const [me, setMe] = useState(null);
   const [loadingMe, setLoadingMe] = useState(true);
   const [status, setStatus] = useState("");
+
+  // Connectivity test state
+  const [pingStatus, setPingStatus] = useState(null);
+  const [pinging, setPinging] = useState(false);
 
   const tabs = [
     { id: "timeline", label: "Timeline Debug", path: "/admin/timeline-debug" },
@@ -42,6 +47,42 @@ const AdminDashboard = () => {
   }, []);
 
   const isAdmin = me?.is_platform_admin === true;
+
+  // Test admin connectivity
+  const testAdminConnection = async () => {
+    setPinging(true);
+    setPingStatus(null);
+
+    try {
+      const result = await adminPing();
+      setPingStatus({
+        success: true,
+        message: result.message || "✅ Connected as platform admin",
+        details: result,
+      });
+    } catch (error) {
+      let message = "❌ ";
+      if (error.status === 401) {
+        message += "Not authenticated";
+      } else if (error.status === 403) {
+        message += "Not a platform admin";
+      } else if (error.status === 404) {
+        message += "Admin ping endpoint not implemented (404)";
+      } else if (error.status === 0) {
+        message += "Cannot connect to backend";
+      } else {
+        message += error.message || "Connection failed";
+      }
+
+      setPingStatus({
+        success: false,
+        message: message,
+        details: error,
+      });
+    } finally {
+      setPinging(false);
+    }
+  };
 
   if (loadingMe) {
     return (
@@ -72,7 +113,50 @@ const AdminDashboard = () => {
           <h1>Admin Debug Dashboard</h1>
           <p className="admin-subhead">Monitor and debug core system features</p>
         </div>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <button
+            onClick={testAdminConnection}
+            disabled={pinging}
+            className="refresh-btn"
+            style={{ fontSize: "13px", padding: "8px 14px" }}
+          >
+            {pinging ? "Testing..." : "Test Admin Connection"}
+          </button>
+        </div>
       </div>
+
+      {pingStatus && (
+        <div
+          className={pingStatus.success ? "ping-success" : "ping-error"}
+          style={{
+            padding: "12px 16px",
+            marginBottom: "16px",
+            borderRadius: "6px",
+            border: `1px solid ${pingStatus.success ? "#10b981" : "#ef4444"}`,
+            backgroundColor: pingStatus.success ? "#d1fae5" : "#fee2e2",
+            color: pingStatus.success ? "#065f46" : "#991b1b",
+          }}
+        >
+          <div style={{ fontWeight: 600, marginBottom: "4px" }}>{pingStatus.message}</div>
+          {!pingStatus.success && pingStatus.details && (
+            <details style={{ fontSize: "12px", marginTop: "8px", cursor: "pointer" }}>
+              <summary>Debug Details (status: {pingStatus.details.status || "unknown"})</summary>
+              <pre
+                style={{
+                  marginTop: "8px",
+                  padding: "8px",
+                  background: "rgba(0,0,0,0.05)",
+                  borderRadius: "4px",
+                  overflow: "auto",
+                  maxHeight: "200px",
+                }}
+              >
+                {JSON.stringify(pingStatus.details, null, 2)}
+              </pre>
+            </details>
+          )}
+        </div>
+      )}
 
       <div className="admin-tabs">
         {tabs.map((tab) => (

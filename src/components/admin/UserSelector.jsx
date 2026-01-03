@@ -1,21 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { API_BASE_URL } from "../../config";
+import { getAdminUsers, formatAdminError } from "../../api/adminApi";
 
 const UserSelector = ({ value, onChange, placeholder = "Select user..." }) => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     const fetchUsers = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/admin/users`, {
-          credentials: "include",
-        });
-        if (!res.ok) throw new Error("Failed to load users");
-        const data = await res.json();
+        const data = await getAdminUsers();
         setUsers(data.users || []);
-      } catch (error) {
-        console.error("Failed to fetch users:", error);
+        setError(null);
+      } catch (err) {
+        console.error("Failed to fetch users:", err);
+        setError(err);
       } finally {
         setLoading(false);
       }
@@ -23,6 +22,24 @@ const UserSelector = ({ value, onChange, placeholder = "Select user..." }) => {
 
     fetchUsers();
   }, []);
+
+  if (error) {
+    return (
+      <div
+        style={{
+          padding: "10px 14px",
+          background: "#fee2e2",
+          border: "1px solid #ef4444",
+          borderRadius: "6px",
+          color: "#991b1b",
+          fontSize: "13px",
+        }}
+      >
+        <div style={{ fontWeight: 600 }}>Failed to load users</div>
+        <div style={{ marginTop: "4px", fontSize: "12px" }}>{formatAdminError(error)}</div>
+      </div>
+    );
+  }
 
   return (
     <select

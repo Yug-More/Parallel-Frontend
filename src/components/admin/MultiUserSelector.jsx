@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { API_BASE_URL } from '../../config';
+import { getAdminUsers, formatAdminError } from '../../api/adminApi';
 
 const MultiUserSelector = ({ selected, onChange, max = 4, placeholder = "Select users..." }) => {
   const [users, setUsers] = useState([]);
@@ -11,35 +11,17 @@ const MultiUserSelector = ({ selected, onChange, max = 4, placeholder = "Select 
   }, []);
 
   const fetchUsers = async () => {
-    console.log('👥 [ADMIN/MultiUserSelector] Fetching users from:', `${API_BASE_URL}/api/admin/users`);
+    console.log('👥 [ADMIN/MultiUserSelector] Fetching users...');
     setLoading(true);
     setError(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/admin/users`, {
-        credentials: 'include'
-      });
-
-      console.log('👥 [ADMIN/MultiUserSelector] Response status:', response.status);
-
-      if (!response.ok) {
-        if (response.status === 404) {
-          const errorMsg = 'Backend endpoint not implemented yet';
-          console.warn('⚠️ [ADMIN/MultiUserSelector] 404 Error:', errorMsg);
-          console.info('💡 [ADMIN/MultiUserSelector] Need to implement: GET /api/admin/users');
-          setError(errorMsg);
-          setUsers([]);
-          return;
-        }
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
+      const data = await getAdminUsers();
       console.log('👥 [ADMIN/MultiUserSelector] Fetched users:', data.users?.length || 0, 'users');
       setUsers(data.users || []);
-    } catch (error) {
-      console.error('❌ [ADMIN/MultiUserSelector] Failed to fetch users:', error);
-      setError(error.message);
+    } catch (err) {
+      console.error('❌ [ADMIN/MultiUserSelector] Failed to fetch users:', err);
+      setError(err);
     } finally {
       setLoading(false);
     }
@@ -64,13 +46,14 @@ const MultiUserSelector = ({ selected, onChange, max = 4, placeholder = "Select 
     return (
       <div className="multi-user-selector-error" style={{
         padding: '10px 14px',
-        background: '#FEF2F2',
-        border: '1px solid #FCA5A5',
+        background: '#fee2e2',
+        border: '1px solid #ef4444',
         borderRadius: '6px',
-        color: '#991B1B',
-        fontSize: '14px'
+        color: '#991b1b',
+        fontSize: '13px'
       }}>
-        ⚠️ {error} - Need to implement: GET /api/admin/users
+        <div style={{ fontWeight: 600 }}>Failed to load users</div>
+        <div style={{ marginTop: '4px', fontSize: '12px' }}>{formatAdminError(error)}</div>
       </div>
     );
   }

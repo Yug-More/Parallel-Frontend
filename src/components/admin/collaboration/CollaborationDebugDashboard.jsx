@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { API_BASE_URL } from "../../../config";
+import { getCollaborationDebug, formatAdminError } from "../../../api/adminApi";
 import MultiUserSelector from "../MultiUserSelector";
 import MetricCard from "../shared/MetricCard";
 import InteractionGraph from "./InteractionGraph";
@@ -27,24 +27,7 @@ const CollaborationDebugDashboard = () => {
     setError(null);
 
     try {
-      const params = new URLSearchParams();
-      selectedUsers.forEach((user) => params.append("users", user));
-      params.append("days", days);
-
-      const url = `${API_BASE_URL}/api/admin/collaboration-debug?${params.toString()}`;
-      console.log("🤝 [ADMIN/CollabDebug] Request URL:", url);
-
-      const response = await fetch(url, {
-        credentials: "include",
-      });
-
-      console.log("🤝 [ADMIN/CollabDebug] Response status:", response.status);
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
+      const data = await getCollaborationDebug(selectedUsers, days);
       console.log("🤝 [ADMIN/CollabDebug] Collaboration data received:", data);
       console.log("🤝 [ADMIN/CollabDebug] Total chats:", data.summary?.total_chats);
       console.log("🤝 [ADMIN/CollabDebug] Total notifications:", data.summary?.total_notifications);
@@ -52,7 +35,7 @@ const CollaborationDebugDashboard = () => {
       setCollabData(data);
     } catch (err) {
       console.error("❌ [ADMIN/CollabDebug] Failed to fetch collaboration data:", err);
-      setError(err.message);
+      setError(err);
     } finally {
       setLoading(false);
     }
@@ -87,9 +70,59 @@ const CollaborationDebugDashboard = () => {
 
       {/* Error State */}
       {error && (
-        <div className="error-state">
-          <p>Error: {error}</p>
-          <button onClick={fetchCollabData} className="retry-btn">
+        <div
+          className="error-state"
+          style={{
+            padding: "16px",
+            background: "#fee2e2",
+            border: "1px solid #ef4444",
+            borderRadius: "8px",
+            color: "#991b1b",
+            margin: "16px 0",
+          }}
+        >
+          <div style={{ fontWeight: 600, marginBottom: "8px" }}>Failed to load collaboration data</div>
+          <pre
+            style={{
+              whiteSpace: "pre-wrap",
+              fontSize: "12px",
+              fontFamily: "monospace",
+              margin: 0,
+            }}
+          >
+            {formatAdminError(error)}
+          </pre>
+          {error.status && (
+            <details style={{ marginTop: "12px", fontSize: "12px" }}>
+              <summary style={{ cursor: "pointer", fontWeight: 500 }}>
+                Error Details (HTTP {error.status})
+              </summary>
+              <pre
+                style={{
+                  marginTop: "8px",
+                  padding: "12px",
+                  background: "rgba(0,0,0,0.05)",
+                  borderRadius: "4px",
+                  overflow: "auto",
+                }}
+              >
+                {JSON.stringify(error, null, 2)}
+              </pre>
+            </details>
+          )}
+          <button
+            onClick={fetchCollabData}
+            style={{
+              marginTop: "12px",
+              padding: "8px 16px",
+              background: "#dc2626",
+              color: "white",
+              border: "none",
+              borderRadius: "4px",
+              cursor: "pointer",
+              fontSize: "13px",
+            }}
+          >
             Retry
           </button>
         </div>

@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from "react";
 import MetricCard from "../shared/MetricCard";
-import { API_BASE_URL } from "../../../config";
+import { getSystemOverview, formatAdminError } from "../../../api/adminApi";
 import "./System.css";
 
 const SystemOverviewDashboard = () => {
   const [days, setDays] = useState(7);
   const [systemData, setSystemData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     fetchSystemData();
@@ -16,17 +16,13 @@ const SystemOverviewDashboard = () => {
 
   const fetchSystemData = async () => {
     setLoading(true);
-    setError("");
+    setError(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/admin/system-overview?days=${days}`, {
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Failed to fetch system data");
-      const data = await res.json();
+      const data = await getSystemOverview(days);
       setSystemData(data);
     } catch (err) {
       console.error("Failed to fetch system data:", err);
-      setError("Failed to fetch system data");
+      setError(err);
       setSystemData(null);
     } finally {
       setLoading(false);
@@ -55,7 +51,64 @@ const SystemOverviewDashboard = () => {
       </div>
 
       {loading && <div className="loading-state">Loading system metrics...</div>}
-      {error && !loading && <div className="error-state">{error}</div>}
+      {error && !loading && (
+        <div
+          className="error-state"
+          style={{
+            padding: "16px",
+            background: "#fee2e2",
+            border: "1px solid #ef4444",
+            borderRadius: "8px",
+            color: "#991b1b",
+            margin: "16px 0",
+          }}
+        >
+          <div style={{ fontWeight: 600, marginBottom: "8px" }}>Failed to load system data</div>
+          <pre
+            style={{
+              whiteSpace: "pre-wrap",
+              fontSize: "12px",
+              fontFamily: "monospace",
+              margin: 0,
+            }}
+          >
+            {formatAdminError(error)}
+          </pre>
+          {error.status && (
+            <details style={{ marginTop: "12px", fontSize: "12px" }}>
+              <summary style={{ cursor: "pointer", fontWeight: 500 }}>
+                Error Details (HTTP {error.status})
+              </summary>
+              <pre
+                style={{
+                  marginTop: "8px",
+                  padding: "12px",
+                  background: "rgba(0,0,0,0.05)",
+                  borderRadius: "4px",
+                  overflow: "auto",
+                }}
+              >
+                {JSON.stringify(error, null, 2)}
+              </pre>
+            </details>
+          )}
+          <button
+            onClick={fetchSystemData}
+            style={{
+              marginTop: "12px",
+              padding: "8px 16px",
+              background: "#dc2626",
+              color: "white",
+              border: "none",
+              borderRadius: "4px",
+              cursor: "pointer",
+              fontSize: "13px",
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {systemData && !loading && !error && (
         <>

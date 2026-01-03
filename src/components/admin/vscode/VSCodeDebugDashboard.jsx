@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { API_BASE_URL } from "../../../config";
+import { getVSCodeDebug, formatAdminError } from "../../../api/adminApi";
 import UserSelector from "../UserSelector";
 import MetricCard from "../shared/MetricCard";
 import "./VSCode.css";
@@ -30,20 +30,7 @@ const VSCodeDebugDashboard = () => {
     setError(null);
 
     try {
-      const url = `${API_BASE_URL}/api/admin/vscode-debug/${selectedUser}?start_date=${startDate}&end_date=${endDate}`;
-      console.log("💻 [ADMIN/VSCodeDebug] Request URL:", url);
-
-      const response = await fetch(url, {
-        credentials: "include",
-      });
-
-      console.log("💻 [ADMIN/VSCodeDebug] Response status:", response.status);
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
+      const data = await getVSCodeDebug(selectedUser, startDate, endDate);
       console.log("💻 [ADMIN/VSCodeDebug] VSCode data received:", data);
       console.log("💻 [ADMIN/VSCodeDebug] Total actions:", data.activity_summary?.total_actions);
       console.log("💻 [ADMIN/VSCodeDebug] VSCode linked:", data.vscode_linked);
@@ -51,7 +38,7 @@ const VSCodeDebugDashboard = () => {
       setVsCodeData(data);
     } catch (err) {
       console.error("❌ [ADMIN/VSCodeDebug] Failed to fetch VSCode data:", err);
-      setError(err.message);
+      setError(err);
     } finally {
       setLoading(false);
     }
@@ -90,9 +77,59 @@ const VSCodeDebugDashboard = () => {
 
       {/* Error State */}
       {error && (
-        <div className="error-state">
-          <p>Error: {error}</p>
-          <button onClick={fetchVsCodeData} className="retry-btn">
+        <div
+          className="error-state"
+          style={{
+            padding: "16px",
+            background: "#fee2e2",
+            border: "1px solid #ef4444",
+            borderRadius: "8px",
+            color: "#991b1b",
+            margin: "16px 0",
+          }}
+        >
+          <div style={{ fontWeight: 600, marginBottom: "8px" }}>Failed to load VSCode data</div>
+          <pre
+            style={{
+              whiteSpace: "pre-wrap",
+              fontSize: "12px",
+              fontFamily: "monospace",
+              margin: 0,
+            }}
+          >
+            {formatAdminError(error)}
+          </pre>
+          {error.status && (
+            <details style={{ marginTop: "12px", fontSize: "12px" }}>
+              <summary style={{ cursor: "pointer", fontWeight: 500 }}>
+                Error Details (HTTP {error.status})
+              </summary>
+              <pre
+                style={{
+                  marginTop: "8px",
+                  padding: "12px",
+                  background: "rgba(0,0,0,0.05)",
+                  borderRadius: "4px",
+                  overflow: "auto",
+                }}
+              >
+                {JSON.stringify(error, null, 2)}
+              </pre>
+            </details>
+          )}
+          <button
+            onClick={fetchVsCodeData}
+            style={{
+              marginTop: "12px",
+              padding: "8px 16px",
+              background: "#dc2626",
+              color: "white",
+              border: "none",
+              borderRadius: "4px",
+              cursor: "pointer",
+              fontSize: "13px",
+            }}
+          >
             Retry
           </button>
         </div>

@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { API_BASE_URL } from "../../../config";
+import { getTimelineDebug, triggerTimelineRefresh, formatAdminError } from "../../../api/adminApi";
 import UserSelector from "../UserSelector";
 import StageFlowDiagram from "./StageFlowDiagram";
 import StageDetailsPanel from "./StageDetailsPanel";
 import AIProcessingPanel from "./AIProcessingPanel";
 import GuardrailsPanel from "./GuardrailsPanel";
+import EmailStage0Panel from "./EmailStage0Panel";
+import BucketConsistencyBanner from "./BucketConsistencyBanner";
 import LogViewer from "../shared/LogViewer";
 import MetricCard from "../shared/MetricCard";
 import "./Timeline.css";
@@ -16,7 +18,7 @@ const TimelineDebugDashboard = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedStage, setSelectedStage] = useState(null);
   const [logs, setLogs] = useState([]);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     if (selectedUser) {
@@ -26,18 +28,14 @@ const TimelineDebugDashboard = () => {
 
   const fetchTimelineData = async () => {
     setLoading(true);
-    setError("");
+    setError(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/admin/timeline-debug/${selectedUser}`, {
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Failed to fetch timeline data");
-      const data = await res.json();
+      const data = await getTimelineDebug(selectedUser);
       setTimelineData(data);
       setLogs(data.logs || []);
     } catch (err) {
       console.error("Failed to fetch timeline data:", err);
-      setError("Unable to load timeline data.");
+      setError(err);
       setTimelineData(null);
     } finally {
       setLoading(false);
@@ -47,15 +45,13 @@ const TimelineDebugDashboard = () => {
   const triggerRefresh = async () => {
     if (!selectedUser) return;
     setRefreshing(true);
+    setError(null);
     try {
-      await fetch(`${API_BASE_URL}/api/admin/timeline-debug/${selectedUser}/refresh`, {
-        method: "POST",
-        credentials: "include",
-      });
+      await triggerTimelineRefresh(selectedUser);
       setTimeout(fetchTimelineData, 1500);
     } catch (err) {
       console.error("Failed to trigger refresh:", err);
-      setError("Refresh failed to start.");
+      setError(err);
     } finally {
       setRefreshing(false);
     }
@@ -79,10 +75,116 @@ const TimelineDebugDashboard = () => {
 
       {loading && <div className="loading-state">Loading timeline debug data...</div>}
       {!selectedUser && !loading && <div className="empty-state">Select a user to view timeline debug info</div>}
-      {error && <div className="error-state">{error}</div>}
+      {error && (
+        <div
+          className="error-state"
+          style={{
+            padding: "16px",
+            background: "#fee2e2",
+            border: "1px solid #ef4444",
+            borderRadius: "8px",
+            color: "#991b1b",
+            margin: "16px 0",
+          }}
+        >
+          <div style={{ fontWeight: 600, marginBottom: "8px" }}>Failed to load timeline data</div>
+          <pre
+            style={{
+              whiteSpace: "pre-wrap",
+              fontSize: "12px",
+              fontFamily: "monospace",
+              margin: 0,
+            }}
+          >
+            {formatAdminError(error)}
+          </pre>
+          {error.status && (
+            <details style={{ marginTop: "12px", fontSize: "12px" }}>
+              <summary style={{ cursor: "pointer", fontWeight: 500 }}>
+                Error Details (HTTP {error.status})
+              </summary>
+              <pre
+                style={{
+                  marginTop: "8px",
+                  padding: "12px",
+                  background: "rgba(0,0,0,0.05)",
+                  borderRadius: "4px",
+                  overflow: "auto",
+                }}
+              >
+                {JSON.stringify(error, null, 2)}
+              </pre>
+            </details>
+          )}
+          <button
+            onClick={fetchTimelineData}
+            style={{
+              marginTop: "12px",
+              padding: "8px 16px",
+              background: "#dc2626",
+              color: "white",
+              border: "none",
+              borderRadius: "4px",
+              cursor: "pointer",
+              fontSize: "13px",
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {timelineData && !loading && (
         <>
+          {/* Bucket Consistency Banner */}
+          <BucketConsistencyBanner timelineData={timelineData} />
+
+          {/* Raw Payload Viewer */}
+          <details
+            style={{
+              marginBottom: "16px",
+              padding: "12px",
+              background: "#f9fafb",
+              border: "1px solid #e5e7eb",
+              borderRadius: "6px",
+            }}
+          >
+            <summary
+              style={{
+                cursor: "pointer",
+                fontWeight: 600,
+                fontSize: "14px",
+                color: "#374151",
+                userSelect: "none",
+              }}
+            >
+              🔍 Raw Payload Inspector (for debugging)
+            </summary>
+            <div style={{ marginTop: "12px" }}>
+              <div style={{ fontSize: "12px", color: "#6b7280", marginBottom: "8px" }}>
+                Full backend response (first 5000 chars):
+              </div>
+              <pre
+                style={{
+                  padding: "12px",
+                  background: "#1f2937",
+                  color: "#d1d5db",
+                  borderRadius: "4px",
+                  overflow: "auto",
+                  maxHeight: "400px",
+                  fontSize: "11px",
+                  fontFamily: "monospace",
+                }}
+              >
+                {JSON.stringify(timelineData, null, 2).slice(0, 5000)}
+                {JSON.stringify(timelineData, null, 2).length > 5000 && "\n\n... (truncated)"}
+              </pre>
+            </div>
+          </details>
+
+          {/* Email Stage 0 Panel */}
+          <EmailStage0Panel data={timelineData.email_stage_0} />
+
           <div className="metrics-grid">
             <MetricCard
               title="Total Items"
