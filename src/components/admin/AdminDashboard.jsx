@@ -5,7 +5,7 @@ import VSCodeDebugDashboard from "./vscode/VSCodeDebugDashboard";
 import CollaborationDebugDashboard from "./collaboration/CollaborationDebugDashboard";
 import SystemOverviewDashboard from "./system/SystemOverviewDashboard";
 import OrganizationManagement from "./org/OrganizationManagement";
-import AdminLogsDashboard from "./logs/AdminLogsDashboard.jsx";
+import AdminLogsDashboard from "./logsTab/AdminLogsDashboard";
 import { API_BASE_URL } from "../../config";
 import { adminPing, getAdminLogs } from "../../api/adminApi";
 import "./AdminDashboard.css";
