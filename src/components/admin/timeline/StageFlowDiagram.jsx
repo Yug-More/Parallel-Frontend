@@ -29,7 +29,11 @@ const StageFlowDiagram = ({ stages, onStageClick, selectedStage }) => {
     <div className="stage-flow">
       {stageOrder.map((stageKey, index) => {
         const stageData = stages?.[stageKey];
-        const itemCount = stageData?.total_items ?? stageData?.items_out ?? stageData?.items ?? "?";
+        const itemCount =
+          stageData?.total_items ??
+          stageData?.items_out ??
+          stageData?.items ??
+          (stageData ? 0 : "—");
         const isSelected = selectedStage === stageKey;
 
         return (

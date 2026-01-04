@@ -228,6 +228,23 @@ export async function getAdminLogs(source = "timeline", limit = 200) {
 }
 
 /**
+ * Get admin events (activity graph)
+ * @param {number} days
+ * @param {string[]} users
+ * @param {string[]} types
+ * @returns {Promise<object>}
+ */
+export async function getAdminEvents(days = 7, users = [], types = []) {
+  const params = new URLSearchParams();
+  if (days) params.append("days", days.toString());
+  users.forEach((u) => params.append("users", u));
+  types.forEach((t) => params.append("types", t));
+
+  const url = `${API_BASE_URL}/api/admin/events?${params.toString()}`;
+  return adminFetch(url, { method: "GET" });
+}
+
+/**
  * Get list of all organizations (admin only)
  * @returns {Promise<Array>} - Array of organization objects
  */

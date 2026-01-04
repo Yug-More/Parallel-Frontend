@@ -7,7 +7,7 @@ import SystemOverviewDashboard from "./system/SystemOverviewDashboard";
 import OrganizationManagement from "./org/OrganizationManagement";
 import AdminLogsDashboard from "./logs/AdminLogsDashboard";
 import { API_BASE_URL } from "../../config";
-import { adminPing } from "../../api/adminApi";
+import { adminPing, getAdminLogs } from "../../api/adminApi";
 import "./AdminDashboard.css";
 
 const AdminDashboard = () => {
@@ -17,6 +17,7 @@ const AdminDashboard = () => {
   const [me, setMe] = useState(null);
   const [loadingMe, setLoadingMe] = useState(true);
   const [status, setStatus] = useState("");
+  const [logsAvailable, setLogsAvailable] = useState(true);
 
   // Connectivity test state
   const [pingStatus, setPingStatus] = useState(null);
@@ -48,6 +49,21 @@ const AdminDashboard = () => {
       }
     };
     loadMe();
+  }, []);
+
+  // Check if logs endpoint exists (non-blocking)
+  useEffect(() => {
+    const checkLogs = async () => {
+      try {
+        await getAdminLogs("timeline", 1);
+        setLogsAvailable(true);
+      } catch (err) {
+        if (err?.status === 404) {
+          setLogsAvailable(false);
+        }
+      }
+    };
+    checkLogs();
   }, []);
 
   const isAdmin = me?.is_platform_admin === true;
@@ -170,6 +186,9 @@ const AdminDashboard = () => {
             onClick={() => navigate(tab.path)}
           >
             {tab.label}
+            {tab.id === "logs" && !logsAvailable && (
+              <span className="tab-badge muted">Not available</span>
+            )}
           </button>
         ))}
       </div>

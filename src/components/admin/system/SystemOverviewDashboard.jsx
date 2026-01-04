@@ -5,7 +5,10 @@ import {
   formatAdminError,
   getAdminSettings,
   updateAdminSettings,
+  getAdminEvents,
 } from "../../../api/adminApi";
+import { ReactFlow, Background, MiniMap, Controls } from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
 import "./System.css";
 
 const SystemOverviewDashboard = () => {
@@ -19,6 +22,13 @@ const SystemOverviewDashboard = () => {
   const [settingsAvailable, setSettingsAvailable] = useState(true);
   const [settingsMessage, setSettingsMessage] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
+  const [events, setEvents] = useState([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [eventsError, setEventsError] = useState(null);
+  const [eventsDays, setEventsDays] = useState(7);
+  const [eventsUsers, setEventsUsers] = useState("");
+  const [eventsTypes, setEventsTypes] = useState("");
+  const [selectedEvent, setSelectedEvent] = useState(null);
 
   useEffect(() => {
     fetchSystemData();
@@ -28,6 +38,11 @@ const SystemOverviewDashboard = () => {
   useEffect(() => {
     fetchSettings();
   }, []);
+
+  useEffect(() => {
+    fetchEvents();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventsDays, eventsUsers, eventsTypes]);
 
   const fetchSystemData = async () => {
     setLoading(true);
@@ -41,6 +56,33 @@ const SystemOverviewDashboard = () => {
       setSystemData(null);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchEvents = async () => {
+    setEventsLoading(true);
+    setEventsError(null);
+    setSelectedEvent(null);
+    try {
+      const users = eventsUsers
+        ? eventsUsers
+            .split(",")
+            .map((u) => u.trim())
+            .filter(Boolean)
+        : [];
+      const types = eventsTypes
+        ? eventsTypes
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : [];
+      const data = await getAdminEvents(eventsDays, users, types);
+      setEvents(data?.events || []);
+    } catch (err) {
+      setEventsError(err);
+      setEvents([]);
+    } finally {
+      setEventsLoading(false);
     }
   };
 
@@ -60,6 +102,54 @@ const SystemOverviewDashboard = () => {
     } finally {
       setSettingsLoading(false);
     }
+  };
+
+  const buildNodes = (evts) => {
+    const users = Array.from(
+      new Set(
+        evts.flatMap((e) => [e.user, e.target_user]).filter(Boolean)
+      )
+    );
+    const userIndex = Object.fromEntries(users.map((u, idx) => [u, idx]));
+    const sorted = [...evts].sort(
+      (a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0)
+    );
+    return sorted.map((ev, idx) => {
+      const lane = userIndex[ev.user] ?? 0;
+      return {
+        id: ev.id || `ev-${idx}`,
+        position: { x: lane * 220, y: idx * 80 },
+        data: { label: `${ev.type || "event"}\n${ev.user || ""}` },
+        style: {
+          padding: 8,
+          borderRadius: 6,
+          border: "1px solid #e5e7eb",
+          background: "#f9fafb",
+          fontSize: 12,
+          whiteSpace: "pre-wrap",
+        },
+      };
+    });
+  };
+
+  const buildEdges = (evts) => {
+    const edgesList = [];
+    evts.forEach((ev, idx) => {
+      if (ev.type === "notification" && ev.user && ev.target_user) {
+        edgesList.push({
+          id: `edge-${idx}`,
+          source: ev.id || `ev-${idx}`,
+          target: ev.target_user ? `user-${ev.target_user}` : `sink-${idx}`,
+          animated: true,
+        });
+      }
+    });
+    return edgesList;
+  };
+
+  const handleNodeClick = (node) => {
+    const ev = events.find((e, idx) => (e.id || `ev-${idx}`) === node.id);
+    setSelectedEvent(ev || null);
   };
 
   const toggleVerboseLogging = async () => {
@@ -144,6 +234,71 @@ const SystemOverviewDashboard = () => {
             <div style={{ marginTop: 4 }}>{formatAdminError(settingsError)}</div>
             {settingsError.body && (
               <pre className="error-body">{JSON.stringify(settingsError.body, null, 2)}</pre>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="section">
+        <h2>Activity Graph (Beta)</h2>
+        <div className="debug-controls">
+          <div className="days-selector">
+            <label>Days:</label>
+            <select value={eventsDays} onChange={(e) => setEventsDays(parseInt(e.target.value, 10))} className="days-select">
+              <option value={1}>1</option>
+              <option value={7}>7</option>
+              <option value={14}>14</option>
+              <option value={30}>30</option>
+            </select>
+          </div>
+          <input
+            className="user-selector"
+            placeholder="Filter users (comma-separated)"
+            value={eventsUsers}
+            onChange={(e) => setEventsUsers(e.target.value)}
+            style={{ maxWidth: 260 }}
+          />
+          <input
+            className="user-selector"
+            placeholder="Filter types (comma-separated)"
+            value={eventsTypes}
+            onChange={(e) => setEventsTypes(e.target.value)}
+            style={{ maxWidth: 220 }}
+          />
+          <button className="refresh-btn" onClick={fetchEvents} disabled={eventsLoading}>
+            {eventsLoading ? "Loading..." : "Refresh"}
+          </button>
+        </div>
+
+        {eventsError && (
+          <div className="error-state">
+            <div style={{ fontWeight: 600 }}>Failed to load events</div>
+            <div className="error-meta">Status: {eventsError.status || "unknown"}</div>
+            <div>{eventsError.message || "Unknown error"}</div>
+            {eventsError.body && <pre className="error-body">{JSON.stringify(eventsError.body, null, 2)}</pre>}
+          </div>
+        )}
+
+        {eventsLoading && !events.length && <div className="loading-state">Loading activity graph...</div>}
+        {!eventsLoading && !eventsError && events.length === 0 && <div className="empty-state">No events found.</div>}
+
+        {!eventsLoading && events.length > 0 && (
+          <div className="activity-graph-shell">
+            <div style={{ height: Math.max(events.length * 80 + 200, 400), border: "1px solid #e5e7eb", borderRadius: 8 }}>
+              <ReactFlow nodes={buildNodes(events)} edges={buildEdges(events)} fitView onNodeClick={(_, node) => handleNodeClick(node)}>
+                <Background />
+                <MiniMap />
+                <Controls />
+              </ReactFlow>
+            </div>
+            {selectedEvent && (
+              <div className="info-box" style={{ marginTop: 12 }}>
+                <h3>Event Details</h3>
+                <pre className="error-body">{JSON.stringify(selectedEvent, null, 2)}</pre>
+                <button className="refresh-btn" onClick={() => setSelectedEvent(null)} style={{ marginTop: 8 }}>
+                  Close
+                </button>
+              </div>
             )}
           </div>
         )}

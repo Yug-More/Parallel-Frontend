@@ -19,6 +19,8 @@ const TimelineDebugDashboard = () => {
   const [selectedStage, setSelectedStage] = useState(null);
   const [logs, setLogs] = useState([]);
   const [error, setError] = useState(null);
+  const [polling, setPolling] = useState(false);
+  const [pollAttempts, setPollAttempts] = useState(0);
 
   useEffect(() => {
     if (selectedUser) {
@@ -46,15 +48,39 @@ const TimelineDebugDashboard = () => {
     if (!selectedUser) return;
     setRefreshing(true);
     setError(null);
+    setPolling(true);
+    setPollAttempts(0);
     try {
       await triggerTimelineRefresh(selectedUser);
-      setTimeout(fetchTimelineData, 1500);
+      pollForUpdates();
     } catch (err) {
       console.error("Failed to trigger refresh:", err);
       setError(err);
     } finally {
       setRefreshing(false);
     }
+  };
+
+  const pollForUpdates = async () => {
+    let attempts = 0;
+    const startRefresh = timelineData?.last_refresh;
+    while (attempts < 15) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      attempts += 1;
+      setPollAttempts(attempts);
+      try {
+        const data = await getTimelineDebug(selectedUser);
+        setTimelineData(data);
+        setLogs(data.logs || []);
+        const hasStages = data?.stages && Object.keys(data.stages).length > 0;
+        if (hasStages || data?.last_refresh !== startRefresh) {
+          break;
+        }
+      } catch (err) {
+        console.error("Polling failed:", err);
+      }
+    }
+    setPolling(false);
   };
 
   return (
@@ -216,7 +242,13 @@ const TimelineDebugDashboard = () => {
 
           <div className="section">
             <h2>Pipeline Flow</h2>
+            {!timelineData.stages || Object.keys(timelineData.stages || {}).length === 0 ? (
+              <div className="error-state" style={{ textAlign: "left" }}>
+                Backend did not return stages[]. Waiting for refresh / backend update.
+              </div>
+            ) : null}
             <StageFlowDiagram stages={timelineData.stages} onStageClick={setSelectedStage} selectedStage={selectedStage} />
+            {polling && <div className="loading-state">Waiting for refresh... ({pollAttempts}s)</div>}
           </div>
 
           <div className="details-grid">
