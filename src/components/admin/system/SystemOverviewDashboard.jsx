@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from "react";
 import MetricCard from "../shared/MetricCard";
-import { getSystemOverview, formatAdminError } from "../../../api/adminApi";
+import {
+  getSystemOverview,
+  formatAdminError,
+  getAdminSettings,
+  updateAdminSettings,
+} from "../../../api/adminApi";
 import "./System.css";
 
 const SystemOverviewDashboard = () => {
@@ -8,11 +13,21 @@ const SystemOverviewDashboard = () => {
   const [systemData, setSystemData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [settings, setSettings] = useState(null);
+  const [settingsError, setSettingsError] = useState(null);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsAvailable, setSettingsAvailable] = useState(true);
+  const [settingsMessage, setSettingsMessage] = useState("");
+  const [savingSettings, setSavingSettings] = useState(false);
 
   useEffect(() => {
     fetchSystemData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [days]);
+
+  useEffect(() => {
+    fetchSettings();
+  }, []);
 
   const fetchSystemData = async () => {
     setLoading(true);
@@ -26,6 +41,42 @@ const SystemOverviewDashboard = () => {
       setSystemData(null);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchSettings = async () => {
+    setSettingsLoading(true);
+    setSettingsError(null);
+    setSettingsMessage("");
+    try {
+      const data = await getAdminSettings();
+      setSettings(data || {});
+      setSettingsAvailable(true);
+    } catch (err) {
+      setSettingsError(err);
+      if (err.status === 404) {
+        setSettingsAvailable(false);
+      }
+    } finally {
+      setSettingsLoading(false);
+    }
+  };
+
+  const toggleVerboseLogging = async () => {
+    if (!settingsAvailable) return;
+    const nextValue = !settings?.timeline_verbose_logging;
+    setSavingSettings(true);
+    setSettingsMessage("");
+    setSettingsError(null);
+    try {
+      const payload = { ...(settings || {}), timeline_verbose_logging: nextValue };
+      const updated = await updateAdminSettings(payload);
+      setSettings(updated);
+      setSettingsMessage("Saved");
+    } catch (err) {
+      setSettingsError(err);
+    } finally {
+      setSavingSettings(false);
     }
   };
 
@@ -48,6 +99,54 @@ const SystemOverviewDashboard = () => {
         <button onClick={fetchSystemData} className="refresh-btn">
           🔄 Refresh
         </button>
+      </div>
+
+      <div className="settings-card">
+        <div className="settings-card-header">
+          <h3>Admin Settings</h3>
+          {settingsMessage && <span className="settings-success">{settingsMessage}</span>}
+        </div>
+
+        {settingsLoading && <div className="loading-state">Loading settings...</div>}
+
+        {!settingsLoading && !settingsAvailable && (
+          <div className="text-gray-500">Not available (endpoint missing)</div>
+        )}
+
+        {!settingsLoading && settingsAvailable && (
+          <div className="toggle-row">
+            <div>
+              <div className="toggle-label-text">Timeline verbose logging</div>
+              <div className="toggle-subtext">Enable detailed timeline processing logs</div>
+            </div>
+            <label className="toggle-switch">
+              <input
+                type="checkbox"
+                checked={!!settings?.timeline_verbose_logging}
+                onChange={toggleVerboseLogging}
+                disabled={savingSettings}
+              />
+              <span className="toggle-slider" />
+              <span className="toggle-switch-label">
+                {settings?.timeline_verbose_logging ? "On" : "Off"}
+              </span>
+            </label>
+          </div>
+        )}
+
+        {settingsError && (
+          <div className="error-state" style={{ marginTop: 12 }}>
+            <div style={{ fontWeight: 600 }}>Failed to load/save settings</div>
+            <div className="error-meta">
+              Status: {settingsError.status || "unknown"}{" "}
+              {settingsError.status === 500 ? "(Backend error - check Admin Logs tab)" : ""}
+            </div>
+            <div style={{ marginTop: 4 }}>{formatAdminError(settingsError)}</div>
+            {settingsError.body && (
+              <pre className="error-body">{JSON.stringify(settingsError.body, null, 2)}</pre>
+            )}
+          </div>
+        )}
       </div>
 
       {loading && <div className="loading-state">Loading system metrics...</div>}

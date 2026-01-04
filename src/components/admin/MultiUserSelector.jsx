@@ -11,13 +11,11 @@ const MultiUserSelector = ({ selected, onChange, max = 4, placeholder = "Select 
   }, []);
 
   const fetchUsers = async () => {
-    console.log('👥 [ADMIN/MultiUserSelector] Fetching users...');
     setLoading(true);
     setError(null);
 
     try {
       const data = await getAdminUsers();
-      console.log('👥 [ADMIN/MultiUserSelector] Fetched users:', data.users?.length || 0, 'users');
       setUsers(data.users || []);
     } catch (err) {
       console.error('❌ [ADMIN/MultiUserSelector] Failed to fetch users:', err);
@@ -43,6 +41,7 @@ const MultiUserSelector = ({ selected, onChange, max = 4, placeholder = "Select 
   };
 
   if (error) {
+    const bodyText = error?.body ? JSON.stringify(error.body, null, 2) : null;
     return (
       <div className="multi-user-selector-error" style={{
         padding: '10px 14px',
@@ -53,7 +52,28 @@ const MultiUserSelector = ({ selected, onChange, max = 4, placeholder = "Select 
         fontSize: '13px'
       }}>
         <div style={{ fontWeight: 600 }}>Failed to load users</div>
-        <div style={{ marginTop: '4px', fontSize: '12px' }}>{formatAdminError(error)}</div>
+        <div style={{ fontSize: '12px', marginTop: '4px' }}>
+          Status: {error?.status || 'unknown'} {error?.status === 500 ? '(Backend error - check Admin Logs tab)' : ''}
+        </div>
+        <div style={{ fontSize: '12px', marginTop: '4px' }}>
+          Message: {error?.message || 'Unknown error'}
+        </div>
+        <div style={{ marginTop: '4px', fontSize: '12px' }}>
+          {formatAdminError(error)}
+        </div>
+        {error?.status && (
+          <div style={{ fontSize: '12px', marginTop: '4px' }}>
+            Status: {error.status} {error.status === 500 ? '(Backend error - check Admin Logs tab)' : ''}
+          </div>
+        )}
+        {bodyText && (
+          <pre className="error-body" style={{ marginTop: 6 }}>
+            {bodyText}
+          </pre>
+        )}
+        <button onClick={fetchUsers} className="retry-btn" style={{ marginTop: 8 }}>
+          Retry
+        </button>
       </div>
     );
   }

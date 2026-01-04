@@ -7,36 +7,45 @@ const UserSelector = ({ value, onChange, placeholder = "Select user..." }) => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const data = await getAdminUsers();
-        setUsers(data.users || []);
-        setError(null);
-      } catch (err) {
-        console.error("Failed to fetch users:", err);
-        setError(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchUsers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const fetchUsers = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getAdminUsers();
+      setUsers(data.users || []);
+    } catch (err) {
+      console.error("Failed to fetch users:", err);
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (error) {
+    const bodyText = error?.body ? JSON.stringify(error.body, null, 2) : null;
     return (
-      <div
-        style={{
-          padding: "10px 14px",
-          background: "#fee2e2",
-          border: "1px solid #ef4444",
-          borderRadius: "6px",
-          color: "#991b1b",
-          fontSize: "13px",
-        }}
-      >
-        <div style={{ fontWeight: 600 }}>Failed to load users</div>
-        <div style={{ marginTop: "4px", fontSize: "12px" }}>{formatAdminError(error)}</div>
+      <div className="user-selector-error">
+        <div style={{ fontWeight: 600, marginBottom: 4 }}>Failed to load users</div>
+        <div className="error-meta">
+          {error.status ? `Status: ${error.status}` : "Status: unknown"}{" "}
+          {error.status === 500 ? "(Backend error - check Admin Logs tab)" : ""}
+        </div>
+        <div style={{ marginTop: 4, fontSize: 12 }}>
+          Message: {error.message || "Unknown error"}
+        </div>
+        <div style={{ marginTop: 4, fontSize: 12 }}>{formatAdminError(error)}</div>
+        {bodyText && (
+          <pre className="error-body" style={{ marginTop: 8 }}>
+            {bodyText}
+          </pre>
+        )}
+        <button onClick={fetchUsers} className="retry-btn">
+          Retry
+        </button>
       </div>
     );
   }

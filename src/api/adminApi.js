@@ -191,6 +191,43 @@ export async function getSystemOverview(days = 7) {
 }
 
 /**
+ * Get admin settings
+ * @returns {Promise<object>} - Settings object
+ */
+export async function getAdminSettings() {
+  const url = `${API_BASE_URL}/api/admin/settings`;
+  return adminFetch(url, { method: "GET" });
+}
+
+/**
+ * Update admin settings
+ * @param {object} settings - Settings payload
+ * @returns {Promise<object>} - Updated settings
+ */
+export async function updateAdminSettings(settings = {}) {
+  const url = `${API_BASE_URL}/api/admin/settings`;
+  return adminFetch(url, {
+    method: "POST",
+    body: JSON.stringify(settings),
+  });
+}
+
+/**
+ * Get admin logs
+ * @param {string} source - Log source (timeline|admin|auth|etc)
+ * @param {number} limit - Max log entries to fetch
+ * @returns {Promise<object>} - Logs payload
+ */
+export async function getAdminLogs(source = "timeline", limit = 200) {
+  const params = new URLSearchParams();
+  if (source) params.append("source", source);
+  if (limit) params.append("limit", limit.toString());
+
+  const url = `${API_BASE_URL}/api/admin/logs?${params.toString()}`;
+  return adminFetch(url, { method: "GET" });
+}
+
+/**
  * Get list of all organizations (admin only)
  * @returns {Promise<Array>} - Array of organization objects
  */
