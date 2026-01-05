@@ -52,31 +52,66 @@ export default function OrgIntelligenceGraph() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Component lifecycle logging
+  useEffect(() => {
+    console.log('[OrgGraph] 🚀 Component mounted');
+    return () => console.log('[OrgGraph] 💀 Component unmounted');
+  }, []);
+
+  // State change logging
+  useEffect(() => {
+    console.log('[OrgGraph] 📊 State update:', {
+      loading,
+      error,
+      hasGraphData: !!graphData,
+      workspaceId,
+      roomCount: graphData?.rooms?.length || 0
+    });
+  }, [loading, error, graphData, workspaceId]);
+
   // Fetch user's workspace list and select first available
   useEffect(() => {
     let cancelled = false;
     const loadWorkspace = async () => {
       try {
+        console.log('[OrgGraph] 🔍 Fetching user workspaces from:', `${API_BASE_URL}/api/v1/workspaces`);
+        const startTime = Date.now();
+
         const res = await fetch(`${API_BASE_URL}/api/v1/workspaces`, {
           credentials: "include",
         });
+
+        const elapsed = Date.now() - startTime;
+        console.log(`[OrgGraph] ⏱️ Workspaces response in ${elapsed}ms with status:`, res.status);
+
         if (!res.ok) {
           const text = await res.text().catch(() => "");
+          console.error('[OrgGraph] ❌ Workspaces fetch failed:', res.status, text);
           throw new Error(`Workspace fetch failed (${res.status}): ${text}`);
         }
         const workspaces = await res.json();
+        console.log('[OrgGraph] 📦 Received workspaces:', workspaces);
+        console.log('[OrgGraph] Workspace count:', Array.isArray(workspaces) ? workspaces.length : 'not an array');
+
         if (!cancelled) {
           if (Array.isArray(workspaces) && workspaces.length > 0) {
+            console.log('[OrgGraph] ✅ Using first workspace:', workspaces[0]);
             setWorkspaceId(workspaces[0].id);
-            console.log("[OrgGraph] Using workspace:", workspaces[0]);
           } else {
+            console.warn('[OrgGraph] ⚠️ No workspaces available in response');
             setError("No workspaces available");
+            setLoading(false);
           }
         }
       } catch (err) {
         if (!cancelled) {
-          console.error("[OrgGraph] Failed to fetch workspace:", err);
+          console.error("[OrgGraph] 💥 Failed to fetch workspace:", err);
+          console.error("[OrgGraph] Error details:", {
+            message: err.message,
+            stack: err.stack
+          });
           setError(err.message || "Failed to load workspace");
+          setLoading(false);
         }
       }
     };
@@ -88,31 +123,67 @@ export default function OrgIntelligenceGraph() {
 
   // Fetch organization graph data
   const fetchOrgData = useCallback(async () => {
+    console.log('[OrgGraph] 🎯 fetchOrgData called');
+    console.log('[OrgGraph] Current workspaceId:', workspaceId);
+
     if (!workspaceId) {
-      console.log("[OrgGraph] Waiting for workspace ID...");
+      console.log("[OrgGraph] ⏸️ No workspace ID yet, waiting...");
       return;
     }
     try {
       setLoading(true);
       setError(null);
+      console.log('[OrgGraph] 📡 Calling getOrgGraphData with workspace:', workspaceId);
+      const startTime = Date.now();
+
       const data = await getOrgGraphData(workspaceId);
-      
-      console.log('[OrgGraph] Received data:', data);
+
+      const elapsed = Date.now() - startTime;
+      console.log(`[OrgGraph] ⏱️ getOrgGraphData completed in ${elapsed}ms`);
+      console.log('[OrgGraph] 📊 Received org graph data:', {
+        rooms: data?.rooms?.length || 0,
+        edges: data?.edges?.length || 0,
+        members: Object.keys(data?.members || {}).length,
+        rawData: data
+      });
+
       setGraphData(data);
       setLoading(false);
+      console.log('[OrgGraph] ✅ Org graph loaded successfully');
     } catch (err) {
-      console.error("[OrgGraph] Failed to fetch org data:", err);
+      console.error("[OrgGraph] 💥 Failed to fetch org data:", err);
+      console.error("[OrgGraph] Error details:", {
+        message: err.message,
+        stack: err.stack
+      });
       setError(err.message);
       setLoading(false);
     }
-  }, []);
+  }, [workspaceId]);
 
   // Fetch when workspace available and auto-refresh (reduced frequency)
   useEffect(() => {
-    if (!workspaceId) return;
+    console.log('[OrgGraph] 🔄 fetchOrgData effect triggered');
+    console.log('[OrgGraph] workspaceId state:', workspaceId);
+
+    if (!workspaceId) {
+      console.log('[OrgGraph] Skipping fetchOrgData (no workspace ID)');
+      return;
+    }
+
+    console.log('[OrgGraph] Calling fetchOrgData...');
     fetchOrgData();
-    const interval = setInterval(fetchOrgData, 60000);
-    return () => clearInterval(interval);
+
+    console.log('[OrgGraph] Setting up 60s refresh interval');
+    const interval = setInterval(() => {
+      console.log('[OrgGraph] 🔁 Auto-refresh triggered');
+      fetchOrgData();
+    }, 60000);
+
+    return () => {
+      console.log('[OrgGraph] Clearing refresh interval');
+      clearInterval(interval);
+    };
   }, [fetchOrgData, workspaceId]);
 
   // Process rooms with position calculation

@@ -379,14 +379,40 @@ export async function getRoomDetails(roomId) {
 
 // Org graph data
 export async function getOrgGraphData(workspaceId = 1) {
-  const res = await fetch(`${API_BASE_URL}/api/v1/workspaces/${workspaceId}/org-graph`, {
+  console.log('[API] getOrgGraphData called with workspaceId:', workspaceId);
+  const url = `${API_BASE_URL}/api/v1/workspaces/${workspaceId}/org-graph`;
+  console.log('[API] Full URL:', url);
+
+  const startTime = Date.now();
+  const res = await fetch(url, {
     credentials: "include",
   });
+
+  const elapsed = Date.now() - startTime;
+  console.log(`[API] getOrgGraphData response in ${elapsed}ms with status:`, res.status);
+
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
+    console.error('[API] getOrgGraphData failed:', {
+      status: res.status,
+      statusText: res.statusText,
+      errorBody: errText,
+      url
+    });
     throw new Error(`Failed to fetch org graph (${res.status}): ${errText}`);
   }
-  return res.json();
+
+  const data = await res.json();
+  console.log('[API] getOrgGraphData success, data structure:', {
+    hasRooms: !!data?.rooms,
+    roomCount: data?.rooms?.length || 0,
+    hasEdges: !!data?.edges,
+    edgeCount: data?.edges?.length || 0,
+    hasMembers: !!data?.members,
+    memberCount: Object.keys(data?.members || {}).length,
+    fullData: data
+  });
+  return data;
 }
 
 // ---- Timeline ----
