@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, useEffect, useCallback } from "react";
 import { ReactFlow, Background, Controls, MiniMap, MarkerType } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "./OrgIntelligenceGraph.css";
+import { API_BASE_URL } from "../../config";
 import { getOrgGraphData } from "../../lib/tasksApi";
 
 const STATUS_ORDER = ["all", "healthy", "strained", "critical"];
@@ -44,20 +45,57 @@ export default function OrgIntelligenceGraph() {
   const [hoverPos, setHoverPos] = useState({ x: 0, y: 0 });
   const [rfInstance, setRfInstance] = useState(null);
   const canvasRef = useRef(null);
+  const [workspaceId, setWorkspaceId] = useState(null);
 
   // API data state
   const [graphData, setGraphData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Fetch user's workspace list and select first available
+  useEffect(() => {
+    let cancelled = false;
+    const loadWorkspace = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/v1/workspaces`, {
+          credentials: "include",
+        });
+        if (!res.ok) {
+          const text = await res.text().catch(() => "");
+          throw new Error(`Workspace fetch failed (${res.status}): ${text}`);
+        }
+        const workspaces = await res.json();
+        if (!cancelled) {
+          if (Array.isArray(workspaces) && workspaces.length > 0) {
+            setWorkspaceId(workspaces[0].id);
+            console.log("[OrgGraph] Using workspace:", workspaces[0]);
+          } else {
+            setError("No workspaces available");
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error("[OrgGraph] Failed to fetch workspace:", err);
+          setError(err.message || "Failed to load workspace");
+        }
+      }
+    };
+    loadWorkspace();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Fetch organization graph data
   const fetchOrgData = useCallback(async () => {
+    if (!workspaceId) {
+      console.log("[OrgGraph] Waiting for workspace ID...");
+      return;
+    }
     try {
       setLoading(true);
       setError(null);
-      
-      // Hardcoded workspace ID for now - TODO: get from props/context
-      const data = await getOrgGraphData(1);
+      const data = await getOrgGraphData(workspaceId);
       
       console.log('[OrgGraph] Received data:', data);
       setGraphData(data);
@@ -69,12 +107,13 @@ export default function OrgIntelligenceGraph() {
     }
   }, []);
 
-  // Fetch on mount and auto-refresh every 30s
+  // Fetch when workspace available and auto-refresh (reduced frequency)
   useEffect(() => {
+    if (!workspaceId) return;
     fetchOrgData();
-    const interval = setInterval(fetchOrgData, 30000);
+    const interval = setInterval(fetchOrgData, 60000);
     return () => clearInterval(interval);
-  }, [fetchOrgData]);
+  }, [fetchOrgData, workspaceId]);
 
   // Process rooms with position calculation
   const processedRooms = useMemo(() => {

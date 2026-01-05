@@ -6,7 +6,7 @@ import { logger } from "../utils/logger";
 const DEV_SKIP_AUTH_ERRORS = true;
 
 // Always use backend (manager features)
-async function j(path, opts = {}, timeout = 5000) {
+async function j(path, opts = {}, timeout = 30000) {
   const url = `${API_BASE_URL}/api${path}`;
   logger.debug(`[API] ${opts.method || "GET"} ${url}`);
 
@@ -116,8 +116,8 @@ function normalizeChat(raw) {
 // ---- Team ----
 export async function fetchTeam() {
   try {
-    const data = await j(`/team`);
-    return data?.members || [];
+    const data = await j(`/v1/users`);
+    return data || [];
   } catch {
     // Mock so UI runs immediately
     return [
@@ -204,7 +204,7 @@ export async function pushTaskNotification({ assignee_id, task }) {
 // ---- Rooms ----
 export async function listRooms() {
   try {
-    const data = await j(`/rooms`);
+    const data = await j(`/v1/rooms`);
     return data || [];
   } catch (err) {
     console.error("Failed to list rooms:", err);
@@ -574,7 +574,7 @@ export async function listOrganizations() {
 // ---- Integrations ----
 export async function getIntegrationsStatus() {
   try {
-    return await j(`/integrations/status`);
+    return await j(`/v1/integrations/status`);
   } catch (err) {
     console.error("Failed to load integrations status:", err);
     throw err;

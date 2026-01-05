@@ -7,12 +7,6 @@ import { getIntegrationsStatus, getTimeline } from "../lib/tasksApi";
 import Timeline from "../components/brief/Timeline";
 import DebugContextModal from "../components/brief/DebugContextModal";
 import CompletedSidebar from "../components/brief/CompletedSidebar";
-import OutboundBrief from "../components/brief/OutboundBrief";
-
-const tabs = [
-  { id: "personal", label: "Personal" },
-  { id: "outbound", label: "Outbound" },
-];
 
 const formatRemaining = (totalSeconds) => {
   const safeSeconds = Math.max(0, Math.floor(totalSeconds));
@@ -83,7 +77,6 @@ export default function DailyBrief({
   const [error, setError] = useState("");
   const [loadingBrief, setLoadingBrief] = useState(false);
   const [loadingStatus, setLoadingStatus] = useState(false);
-  const [activeTab, setActiveTab] = useState("personal");
   const [showDebug, setShowDebug] = useState(false);
   const [debugContext] = useState(null);
   const [syncing, setSyncing] = useState(false);
@@ -746,33 +739,12 @@ export default function DailyBrief({
 
         {activeBrief && (
           <>
-            <div className="brief-tabs" style={{ marginTop: 12 }}>
-              {tabs.map((t) => (
-                <button
-                  key={t.id}
-                  className={`brief-tab ${activeTab === t.id ? "active" : ""}`}
-                  onClick={() => setActiveTab(t.id)}
-                >
-                  <span className="brief-tab-label">{t.label}</span>
-                </button>
-              ))}
-              <span
-                className="brief-tab-indicator"
-                style={{
-                  transform: `translateX(${tabs.findIndex((x) => x.id === activeTab) * 100}%)`,
-                  width: `${100 / tabs.length}%`,
-                }}
-              />
-            </div>
-
             <div style={{ marginTop: 12 }}>
-              {activeTab === "personal" && (
-                <>
-                  {onboardingStatus &&
-                    !onboardingStatus.onboarding_complete &&
-                    (!onboardingStatus.gmail_connected || !onboardingStatus.calendar_connected) && (
-                      <div className="empty-state-banner">
-                        <div>
+                {onboardingStatus &&
+                  !onboardingStatus.onboarding_complete &&
+                  (!onboardingStatus.gmail_connected || !onboardingStatus.calendar_connected) && (
+                    <div className="empty-state-banner">
+                      <div>
                           <h3>Connect your tools to get started</h3>
                           <p>
                             Parallel needs access to your Gmail and Calendar to create intelligent
@@ -947,11 +919,6 @@ export default function DailyBrief({
                       />
                     </div>
                   </div>
-                </>
-              )}
-              {activeTab === "outbound" && (
-                <OutboundBrief data={activeBrief.outbound} />
-              )}
             </div>
           </>
         )}
