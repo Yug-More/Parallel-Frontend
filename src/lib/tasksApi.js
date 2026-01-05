@@ -118,8 +118,17 @@ function normalizeChat(raw) {
 export async function fetchTeam() {
   try {
     const data = await j(`/v1/users`);
-    return data || [];
-  } catch {
+    // Handle both array response and object with users property
+    if (Array.isArray(data)) {
+      return data;
+    }
+    if (data && Array.isArray(data.users)) {
+      return data.users;
+    }
+    console.warn("[fetchTeam] Unexpected response format:", data);
+    return [];
+  } catch (err) {
+    console.error("[fetchTeam] Failed:", err);
     // Mock so UI runs immediately
     return [
       { id: "u1", name: "You", roles: ["Coordinator"], status: "active" },
@@ -206,9 +215,20 @@ export async function pushTaskNotification({ assignee_id, task }) {
 export async function listRooms() {
   try {
     const data = await j(`/v1/rooms`);
-    return data || [];
+    // Handle both array response and object with rooms/workspaces property
+    if (Array.isArray(data)) {
+      return data;
+    }
+    if (data && Array.isArray(data.rooms)) {
+      return data.rooms;
+    }
+    if (data && Array.isArray(data.workspaces)) {
+      return data.workspaces;
+    }
+    console.warn("[listRooms] Unexpected response format:", data);
+    return [];
   } catch (err) {
-    console.error("Failed to list rooms:", err);
+    console.error("[listRooms] Failed:", err);
     return [];
   }
 }
