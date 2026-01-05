@@ -1,12 +1,7 @@
 import React, { useEffect, useState } from "react";
 import MetricCard from "../shared/MetricCard";
-import {
-  getSystemOverview,
-  formatAdminError,
-  getAdminSettings,
-  updateAdminSettings,
-  getAdminEvents,
-} from "../../../api/adminApi";
+import { getSystemOverview, formatAdminError, getAdminEvents } from "../../../api/adminApi";
+import MultiUserSelector from "../MultiUserSelector";
 import { ReactFlow, Background, MiniMap, Controls } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "./System.css";
@@ -16,17 +11,11 @@ const SystemOverviewDashboard = () => {
   const [systemData, setSystemData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [settings, setSettings] = useState(null);
-  const [settingsError, setSettingsError] = useState(null);
-  const [settingsLoading, setSettingsLoading] = useState(false);
-  const [settingsAvailable, setSettingsAvailable] = useState(true);
-  const [settingsMessage, setSettingsMessage] = useState("");
-  const [savingSettings, setSavingSettings] = useState(false);
   const [events, setEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [eventsError, setEventsError] = useState(null);
   const [eventsDays, setEventsDays] = useState(7);
-  const [eventsUsers, setEventsUsers] = useState("");
+  const [eventsUsers, setEventsUsers] = useState([]);
   const [eventsTypes, setEventsTypes] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
 
@@ -34,10 +23,6 @@ const SystemOverviewDashboard = () => {
     fetchSystemData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [days]);
-
-  useEffect(() => {
-    fetchSettings();
-  }, []);
 
   useEffect(() => {
     fetchEvents();
@@ -64,12 +49,7 @@ const SystemOverviewDashboard = () => {
     setEventsError(null);
     setSelectedEvent(null);
     try {
-      const users = eventsUsers
-        ? eventsUsers
-            .split(",")
-            .map((u) => u.trim())
-            .filter(Boolean)
-        : [];
+      const users = Array.isArray(eventsUsers) ? eventsUsers : [];
       const types = eventsTypes
         ? eventsTypes
             .split(",")
@@ -83,24 +63,6 @@ const SystemOverviewDashboard = () => {
       setEvents([]);
     } finally {
       setEventsLoading(false);
-    }
-  };
-
-  const fetchSettings = async () => {
-    setSettingsLoading(true);
-    setSettingsError(null);
-    setSettingsMessage("");
-    try {
-      const data = await getAdminSettings();
-      setSettings(data || {});
-      setSettingsAvailable(true);
-    } catch (err) {
-      setSettingsError(err);
-      if (err.status === 404) {
-        setSettingsAvailable(false);
-      }
-    } finally {
-      setSettingsLoading(false);
     }
   };
 
@@ -134,40 +96,13 @@ const SystemOverviewDashboard = () => {
 
   const buildEdges = (evts) => {
     const edgesList = [];
-    evts.forEach((ev, idx) => {
-      if (ev.type === "notification" && ev.user && ev.target_user) {
-        edgesList.push({
-          id: `edge-${idx}`,
-          source: ev.id || `ev-${idx}`,
-          target: ev.target_user ? `user-${ev.target_user}` : `sink-${idx}`,
-          animated: true,
-        });
-      }
-    });
+    // Edges can be added when backend provides explicit source->target event ids.
     return edgesList;
   };
 
   const handleNodeClick = (node) => {
     const ev = events.find((e, idx) => (e.id || `ev-${idx}`) === node.id);
     setSelectedEvent(ev || null);
-  };
-
-  const toggleVerboseLogging = async () => {
-    if (!settingsAvailable) return;
-    const nextValue = !settings?.timeline_verbose_logging;
-    setSavingSettings(true);
-    setSettingsMessage("");
-    setSettingsError(null);
-    try {
-      const payload = { ...(settings || {}), timeline_verbose_logging: nextValue };
-      const updated = await updateAdminSettings(payload);
-      setSettings(updated);
-      setSettingsMessage("Saved");
-    } catch (err) {
-      setSettingsError(err);
-    } finally {
-      setSavingSettings(false);
-    }
   };
 
   const dailyActivity = systemData?.daily_activity || [];
@@ -191,54 +126,6 @@ const SystemOverviewDashboard = () => {
         </button>
       </div>
 
-      <div className="settings-card">
-        <div className="settings-card-header">
-          <h3>Admin Settings</h3>
-          {settingsMessage && <span className="settings-success">{settingsMessage}</span>}
-        </div>
-
-        {settingsLoading && <div className="loading-state">Loading settings...</div>}
-
-        {!settingsLoading && !settingsAvailable && (
-          <div className="text-gray-500">Not available (endpoint missing)</div>
-        )}
-
-        {!settingsLoading && settingsAvailable && (
-          <div className="toggle-row">
-            <div>
-              <div className="toggle-label-text">Timeline verbose logging</div>
-              <div className="toggle-subtext">Enable detailed timeline processing logs</div>
-            </div>
-            <label className="toggle-switch">
-              <input
-                type="checkbox"
-                checked={!!settings?.timeline_verbose_logging}
-                onChange={toggleVerboseLogging}
-                disabled={savingSettings}
-              />
-              <span className="toggle-slider" />
-              <span className="toggle-switch-label">
-                {settings?.timeline_verbose_logging ? "On" : "Off"}
-              </span>
-            </label>
-          </div>
-        )}
-
-        {settingsError && (
-          <div className="error-state" style={{ marginTop: 12 }}>
-            <div style={{ fontWeight: 600 }}>Failed to load/save settings</div>
-            <div className="error-meta">
-              Status: {settingsError.status || "unknown"}{" "}
-              {settingsError.status === 500 ? "(Backend error - check Admin Logs tab)" : ""}
-            </div>
-            <div style={{ marginTop: 4 }}>{formatAdminError(settingsError)}</div>
-            {settingsError.body && (
-              <pre className="error-body">{JSON.stringify(settingsError.body, null, 2)}</pre>
-            )}
-          </div>
-        )}
-      </div>
-
       <div className="section">
         <h2>Activity Graph (Beta)</h2>
         <div className="debug-controls">
@@ -248,16 +135,12 @@ const SystemOverviewDashboard = () => {
               <option value={1}>1</option>
               <option value={7}>7</option>
               <option value={14}>14</option>
-              <option value={30}>30</option>
-            </select>
+            <option value={30}>30</option>
+          </select>
+        </div>
+          <div style={{ minWidth: 260, flex: 1 }}>
+            <MultiUserSelector selected={eventsUsers} onChange={setEventsUsers} max={6} placeholder="Filter users..." />
           </div>
-          <input
-            className="user-selector"
-            placeholder="Filter users (comma-separated)"
-            value={eventsUsers}
-            onChange={(e) => setEventsUsers(e.target.value)}
-            style={{ maxWidth: 260 }}
-          />
           <input
             className="user-selector"
             placeholder="Filter types (comma-separated)"

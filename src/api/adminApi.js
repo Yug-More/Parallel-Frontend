@@ -228,6 +228,15 @@ export async function getAdminLogs(source = "timeline", limit = 200) {
 }
 
 /**
+ * Write a test log entry
+ * @returns {Promise<object>}
+ */
+export async function writeTestLog() {
+  const url = `${API_BASE_URL}/api/admin/logs/test`;
+  return adminFetch(url, { method: "POST" });
+}
+
+/**
  * Get admin events (activity graph)
  * @param {number} days
  * @param {string[]} users
@@ -241,6 +250,33 @@ export async function getAdminEvents(days = 7, users = [], types = []) {
   types.forEach((t) => params.append("types", t));
 
   const url = `${API_BASE_URL}/api/admin/events?${params.toString()}`;
+  return adminFetch(url, { method: "GET" });
+}
+
+/**
+ * Get detailed stage data
+ * @param {string} userEmail
+ * @param {string} stageKey
+ * @param {number} limit
+ * @param {number} page
+ * @returns {Promise<object>}
+ */
+export async function getTimelineStageDetails(userEmail, stageKey, limit = 50, page = 1) {
+  if (!userEmail || !stageKey) {
+    throw {
+      status: 400,
+      message: "User email and stage key are required",
+      body: { error: "Missing params" },
+    };
+  }
+
+  const params = new URLSearchParams();
+  if (limit) params.append("limit", limit.toString());
+  if (page) params.append("page", page.toString());
+
+  const url = `${API_BASE_URL}/api/admin/timeline-debug/${encodeURIComponent(
+    userEmail
+  )}/stage/${encodeURIComponent(stageKey)}?${params.toString()}`;
   return adminFetch(url, { method: "GET" });
 }
 

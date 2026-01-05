@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { getAdminLogs } from "../../../api/adminApi";
+import { getAdminLogs, writeTestLog } from "../../../api/adminApi";
 import "../AdminDashboard.css";
 import "./Logs.css";
 
@@ -7,18 +7,28 @@ const SOURCES = [
   { id: "timeline", label: "Timeline" },
   { id: "admin", label: "Admin" },
   { id: "auth", label: "Auth" },
+  { id: "request", label: "Request" },
+  { id: "all", label: "All" },
 ];
 
 const LIMITS = [100, 200, 500];
+const AUTO_INTERVALS = [
+  { id: 0, label: "Off" },
+  { id: 5, label: "5s" },
+  { id: 15, label: "15s" },
+  { id: 30, label: "30s" },
+  { id: 60, label: "60s" },
+];
 
 const AdminLogsDashboard = () => {
   const [source, setSource] = useState("timeline");
   const [limit, setLimit] = useState(200);
-  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [autoInterval, setAutoInterval] = useState(0);
   const [logsData, setLogsData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [lastFetched, setLastFetched] = useState(null);
+  const [writingTest, setWritingTest] = useState(false);
 
   const entries = useMemo(() => {
     if (!logsData) return [];
@@ -38,12 +48,12 @@ const AdminLogsDashboard = () => {
   }, [source, limit]);
 
   useEffect(() => {
-    if (!autoRefresh) return undefined;
+    if (!autoInterval) return undefined;
     const id = setInterval(() => {
       loadLogs({ silent: true });
-    }, 5000);
+    }, autoInterval * 1000);
     return () => clearInterval(id);
-  }, [autoRefresh, source, limit]);
+  }, [autoInterval, source, limit]);
 
   const loadLogs = async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
@@ -56,6 +66,19 @@ const AdminLogsDashboard = () => {
       setError(err);
     } finally {
       if (!silent) setLoading(false);
+    }
+  };
+
+  const handleWriteTest = async () => {
+    setWritingTest(true);
+    setError(null);
+    try {
+      await writeTestLog();
+      await loadLogs();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setWritingTest(false);
     }
   };
 
@@ -84,13 +107,27 @@ const AdminLogsDashboard = () => {
           </select>
         </div>
 
-        <label className="auto-refresh-toggle">
-          <input type="checkbox" checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />
-          <span>Auto-refresh</span>
-        </label>
+        <div className="control-group">
+          <label className="control-label">Auto-refresh</label>
+          <select
+            value={autoInterval}
+            onChange={(e) => setAutoInterval(Number(e.target.value))}
+            className="control-select"
+          >
+            {AUTO_INTERVALS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
 
         <button className="refresh-btn" onClick={() => loadLogs()} disabled={loading}>
           {loading ? "Loading..." : "Refresh"}
+        </button>
+
+        <button className="refresh-btn" onClick={handleWriteTest} disabled={writingTest} style={{ background: "#4b5563" }}>
+          {writingTest ? "Writing..." : "Write test log"}
         </button>
 
         {lastFetched && <span className="last-fetched">Updated {lastFetched.toLocaleTimeString()}</span>}
@@ -102,7 +139,9 @@ const AdminLogsDashboard = () => {
           <div className="error-meta">
             Status: {error.status || "unknown"} {error.status === 500 ? "(Backend error - check server logs)" : ""}
           </div>
-          <div style={{ marginTop: 4 }}>{error.message || "Unknown error"}</div>
+          <div style={{ marginTop: 4 }}>
+            {error.status === 404 ? "Not available (backend not deployed)" : error.message || "Unknown error"}
+          </div>
           {error.body && <pre className="error-body">{JSON.stringify(error.body, null, 2)}</pre>}
           <button className="retry-btn" onClick={() => loadLogs()}>
             Retry
@@ -112,7 +151,11 @@ const AdminLogsDashboard = () => {
 
       {loading && !entries.length && <div className="loading-state">Loading logs...</div>}
 
-      {!loading && !error && sortedEntries.length === 0 && <div className="empty-state">No logs found.</div>}
+      {!loading && !error && sortedEntries.length === 0 && (
+        <div className="empty-state">
+          No logs found yet. Try "Write test log" or trigger a timeline refresh.
+        </div>
+      )}
 
       {!loading && !error && sortedEntries.length > 0 && (
         <div className="logs-list">

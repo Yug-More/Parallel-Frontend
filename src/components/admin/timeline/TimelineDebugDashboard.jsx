@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { getTimelineDebug, triggerTimelineRefresh, formatAdminError } from "../../../api/adminApi";
+import { getTimelineDebug, triggerTimelineRefresh, formatAdminError, getTimelineStageDetails } from "../../../api/adminApi";
 import UserSelector from "../UserSelector";
 import StageFlowDiagram from "./StageFlowDiagram";
 import StageDetailsPanel from "./StageDetailsPanel";
@@ -21,11 +21,19 @@ const TimelineDebugDashboard = () => {
   const [error, setError] = useState(null);
   const [polling, setPolling] = useState(false);
   const [pollAttempts, setPollAttempts] = useState(0);
+  const [stageDetail, setStageDetail] = useState(null);
+  const [stageDetailPage, setStageDetailPage] = useState(1);
+  const [stageDetailLoading, setStageDetailLoading] = useState(false);
+  const [stageDetailError, setStageDetailError] = useState(null);
 
   useEffect(() => {
     if (selectedUser) {
       fetchTimelineData();
     }
+    setSelectedStage(null);
+    setStageDetail(null);
+    setStageDetailPage(1);
+    setStageDetailError(null);
   }, [selectedUser]);
 
   const fetchTimelineData = async () => {
@@ -83,6 +91,29 @@ const TimelineDebugDashboard = () => {
     setPolling(false);
   };
 
+  const loadStageDetails = async (stageKey, page = 1) => {
+    if (!selectedUser || !stageKey) return;
+    setStageDetailLoading(true);
+    setStageDetailError(null);
+    setStageDetailPage(page);
+    try {
+      const data = await getTimelineStageDetails(selectedUser, stageKey, 50, page);
+      setStageDetail(data);
+    } catch (err) {
+      setStageDetailError(err);
+      setStageDetail(null);
+    } finally {
+      setStageDetailLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedStage) {
+      loadStageDetails(selectedStage, 1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedStage]);
+
   return (
     <div className="timeline-debug-dashboard">
       <div className="debug-controls">
@@ -96,6 +127,9 @@ const TimelineDebugDashboard = () => {
           <button onClick={triggerRefresh} disabled={refreshing} className="refresh-btn">
             {refreshing ? "🔄 Refreshing..." : "🔄 Trigger Refresh & Watch Live"}
           </button>
+        )}
+        {polling && (
+          <div className="error-meta">Waiting for refresh... ({pollAttempts}s)</div>
         )}
       </div>
 
@@ -239,6 +273,9 @@ const TimelineDebugDashboard = () => {
               icon="⏰"
             />
           </div>
+          <div className="error-meta">
+            Last refresh: {timelineData.last_refresh || "n/a"} | Request ID: {timelineData.request_id || "n/a"}
+          </div>
 
           <div className="section">
             <h2>Pipeline Flow</h2>
@@ -247,12 +284,39 @@ const TimelineDebugDashboard = () => {
                 Backend did not return stages[]. Waiting for refresh / backend update.
               </div>
             ) : null}
-            <StageFlowDiagram stages={timelineData.stages} onStageClick={setSelectedStage} selectedStage={selectedStage} />
+            <StageFlowDiagram
+              stages={timelineData.stages}
+              onStageClick={(key) => {
+                setSelectedStage(key);
+                setStageDetailPage(1);
+                loadStageDetails(key, 1);
+              }}
+              selectedStage={selectedStage}
+            />
             {polling && <div className="loading-state">Waiting for refresh... ({pollAttempts}s)</div>}
+            {!polling && pollAttempts >= 15 && (
+              <div className="error-state" style={{ textAlign: "left" }}>
+                Timed out waiting for refresh.
+                <button className="refresh-btn" onClick={triggerRefresh} style={{ marginLeft: 8 }}>
+                  Refresh again
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="details-grid">
-            <StageDetailsPanel stage={selectedStage} data={selectedStage ? timelineData.stages?.[selectedStage] : null} />
+            <StageDetailsPanel
+              stage={selectedStage}
+              summaryData={selectedStage ? timelineData.stages?.[selectedStage] : null}
+              detailData={stageDetail}
+              loading={stageDetailLoading}
+              error={stageDetailError}
+              page={stageDetailPage}
+              onPageChange={(nextPage) => {
+                if (nextPage < 1) return;
+                loadStageDetails(selectedStage, nextPage);
+              }}
+            />
             <AIProcessingPanel data={timelineData.ai_processing} timeline={timelineData.current_timeline} />
             <GuardrailsPanel data={timelineData.guardrails} />
           </div>
