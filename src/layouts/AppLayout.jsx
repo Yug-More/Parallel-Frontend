@@ -49,29 +49,40 @@ export default function AppLayout() {
 
     while (attempt < maxRetries) {
       try {
-        console.log(`[Bootstrap] Attempt ${attempt + 1}/${maxRetries}`);
+        console.log(`[Bootstrap] Attempt ${attempt + 1}/${maxRetries} - Calling ${API_BASE_URL}/api/v1/bootstrap`);
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 30000);
+        const timeoutId = setTimeout(() => {
+          console.warn(`[Bootstrap] ⏰ Request timeout after 30s`);
+          controller.abort();
+        }, 30000);
 
+        const startTime = Date.now();
         let response = await fetch(`${API_BASE_URL}/api/v1/bootstrap`, {
           credentials: "include",
           signal: controller.signal,
         });
 
+        const elapsed = Date.now() - startTime;
+        console.log(`[Bootstrap] ✅ /api/v1/bootstrap responded in ${elapsed}ms with status ${response.status}`);
+
         // Fallback if bootstrap endpoint isn't available
         if (response.status === 404) {
+          console.log(`[Bootstrap] Bootstrap endpoint not found, trying /api/me fallback`);
           clearTimeout(timeoutId);
+          const fallbackStart = Date.now();
           response = await fetch(`${API_BASE_URL}/api/me`, {
             credentials: "include",
             signal: controller.signal,
           });
+          const fallbackElapsed = Date.now() - fallbackStart;
+          console.log(`[Bootstrap] ✅ /api/me responded in ${fallbackElapsed}ms with status ${response.status}`);
         }
 
         clearTimeout(timeoutId);
 
         // If 401 or 403, user is not authenticated - don't retry, just redirect to login
         if (response.status === 401 || response.status === 403) {
-          console.log(`[Bootstrap] Not authenticated (${response.status}), showing login`);
+          console.log(`[Bootstrap] 🚫 Not authenticated (${response.status}), showing login`);
           const error = new Error("Not authenticated");
           error.status = response.status;
           error.requiresAuth = true;
@@ -79,11 +90,14 @@ export default function AppLayout() {
         }
 
         if (!response.ok) {
+          const errorBody = await response.text();
+          console.error(`[Bootstrap] ❌ Request failed with ${response.status}:`, errorBody);
           throw new Error(`Bootstrap failed: ${response.status}`);
         }
 
         const data = await response.json();
-        console.log("[Bootstrap] Success:", data);
+        console.log("[Bootstrap] 🎉 Success - Full response:");
+        console.log(JSON.stringify(data, null, 2));
         return data;
       } catch (error) {
         // If it's an auth error, don't retry - go straight to login
@@ -91,11 +105,16 @@ export default function AppLayout() {
           throw error;
         }
 
+        if (error.name === 'AbortError') {
+          console.error(`[Bootstrap] ⏰ Request timed out after 30s`);
+        }
+
         attempt += 1;
-        console.error(`[Bootstrap] Attempt ${attempt} failed:`, error);
+        console.error(`[Bootstrap] ❌ Attempt ${attempt} failed:`, error);
         if (attempt >= maxRetries) {
           throw new Error("Failed to load workspace after 3 attempts");
         }
+        console.log(`[Bootstrap] 🔄 Retrying in 2s...`);
         await new Promise((resolve) => setTimeout(resolve, 2000));
       }
     }
@@ -112,13 +131,27 @@ export default function AppLayout() {
         if (!userData) {
           throw new Error("Bootstrap response missing user");
         }
-        console.log("[Bootstrap] User data:", { email: userData.email, org_id: userData.org_id, workspaces: data?.workspaces?.length });
+
+        const userEmail = userData.email || "";
+        const isUserAdmin = ADMIN_EMAILS.includes(userEmail.toLowerCase());
+        console.log("[Bootstrap] 📋 User data:", {
+          email: userEmail,
+          org_id: userData.org_id,
+          workspaces: data?.workspaces?.length,
+          isAdmin: isUserAdmin,
+          rawData: userData
+        });
+
         setUser(userData);
+
         if (!userData.org_id) {
-          console.log("[Bootstrap] No org_id, setting authState to needsOrg");
+          console.log("[Bootstrap] ⚠️ No org_id found", {
+            isAdmin: isUserAdmin,
+            willStartPolling: isUserAdmin
+          });
           setAuthState("needsOrg");
         } else {
-          console.log("[Bootstrap] Has org_id, setting authState to ready");
+          console.log("[Bootstrap] ✅ Has org_id, setting authState to ready");
           setAuthState("ready");
         }
       } catch (err) {
@@ -221,17 +254,25 @@ export default function AppLayout() {
         const res = await fetch(`${API_BASE_URL}/api/me`, {
           credentials: "include",
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          console.log("[Polling] Poll returned non-OK status:", res.status);
+          return;
+        }
         const updatedUser = await res.json();
-        console.log("[Polling] Poll result:", { org_id: updatedUser?.org_id });
+        console.log("[Polling] Poll result:", { org_id: updatedUser?.org_id, email: updatedUser?.email });
         if (updatedUser?.org_id) {
-          console.log("[Polling] Org detected, reloading page");
+          console.log("[Polling] 🎉 Org detected! Will reload in 3 seconds to show logs...");
           setUser(updatedUser);
           clearInterval(pollForOrg);
-          window.location.reload();
+
+          // Delay reload so logs are visible
+          setTimeout(() => {
+            console.log("[Polling] 🔄 Reloading page now");
+            window.location.reload();
+          }, 3000);
         }
       } catch (err) {
-        console.error("Error polling for org:", err);
+        console.error("[Polling] ❌ Error polling for org:", err);
       }
     }, 1000);
 
