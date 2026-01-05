@@ -621,6 +621,19 @@ select.auth-input {
   margin-top: 12px;
 }
 
+.submit-success {
+  color: #059669;
+  font-size: 14px;
+  text-align: center;
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+.btn-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Founding Partner Benefits */
 .founding-partner-benefits {
   max-width: 880px;

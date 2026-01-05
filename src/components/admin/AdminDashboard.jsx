@@ -6,6 +6,7 @@ import CollaborationDebugDashboard from "./collaboration/CollaborationDebugDashb
 import SystemOverviewDashboard from "./system/SystemOverviewDashboard";
 import OrganizationManagement from "./org/OrganizationManagement";
 import AdminLogsDashboard from "./logsTab/AdminLogsDashboard";
+import WaitlistDashboard from "./waitlist/WaitlistDashboard";
 import { API_BASE_URL } from "../../config";
 import { adminPing, getAdminLogs } from "../../api/adminApi";
 import "./AdminDashboard.css";
@@ -28,6 +29,7 @@ const AdminDashboard = () => {
     { id: "vscode", label: "VSCode Debug", path: "/admin/vscode-debug" },
     { id: "collaboration", label: "Collaboration", path: "/admin/collaboration-debug" },
     { id: "system", label: "System Overview", path: "/admin/system-overview" },
+    { id: "waitlist", label: "Waitlist", path: "/admin/waitlist" },
     { id: "logs", label: "Logs", path: "/admin/logs" },
     { id: "organizations", label: "Organizations", path: "/admin/organizations" },
   ];
@@ -200,6 +202,7 @@ const AdminDashboard = () => {
           <Route path="/vscode-debug" element={<VSCodeDebugDashboard />} />
           <Route path="/collaboration-debug" element={<CollaborationDebugDashboard />} />
           <Route path="/system-overview" element={<SystemOverviewDashboard />} />
+          <Route path="/waitlist" element={<WaitlistDashboard />} />
           <Route path="/logs" element={<AdminLogsDashboard />} />
           <Route path="/organizations" element={<OrganizationManagement />} />
         </Routes>

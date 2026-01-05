@@ -1,6 +1,7 @@
 // src/pages/LandingPage.jsx
 import { useState, useEffect, useMemo } from "react";
 import "./LandingPage.css";
+import { API_BASE_URL } from "../config";
 
 import yugImg from "../assets/yug-parallel.png";
 import seanImg from "../assets/sean-parallel.png";
@@ -81,13 +82,12 @@ export default function LandingPage() {
   }, [text, isDeleting, index, phrases]);
 
   /* ======================================================
-     WAITLIST HANDLER - SENDS TO BACKEND/AIRTABLE/SHEET
+     WAITLIST HANDLER - SENDS TO BACKEND
   ====================================================== */
   const handleWaitlistSubmit = async (e) => {
     e.preventDefault();
-    setSubmitStatus("");
+    setSubmitStatus("submitting");
 
-    // For now, we'll use the email approach, but structure it for easy backend swap
     const waitlistData = {
       name: cName,
       email: cEmail,
@@ -95,49 +95,36 @@ export default function LandingPage() {
       teamSize: cTeamSize,
       role: cRole,
       problems: cMessage,
-      timestamp: new Date().toISOString(),
     };
 
     try {
-      // TODO: Replace with actual backend endpoint
-      // const response = await fetch('/api/waitlist', {
-      //   method: 'POST',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify(waitlistData)
-      // });
+      const response = await fetch(`${API_BASE_URL}/api/waitlist`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(waitlistData)
+      });
 
-      // For now, compose email
-      const subject = encodeURIComponent("🚀 Parallel AI — Founding Partner Application");
-      const bodyLines = [
-        `Name: ${cName}`,
-        `Email: ${cEmail}`,
-        `Company: ${cCompany || "Not provided"}`,
-        `Team Size: ${cTeamSize || "Not provided"}`,
-        `Role: ${cRole || "Not provided"}`,
-        "",
-        "What problems should Parallel solve for your team?",
-        cMessage || "(not provided)",
-        "",
-        "---",
-        `Submitted: ${new Date().toLocaleString()}`,
-      ];
-      const body = encodeURIComponent(bodyLines.join("\n"));
+      const data = await response.json();
 
-      // Open mailto (temporary solution)
-      window.location.href = `mailto:founder@parallelos.ai?subject=${subject}&body=${body}`;
-      
-      // Show success message
-      setSubmitStatus("success");
-      
-      // Clear form
-      setTimeout(() => {
-        setCName("");
-        setCEmail("");
-        setCCompany("");
-        setCTeamSize("");
-        setCRole("");
-        setCMessage("");
-      }, 1500);
+      if (response.ok) {
+        setSubmitStatus("success");
+
+        // Clear form after successful submission
+        setTimeout(() => {
+          setCName("");
+          setCEmail("");
+          setCCompany("");
+          setCTeamSize("");
+          setCRole("");
+          setCMessage("");
+          setSubmitStatus("");
+        }, 2000);
+      } else {
+        console.error("Waitlist submission failed:", data);
+        setSubmitStatus("error");
+      }
 
     } catch (error) {
       console.error("Waitlist submission error:", error);
@@ -447,13 +434,25 @@ export default function LandingPage() {
             required
           />
 
-          <button type="submit" className="btn-primary btn-submit">
-            {submitStatus === "success" ? "✓ Submitted!" : "Submit Application"}
+          <button
+            type="submit"
+            className="btn-primary btn-submit"
+            disabled={submitStatus === "submitting"}
+          >
+            {submitStatus === "submitting" ? "Submitting..." :
+             submitStatus === "success" ? "✓ Submitted!" :
+             "Submit Application"}
           </button>
 
           {submitStatus === "error" && (
             <p className="submit-error">
-              Something went wrong. Please email us directly at founder@parallelos.ai
+              Something went wrong. Please try again or email us at founder@parallelos.ai
+            </p>
+          )}
+
+          {submitStatus === "success" && (
+            <p className="submit-success">
+              Thanks! We'll reach out within 48 hours.
             </p>
           )}
         </form>

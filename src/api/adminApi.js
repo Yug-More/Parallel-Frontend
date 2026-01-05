@@ -311,6 +311,15 @@ export async function createOrganization(name) {
 }
 
 /**
+ * Get all waitlist submissions (admin only)
+ * @returns {Promise<{submissions: Array}>} - List of waitlist submissions
+ */
+export async function getWaitlistSubmissions() {
+  const url = `${API_BASE_URL}/api/waitlist`;
+  return adminFetch(url, { method: "GET" });
+}
+
+/**
  * Helper to format error for display
  * @param {object} error - Error object from adminFetch
  * @returns {string} - Formatted error message for display
