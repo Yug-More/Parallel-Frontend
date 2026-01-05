@@ -112,10 +112,13 @@ export default function AppLayout() {
         if (!userData) {
           throw new Error("Bootstrap response missing user");
         }
+        console.log("[Bootstrap] User data:", { email: userData.email, org_id: userData.org_id, workspaces: data?.workspaces?.length });
         setUser(userData);
         if (!userData.org_id) {
+          console.log("[Bootstrap] No org_id, setting authState to needsOrg");
           setAuthState("needsOrg");
         } else {
+          console.log("[Bootstrap] Has org_id, setting authState to ready");
           setAuthState("ready");
         }
       } catch (err) {
@@ -207,8 +210,12 @@ export default function AppLayout() {
 
   // If an admin has no org yet, poll /api/me until backend creates it
   useEffect(() => {
-    if (!isAdmin || user?.org_id || authState !== "needsOrg") return;
+    if (!isAdmin || user?.org_id || authState !== "needsOrg") {
+      console.log("[Polling] Skipping org poll:", { isAdmin, hasOrgId: !!user?.org_id, authState });
+      return;
+    }
 
+    console.log("[Polling] Starting org poll for admin without org_id");
     const pollForOrg = setInterval(async () => {
       try {
         const res = await fetch(`${API_BASE_URL}/api/me`, {
@@ -216,7 +223,9 @@ export default function AppLayout() {
         });
         if (!res.ok) return;
         const updatedUser = await res.json();
+        console.log("[Polling] Poll result:", { org_id: updatedUser?.org_id });
         if (updatedUser?.org_id) {
+          console.log("[Polling] Org detected, reloading page");
           setUser(updatedUser);
           clearInterval(pollForOrg);
           window.location.reload();
@@ -226,7 +235,10 @@ export default function AppLayout() {
       }
     }, 1000);
 
-    const timeout = setTimeout(() => clearInterval(pollForOrg), 10000);
+    const timeout = setTimeout(() => {
+      console.log("[Polling] Timeout after 10s, stopping poll");
+      clearInterval(pollForOrg);
+    }, 10000);
     return () => {
       clearInterval(pollForOrg);
       clearTimeout(timeout);
