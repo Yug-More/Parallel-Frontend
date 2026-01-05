@@ -139,7 +139,7 @@ export default function OAuthAuthorize() {
     setError("");
 
     try {
-      const authorizeUrl = new URL(`${API_BASE_URL}/oauth/authorize`);
+      const authorizeUrl = new URL(`${API_BASE_URL}/api/oauth/authorize`);
       authorizeUrl.searchParams.set("client_id", clientId);
       authorizeUrl.searchParams.set("redirect_uri", redirectUri);
       authorizeUrl.searchParams.set("response_type", responseType);
@@ -430,3 +430,4 @@ export default function OAuthAuthorize() {
     </div>
   );
 }
+

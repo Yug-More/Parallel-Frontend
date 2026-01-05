@@ -34,7 +34,8 @@ export default function AppLayout() {
     }
     try {
       const target = new URL(returnTo, window.location.origin);
-      if (target.origin === window.location.origin) {
+      const apiOrigin = new URL(API_BASE_URL, window.location.origin).origin;
+      if (target.origin === window.location.origin || target.origin === apiOrigin) {
         sessionStorage.setItem("oauth_return_url", target.toString());
       }
     } catch {
@@ -164,7 +165,8 @@ export default function AppLayout() {
     sessionStorage.removeItem("oauth_return_url");
     try {
       const target = new URL(returnUrl, window.location.origin);
-      if (target.origin === window.location.origin) {
+      const apiOrigin = new URL(API_BASE_URL, window.location.origin).origin;
+      if (target.origin === window.location.origin || target.origin === apiOrigin) {
         window.location.href = target.toString();
       }
     } catch {
