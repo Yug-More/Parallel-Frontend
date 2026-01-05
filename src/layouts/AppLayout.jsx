@@ -1,5 +1,5 @@
 // src/layouts/AppLayout.jsx
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion as Motion } from "framer-motion";
 import { API_BASE_URL } from '../config';
 
@@ -16,9 +16,11 @@ const ADMIN_EMAILS = [
 ];
 
 export default function AppLayout() {
-  // authState: "checking" | "unauth" | "needsOrg" | "ready"
+  // authState: "checking" | "unauth" | "needsOrg" | "ready" | "error"
   const [authState, setAuthState] = useState("checking");
   const [user, setUser] = useState(null);
+  const [authError, setAuthError] = useState("");
+  const [bootstrapAttempt, setBootstrapAttempt] = useState(0);
   const isAdmin = ADMIN_EMAILS.includes((user?.email || "").toLowerCase());
 
   // which auth screen to show when unauth
@@ -40,53 +42,79 @@ export default function AppLayout() {
     }
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadBootstrap = useCallback(async () => {
+    const maxRetries = 3;
+    let attempt = 0;
 
-    const checkAuth = async () => {
-      const startTime = Date.now();
-
+    while (attempt < maxRetries) {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/me`, {
+        console.log(`[Bootstrap] Attempt ${attempt + 1}/${maxRetries}`);
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+        let response = await fetch(`${API_BASE_URL}/api/v1/bootstrap`, {
           credentials: "include",
+          signal: controller.signal,
         });
 
-        const elapsed = Date.now() - startTime;
-
-        // Warn about slow auth check
-        if (elapsed > 1000) {
-          console.warn(`[AppLayout] ⚠️ Slow /api/me: ${elapsed}ms`);
+        // Fallback if bootstrap endpoint isn't available
+        if (response.status === 404) {
+          clearTimeout(timeoutId);
+          response = await fetch(`${API_BASE_URL}/api/me`, {
+            credentials: "include",
+            signal: controller.signal,
+          });
         }
 
-        if (!res.ok) {
-          if (!cancelled) {
-            setAuthState("unauth");
-          }
-          return;
+        clearTimeout(timeoutId);
+
+        if (!response.ok) {
+          throw new Error(`Bootstrap failed: ${response.status}`);
         }
 
-        const data = await res.json();
+        const data = await response.json();
+        console.log("[Bootstrap] Success:", data);
+        return data;
+      } catch (error) {
+        attempt += 1;
+        console.error(`[Bootstrap] Attempt ${attempt} failed:`, error);
+        if (attempt >= maxRetries) {
+          throw new Error("Failed to load workspace after 3 attempts");
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      setAuthError("");
+      try {
+        const data = await loadBootstrap();
         if (cancelled) return;
-
-        setUser(data);
-
-        if (!data.org_id) {
+        const userData = data?.user || data?.me || data;
+        if (!userData) {
+          throw new Error("Bootstrap response missing user");
+        }
+        setUser(userData);
+        if (!userData.org_id) {
           setAuthState("needsOrg");
         } else {
           setAuthState("ready");
         }
       } catch (err) {
-        const elapsed = Date.now() - startTime;
-        console.warn(`[AppLayout] Auth check failed after ${elapsed}ms:`, err);
-        if (!cancelled) setAuthState("unauth");
+        if (cancelled) return;
+        console.error("[Bootstrap] Final failure:", err);
+        setAuthError(err?.message || "Failed to load workspace.");
+        setAuthState("error");
       }
     };
-
-    checkAuth();
+    run();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadBootstrap, bootstrapAttempt]);
 
   useEffect(() => {
     if (!user) return;
@@ -198,6 +226,49 @@ export default function AppLayout() {
         <span style={{ fontSize: "13px", color: "#6b7280" }}>
           Authenticating user
         </span>
+      </div>
+    );
+  }
+
+  if (authState === "error") {
+    return (
+      <div
+        style={{
+          display: "flex",
+          height: "100vh",
+          alignItems: "center",
+          justifyContent: "center",
+          flexDirection: "column",
+          gap: "12px",
+          textAlign: "center",
+          padding: "24px",
+        }}
+      >
+        <span style={{ fontSize: "16px", fontWeight: 600 }}>
+          Failed to load workspace
+        </span>
+        <span style={{ fontSize: "13px", color: "#6b7280" }}>
+          {authError || "Authentication or bootstrap failed. Please retry."}
+        </span>
+        <button
+          style={{
+            marginTop: "8px",
+            padding: "10px 14px",
+            background: "#2563eb",
+            color: "white",
+            border: "none",
+            borderRadius: "6px",
+            cursor: "pointer",
+            fontWeight: 600,
+          }}
+          onClick={() => {
+            setAuthState("checking");
+            setAuthError("");
+            setBootstrapAttempt((k) => k + 1);
+          }}
+        >
+          Retry
+        </button>
       </div>
     );
   }
