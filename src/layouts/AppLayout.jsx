@@ -44,10 +44,19 @@ export default function AppLayout() {
     let cancelled = false;
 
     const checkAuth = async () => {
+      const startTime = Date.now();
+
       try {
         const res = await fetch(`${API_BASE_URL}/api/me`, {
           credentials: "include",
         });
+
+        const elapsed = Date.now() - startTime;
+
+        // Warn about slow auth check
+        if (elapsed > 1000) {
+          console.warn(`[AppLayout] ⚠️ Slow /api/me: ${elapsed}ms`);
+        }
 
         if (!res.ok) {
           if (!cancelled) {
@@ -67,7 +76,8 @@ export default function AppLayout() {
           setAuthState("ready");
         }
       } catch (err) {
-        console.warn("Auth check failed", err);
+        const elapsed = Date.now() - startTime;
+        console.warn(`[AppLayout] Auth check failed after ${elapsed}ms:`, err);
         if (!cancelled) setAuthState("unauth");
       }
     };
@@ -180,9 +190,14 @@ export default function AppLayout() {
           height: "100vh",
           alignItems: "center",
           justifyContent: "center",
+          flexDirection: "column",
+          gap: "12px",
         }}
       >
         <span>Loading workspace…</span>
+        <span style={{ fontSize: "13px", color: "#6b7280" }}>
+          Authenticating user
+        </span>
       </div>
     );
   }

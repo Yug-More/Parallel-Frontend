@@ -6,17 +6,36 @@ import { logger } from "../utils/logger";
 const DEV_SKIP_AUTH_ERRORS = true;
 
 // Always use backend (manager features)
-async function j(path, opts = {}) {
+async function j(path, opts = {}, timeout = 5000) {
   const url = `${API_BASE_URL}/api${path}`;
   logger.debug(`[API] ${opts.method || "GET"} ${url}`);
+
+  // Create AbortController for timeout
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => {
+    logger.warn(`[API] Request timeout after ${timeout}ms for ${path}`);
+    controller.abort();
+  }, timeout);
+
+  const startTime = Date.now();
 
   try {
     const res = await fetch(url, {
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       ...opts,
+      signal: controller.signal,
     });
-    logger.debug(`[API] Response status: ${res.status} ${res.statusText}`);
+
+    clearTimeout(timeoutId);
+    const elapsed = Date.now() - startTime;
+
+    // Warn about slow requests (>3s in dev mode)
+    if (DEV_SKIP_AUTH_ERRORS && elapsed > 3000) {
+      logger.warn(`[API] ⚠️ SLOW REQUEST: ${path} took ${elapsed}ms`);
+    }
+
+    logger.debug(`[API] Response status: ${res.status} ${res.statusText} (${elapsed}ms)`);
 
     if (!res.ok) {
       // In dev mode, treat 401/403 as "not authenticated" and return null
@@ -43,6 +62,25 @@ async function j(path, opts = {}) {
     logger.debug("[API] Response data:", data);
     return data;
   } catch (err) {
+    clearTimeout(timeoutId);
+
+    // Handle timeout errors
+    if (err.name === 'AbortError') {
+      const timeoutError = new Error(`Request timeout after ${timeout}ms`);
+      timeoutError.status = 0;
+      timeoutError.timeout = true;
+      timeoutError.url = url;
+      logger.error(`[API] ⏱️ Timeout for ${path} after ${timeout}ms`);
+
+      // In dev mode, return null for timeouts
+      if (DEV_SKIP_AUTH_ERRORS) {
+        logger.warn(`[API] Timeout ignored in dev mode for ${path}`);
+        return null;
+      }
+
+      throw timeoutError;
+    }
+
     // Network errors or other failures in dev mode
     if (
       DEV_SKIP_AUTH_ERRORS &&
