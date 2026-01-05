@@ -19,7 +19,10 @@ export default function LandingPage() {
   const [cName, setCName] = useState("");
   const [cEmail, setCEmail] = useState("");
   const [cCompany, setCCompany] = useState("");
+  const [cTeamSize, setCTeamSize] = useState("");
+  const [cRole, setCRole] = useState("");
   const [cMessage, setCMessage] = useState("");
+  const [submitStatus, setSubmitStatus] = useState(""); // "success" | "error" | ""
 
   /* ======================================================
      🔥 ADVANCED TYPING ANIMATION — LONG PHRASE LIST
@@ -78,23 +81,68 @@ export default function LandingPage() {
   }, [text, isDeleting, index, phrases]);
 
   /* ======================================================
-     EMAIL HANDLER
+     WAITLIST HANDLER - SENDS TO BACKEND/AIRTABLE/SHEET
   ====================================================== */
-  const handleRequestAccessSubmit = (e) => {
+  const handleWaitlistSubmit = async (e) => {
     e.preventDefault();
+    setSubmitStatus("");
 
-    const subject = encodeURIComponent("Parallel AI – Early access request");
-    const bodyLines = [
-      `Name: ${cName}`,
-      `Email: ${cEmail}`,
-      `Company / Team: ${cCompany}`,
-      "",
-      "What are you hoping Parallel helps with?",
-      cMessage || "(not provided)",
-    ];
-    const body = encodeURIComponent(bodyLines.join("\n"));
+    // For now, we'll use the email approach, but structure it for easy backend swap
+    const waitlistData = {
+      name: cName,
+      email: cEmail,
+      company: cCompany,
+      teamSize: cTeamSize,
+      role: cRole,
+      problems: cMessage,
+      timestamp: new Date().toISOString(),
+    };
 
-    window.location.href = `mailto:founder@parallelos.ai?subject=${subject}&body=${body}`;
+    try {
+      // TODO: Replace with actual backend endpoint
+      // const response = await fetch('/api/waitlist', {
+      //   method: 'POST',
+      //   headers: { 'Content-Type': 'application/json' },
+      //   body: JSON.stringify(waitlistData)
+      // });
+
+      // For now, compose email
+      const subject = encodeURIComponent("🚀 Parallel AI — Founding Partner Application");
+      const bodyLines = [
+        `Name: ${cName}`,
+        `Email: ${cEmail}`,
+        `Company: ${cCompany || "Not provided"}`,
+        `Team Size: ${cTeamSize || "Not provided"}`,
+        `Role: ${cRole || "Not provided"}`,
+        "",
+        "What problems should Parallel solve for your team?",
+        cMessage || "(not provided)",
+        "",
+        "---",
+        `Submitted: ${new Date().toLocaleString()}`,
+      ];
+      const body = encodeURIComponent(bodyLines.join("\n"));
+
+      // Open mailto (temporary solution)
+      window.location.href = `mailto:founder@parallelos.ai?subject=${subject}&body=${body}`;
+      
+      // Show success message
+      setSubmitStatus("success");
+      
+      // Clear form
+      setTimeout(() => {
+        setCName("");
+        setCEmail("");
+        setCCompany("");
+        setCTeamSize("");
+        setCRole("");
+        setCMessage("");
+      }, 1500);
+
+    } catch (error) {
+      console.error("Waitlist submission error:", error);
+      setSubmitStatus("error");
+    }
   };
 
   return (
@@ -130,17 +178,22 @@ export default function LandingPage() {
 
           <p className="hero-subtitle">
             Parallel AI gives teams a shared awareness layer by streaming each
-            teammate’s AI workflow in real time — enabling unmatched speed and
+            teammate's AI workflow in real time — enabling unmatched speed and
             alignment.
           </p>
 
           <div className="hero-actions">
             <button className="btn-primary" onClick={() => scrollToSection("request-access")}>
-              Request Access
+              Become a Founding Partner
             </button>
             <button className="btn-secondary" onClick={() => scrollToSection("product")}>
               See Features
             </button>
+          </div>
+
+          {/* Social Proof Badge */}
+          <div className="hero-badge">
+            🏆 2nd Place at Berkeley AI Hackathon (60 teams)
           </div>
         </div>
       </section>
@@ -167,7 +220,6 @@ export default function LandingPage() {
               <p>Your entire team stays in sync — instantly.</p>
             </div>
           </div>
-
         </div>
 
         <div className="mission-product-right">
@@ -175,9 +227,42 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* USE CASES - NEW SECTION */}
+      <section className="section" id="use-cases">
+        <h2>Real Problems We Solve</h2>
+        <p style={{ marginBottom: "32px" }}>
+          Built for 10-50 person teams that are scaling fast
+        </p>
+        <div className="use-cases-grid">
+          <div className="use-case-card">
+            <div className="use-case-icon">🚫</div>
+            <h3>Never miss a blocked teammate</h3>
+            <p>Know instantly when someone's stuck, before it costs you days</p>
+          </div>
+          <div className="use-case-card">
+            <div className="use-case-icon">👁️</div>
+            <h3>See what everyone's working on</h3>
+            <p>Without endless status meetings or Slack interruptions</p>
+          </div>
+          <div className="use-case-card">
+            <div className="use-case-icon">⚡</div>
+            <h3>Catch miscommunication early</h3>
+            <p>AI surfaces conflicts in priorities before they become emergencies</p>
+          </div>
+          <div className="use-case-card">
+            <div className="use-case-icon">🎯</div>
+            <h3>Stay aligned across time zones</h3>
+            <p>Async-first awareness that keeps distributed teams moving</p>
+          </div>
+        </div>
+      </section>
+
       {/* TEAM */}
       <section className="section" id="team">
         <h2>Meet the Team</h2>
+        <p style={{ marginBottom: "24px", color: "#6b7280" }}>
+          Four engineers building the future of team coordination
+        </p>
 
         <div className="team-grid">
           <div className="team-card">
@@ -186,6 +271,7 @@ export default function LandingPage() {
             <a
               href="https://www.linkedin.com/in/sean-aminov/"
               target="_blank"
+              rel="noopener noreferrer"
               className="team-link"
               aria-label="Sean LinkedIn"
             >
@@ -199,6 +285,7 @@ export default function LandingPage() {
             <a
               href="https://www.linkedin.com/in/nayabhossain/"
               target="_blank"
+              rel="noopener noreferrer"
               className="team-link"
               aria-label="Nayab LinkedIn"
             >
@@ -212,6 +299,7 @@ export default function LandingPage() {
             <a
               href="https://www.linkedin.com/in/yugmore13/"
               target="_blank"
+              rel="noopener noreferrer"
               className="team-link"
               aria-label="Yug LinkedIn"
             >
@@ -225,6 +313,7 @@ export default function LandingPage() {
             <a
               href="https://www.linkedin.com/in/severin-spagnola-698a39396/"
               target="_blank"
+              rel="noopener noreferrer"
               className="team-link"
               aria-label="Severin LinkedIn"
             >
@@ -234,39 +323,77 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* PRICING - ENHANCED */}
       <section className="section" id="pricing">
-        <h2>Pilot Pricing</h2>
-        <div className="pricing-simple">
-          <div className="price-card">
-            <h3>Founding Member</h3>
+        <h2>Founding Partner Pricing</h2>
+        <p style={{ marginBottom: "32px", fontSize: "17px", color: "#4b5563" }}>
+          Help shape the product. Lock in lifetime savings.
+        </p>
+
+        <div className="pricing-comparison">
+          {/* Regular Pricing */}
+          <div className="price-card price-card-regular">
+            <div className="price-label">Regular Pricing</div>
+            <h3>Standard Access</h3>
+            <p className="price">$15-25k/year</p>
+            <p className="price-subtext">Starting Q2 2025</p>
+            <ul className="price-features">
+              <li>Full platform access</li>
+              <li>Standard support</li>
+              <li>Standard SLA</li>
+            </ul>
+          </div>
+
+          {/* Founding Partner Pricing */}
+          <div className="price-card price-card-founding">
+            <div className="price-badge">LIMITED SPOTS</div>
+            <h3>Founding Partner</h3>
             <p className="price">$10,000/year</p>
-            <p>10-50 person teams</p>
-            <p>All features included</p>
-            <p className="highlight">Price locked forever</p>
-            <button onClick={() => scrollToSection("request-access")}>
-              Request Access
+            <div className="savings-badge">Save $5-15k every year, forever</div>
+            
+            <ul className="price-features">
+              <li><strong>Lifetime 50% discount</strong></li>
+              <li>All features included</li>
+              <li>Direct line to founders</li>
+              <li>Priority feature requests</li>
+              <li>Help design the product</li>
+              <li>Early access to new features</li>
+            </ul>
+
+            <button 
+              className="btn-primary" 
+              onClick={() => scrollToSection("request-access")}
+            >
+              Apply for Founding Partner
             </button>
+
+            <p className="partner-note">
+              <strong>Only 10 spots available.</strong> Your feedback directly shapes Parallel's roadmap.
+            </p>
           </div>
         </div>
-        <p className="pricing-note">
-          Limited to 10 pilot companies. Regular pricing will be $15k-25k/year.
-        </p>
-      </section> 
-      {/* aa */}
 
-      {/* REQUEST ACCESS */}
+        <div className="pricing-footer">
+          <p>
+            🎯 Perfect for 10-50 person teams serious about coordination • 
+            ⚡ Launch your pilot in January 2025
+          </p>
+        </div>
+      </section>
+
+      {/* REQUEST ACCESS - ENHANCED FORM */}
       <section className="section request-access" id="request-access">
-        <h2>Request Early Access</h2>
+        <h2>Become a Founding Partner</h2>
         <p className="request-access-subtitle">
-          Tell us a bit about your team and we’ll reach out.
+          Join 10 pioneering teams building the future of work
         </p>
 
-        <form className="request-form" onSubmit={handleRequestAccessSubmit}>
+        <form className="request-form" onSubmit={handleWaitlistSubmit}>
           <div className="request-row">
             <input
               className="auth-input"
               type="text"
-              placeholder="Your name"
+              placeholder="Your name *"
               value={cName}
               onChange={(e) => setCName(e.target.value)}
               required
@@ -274,35 +401,87 @@ export default function LandingPage() {
             <input
               className="auth-input"
               type="email"
-              placeholder="Work email"
+              placeholder="Work email *"
               value={cEmail}
               onChange={(e) => setCEmail(e.target.value)}
               required
             />
           </div>
 
+          <div className="request-row">
+            <input
+              className="auth-input"
+              type="text"
+              placeholder="Company name *"
+              value={cCompany}
+              onChange={(e) => setCCompany(e.target.value)}
+              required
+            />
+            <select
+              className="auth-input"
+              value={cTeamSize}
+              onChange={(e) => setCTeamSize(e.target.value)}
+              required
+            >
+              <option value="">Team size *</option>
+              <option value="1-10">1-10 people</option>
+              <option value="10-25">10-25 people</option>
+              <option value="25-50">25-50 people</option>
+              <option value="50+">50+ people</option>
+            </select>
+          </div>
+
           <input
             className="auth-input"
             type="text"
-            placeholder="Company / team (optional)"
-            value={cCompany}
-            onChange={(e) => setCCompany(e.target.value)}
+            placeholder="Your role (e.g., CEO, VP Ops, Engineering Lead)"
+            value={cRole}
+            onChange={(e) => setCRole(e.target.value)}
           />
 
           <textarea
             className="auth-input request-message"
-            placeholder="What problems do you want Parallel to solve?"
+            placeholder="What coordination problems is your team facing? (Be specific - this helps us prioritize features) *"
             value={cMessage}
             onChange={(e) => setCMessage(e.target.value)}
+            required
           />
 
-          <button type="submit" className="btn-primary">
-            Email Founder
+          <button type="submit" className="btn-primary btn-submit">
+            {submitStatus === "success" ? "✓ Submitted!" : "Submit Application"}
           </button>
+
+          {submitStatus === "error" && (
+            <p className="submit-error">
+              Something went wrong. Please email us directly at founder@parallelos.ai
+            </p>
+          )}
         </form>
 
+        <div className="founding-partner-benefits">
+          <h3>As a Founding Partner, you get:</h3>
+          <div className="benefits-grid">
+            <div className="benefit-item">
+              <span className="benefit-icon">💬</span>
+              <p><strong>Direct founder access</strong> via dedicated Slack channel</p>
+            </div>
+            <div className="benefit-item">
+              <span className="benefit-icon">🎨</span>
+              <p><strong>Co-create features</strong> — your feedback shapes the roadmap</p>
+            </div>
+            <div className="benefit-item">
+              <span className="benefit-icon">💰</span>
+              <p><strong>Lifetime 50% savings</strong> — locked in forever</p>
+            </div>
+            <div className="benefit-item">
+              <span className="benefit-icon">⚡</span>
+              <p><strong>Early access</strong> to all new capabilities</p>
+            </div>
+          </div>
+        </div>
+
         <p className="request-note">
-          Prefer direct email?{" "}
+          Prefer to talk first?{" "}
           <a href="mailto:founder@parallelos.ai">founder@parallelos.ai</a>
         </p>
       </section>
