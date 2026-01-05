@@ -127,25 +127,42 @@ export default function AppLayout() {
       try {
         const data = await loadBootstrap();
         if (cancelled) return;
-        const userData = data?.user || data?.me || data;
+        let userData = data?.user || data?.me || data;
         if (!userData) {
           throw new Error("Bootstrap response missing user");
         }
 
         const userEmail = userData.email || "";
         const isUserAdmin = ADMIN_EMAILS.includes(userEmail.toLowerCase());
-        console.log("[Bootstrap] 📋 User data:", {
+        console.log("[Bootstrap] 📋 User data from bootstrap:", {
           email: userEmail,
           org_id: userData.org_id,
           workspaces: data?.workspaces?.length,
-          isAdmin: isUserAdmin,
-          rawData: userData
+          isAdmin: isUserAdmin
         });
+
+        // If org_id is missing, fetch from /api/me to get complete user data
+        if (!userData.org_id) {
+          console.log("[Bootstrap] ⚠️ org_id missing from bootstrap, fetching from /api/me...");
+          try {
+            const meResponse = await fetch(`${API_BASE_URL}/api/me`, {
+              credentials: "include",
+            });
+            if (meResponse.ok) {
+              const meData = await meResponse.json();
+              console.log("[Bootstrap] ✅ /api/me returned:", { org_id: meData.org_id, email: meData.email });
+              // Merge the data, preferring /api/me for org_id
+              userData = { ...userData, ...meData };
+            }
+          } catch (err) {
+            console.warn("[Bootstrap] Failed to fetch /api/me:", err);
+          }
+        }
 
         setUser(userData);
 
         if (!userData.org_id) {
-          console.log("[Bootstrap] ⚠️ No org_id found", {
+          console.log("[Bootstrap] ⚠️ Still no org_id after /api/me check", {
             isAdmin: isUserAdmin,
             willStartPolling: isUserAdmin
           });
