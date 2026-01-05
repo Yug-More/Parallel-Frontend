@@ -69,6 +69,15 @@ export default function AppLayout() {
 
         clearTimeout(timeoutId);
 
+        // If 401 or 403, user is not authenticated - don't retry, just redirect to login
+        if (response.status === 401 || response.status === 403) {
+          console.log(`[Bootstrap] Not authenticated (${response.status}), showing login`);
+          const error = new Error("Not authenticated");
+          error.status = response.status;
+          error.requiresAuth = true;
+          throw error;
+        }
+
         if (!response.ok) {
           throw new Error(`Bootstrap failed: ${response.status}`);
         }
@@ -77,6 +86,11 @@ export default function AppLayout() {
         console.log("[Bootstrap] Success:", data);
         return data;
       } catch (error) {
+        // If it's an auth error, don't retry - go straight to login
+        if (error.requiresAuth || error.status === 401 || error.status === 403) {
+          throw error;
+        }
+
         attempt += 1;
         console.error(`[Bootstrap] Attempt ${attempt} failed:`, error);
         if (attempt >= maxRetries) {
@@ -107,8 +121,15 @@ export default function AppLayout() {
       } catch (err) {
         if (cancelled) return;
         console.error("[Bootstrap] Final failure:", err);
-        setAuthError(err?.message || "Failed to load workspace.");
-        setAuthState("error");
+
+        // If it's an auth error (401/403), show login instead of error page
+        if (err.requiresAuth || err.status === 401 || err.status === 403) {
+          console.log("[Bootstrap] Auth required, redirecting to login");
+          setAuthState("unauth");
+        } else {
+          setAuthError(err?.message || "Failed to load workspace.");
+          setAuthState("error");
+        }
       }
     };
     run();

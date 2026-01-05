@@ -3,7 +3,8 @@ import { API_BASE_URL } from "../config";
 import { logger } from "../utils/logger";
 
 // DEV MODE: Skip auth errors and return mock data
-const DEV_SKIP_AUTH_ERRORS = true;
+// IMPORTANT: Set to false to enable proper authentication flow
+const DEV_SKIP_AUTH_ERRORS = false;
 
 // Always use backend (manager features)
 async function j(path, opts = {}, timeout = 30000) {
