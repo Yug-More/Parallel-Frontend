@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { getTimelineDebug, triggerTimelineRefresh, formatAdminError, getTimelineStageDetails, API_BASE_URL } from "../../../api/adminApi";
+import { getTimelineDebug, triggerTimelineRefresh, formatAdminError, getTimelineStageDetails } from "../../../api/adminApi";
+import { API_BASE_URL } from "../../../config";
 import UserSelector from "../UserSelector";
 import StageFlowDiagram from "./StageFlowDiagram";
 import StageDetailsPanel from "./StageDetailsPanel";
