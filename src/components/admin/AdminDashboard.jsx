@@ -8,7 +8,7 @@ import OrganizationManagement from "./org/OrganizationManagement";
 import AdminLogsDashboard from "./logsTab/AdminLogsDashboard";
 import WaitlistDashboard from "./waitlist/WaitlistDashboard";
 import { API_BASE_URL } from "../../config";
-import { adminPing, getAdminLogs } from "../../api/adminApi";
+import { adminPing, getAdminLogs, adminSelftest } from "../../api/adminApi";
 import "./AdminDashboard.css";
 import AdminErrorBoundary from "./AdminErrorBoundary";
 
@@ -24,6 +24,13 @@ const AdminDashboard = () => {
   // Connectivity test state
   const [pingStatus, setPingStatus] = useState(null);
   const [pinging, setPinging] = useState(false);
+  const [consoleDebug, setConsoleDebug] = useState(() => {
+    if (typeof localStorage === "undefined") return false;
+    return localStorage.getItem("ADMIN_DEBUG") === "1";
+  });
+  const [selftestResult, setSelftestResult] = useState(null);
+  const [selftestOpen, setSelftestOpen] = useState(false);
+  const [selftesting, setSelftesting] = useState(false);
 
   const tabs = [
     { id: "timeline", label: "Timeline Debug", path: "/admin/timeline-debug" },
@@ -69,6 +76,18 @@ const AdminDashboard = () => {
     checkLogs();
   }, []);
 
+  useEffect(() => {
+    try {
+      if (consoleDebug) {
+        localStorage.setItem("ADMIN_DEBUG", "1");
+      } else {
+        localStorage.setItem("ADMIN_DEBUG", "0");
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [consoleDebug]);
+
   const isAdmin = me?.is_platform_admin === true;
 
   // Test admin connectivity
@@ -78,28 +97,38 @@ const AdminDashboard = () => {
 
     try {
       const result = await adminPing();
-      setPingStatus({
-        success: true,
-        message: result.message || "✅ Connected as platform admin",
-        details: result,
-      });
-    } catch (error) {
-      let message = "❌ ";
-      if (error.status === 401) {
-        message += "Not authenticated";
-      } else if (error.status === 403) {
-        message += "Not a platform admin";
-      } else if (error.status === 404) {
-        message += "Admin ping endpoint not implemented (404)";
-      } else if (error.status === 0) {
-        message += "Cannot connect to backend";
+      if (result?.success) {
+        setPingStatus({
+          success: true,
+          message: result.message || "✅ Connected as platform admin",
+          details: result,
+        });
       } else {
-        message += error.message || "Connection failed";
+        const err = result?.error || {};
+        const msg = err.message || "Connection failed";
+        const status = err.status || result?.status;
+        let message = "❌ ";
+        if (status === 401) {
+          message += "Not authenticated";
+        } else if (status === 403) {
+          message += "Not a platform admin";
+        } else if (status === 404) {
+          message += "Admin ping endpoint not implemented (404)";
+        } else if (status === 0) {
+          message += "Cannot connect to backend";
+        } else {
+          message += msg;
+        }
+        setPingStatus({
+          success: false,
+          message,
+          details: result,
+        });
       }
-
+    } catch (error) {
       setPingStatus({
         success: false,
-        message: message,
+        message: error?.message || "Connection failed",
         details: error,
       });
     } finally {
@@ -137,6 +166,42 @@ const AdminDashboard = () => {
           <p className="admin-subhead">Monitor and debug core system features</p>
         </div>
         <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "13px" }}>
+            <input
+              type="checkbox"
+              checked={consoleDebug}
+              onChange={(e) => setConsoleDebug(e.target.checked)}
+            />
+            Console debug
+          </label>
+          <button
+            onClick={async () => {
+              setSelftesting(true);
+              try {
+                const res = await adminSelftest();
+                setSelftestResult(res);
+                setSelftestOpen(true);
+                if (localStorage.getItem("ADMIN_DEBUG") === "1") {
+                  console.log("[ADMIN_SELFTEST]", res);
+                }
+              } catch (err) {
+                setSelftestResult({
+                  success: false,
+                  error: { message: err?.message || "Selftest failed", status: err?.status },
+                  request_id: err?.request_id,
+                  duration_ms: err?.duration_ms,
+                });
+                setSelftestOpen(true);
+              } finally {
+                setSelftesting(false);
+              }
+            }}
+            disabled={selftesting}
+            className="refresh-btn"
+            style={{ fontSize: "13px", padding: "8px 14px" }}
+          >
+            {selftesting ? "Running..." : "Run Selftest"}
+          </button>
           <button
             onClick={testAdminConnection}
             disabled={pinging}
@@ -210,6 +275,47 @@ const AdminDashboard = () => {
           </Routes>
         </AdminErrorBoundary>
       </div>
+
+      {selftestOpen && (
+        <div className="admin-modal-backdrop">
+          <div className="admin-modal">
+            <div className="modal-header">
+              <h3>Admin Selftest</h3>
+              <button onClick={() => setSelftestOpen(false)} className="close-btn">
+                ✕
+              </button>
+            </div>
+            <div className="modal-body">
+              {selftestResult ? (
+                <>
+                  <div style={{ fontWeight: 600, marginBottom: 8 }}>
+                    {selftestResult.success ? "✅ Passed" : "❌ Failed"}
+                  </div>
+                  {selftestResult.request_id && (
+                    <div className="error-meta">request_id: {selftestResult.request_id}</div>
+                  )}
+                  {selftestResult.duration_ms !== undefined && (
+                    <div className="error-meta">duration: {selftestResult.duration_ms}ms</div>
+                  )}
+                  {selftestResult.error?.message && (
+                    <div style={{ marginTop: 8 }}>
+                      <strong>Error:</strong> {String(selftestResult.error.message)}
+                    </div>
+                  )}
+                  <details style={{ marginTop: 12 }}>
+                    <summary>Raw response</summary>
+                    <pre className="error-body">
+                      {JSON.stringify(selftestResult, null, 2)}
+                    </pre>
+                  </details>
+                </>
+              ) : (
+                <div>Loading selftest result...</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

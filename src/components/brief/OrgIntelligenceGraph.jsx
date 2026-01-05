@@ -46,6 +46,10 @@ export default function OrgIntelligenceGraph() {
   const [rfInstance, setRfInstance] = useState(null);
   const canvasRef = useRef(null);
   const [workspaceId, setWorkspaceId] = useState(null);
+  const [allMembers, setAllMembers] = useState([]);
+  const [selectedRoomForEdit, setSelectedRoomForEdit] = useState(null);
+  const [addingMember, setAddingMember] = useState(false);
+  const [removingMember, setRemovingMember] = useState(false);
 
   // API data state
   const [graphData, setGraphData] = useState(null);
@@ -121,6 +125,31 @@ export default function OrgIntelligenceGraph() {
     };
   }, []);
 
+  // Fetch all organization members
+  useEffect(() => {
+    async function fetchMembers() {
+      try {
+        console.log("[OrgGraph] 👥 Fetching all org members...");
+        const response = await fetch(`${API_BASE_URL}/api/v1/users`, {
+          credentials: "include",
+        });
+
+        if (!response.ok) {
+          console.error("[OrgGraph] Failed to fetch members:", response.status);
+          return;
+        }
+
+        const users = await response.json();
+        console.log("[OrgGraph] Received members:", users.length);
+        setAllMembers(users);
+      } catch (err) {
+        console.error("[OrgGraph] Error fetching members:", err);
+      }
+    }
+
+    fetchMembers();
+  }, []);
+
   // Fetch organization graph data
   const fetchOrgData = useCallback(async () => {
     console.log('[OrgGraph] 🎯 fetchOrgData called');
@@ -185,6 +214,81 @@ export default function OrgIntelligenceGraph() {
       clearInterval(interval);
     };
   }, [fetchOrgData, workspaceId]);
+
+  // Add member to room
+  async function addMemberToRoom(userId, roomId) {
+    try {
+      setAddingMember(true);
+      console.log("[OrgGraph] Adding member", userId, "to room", roomId);
+
+      const response = await fetch(`${API_BASE_URL}/api/v1/workspaces/${roomId}/members`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          user_id: userId,
+          role: "member",
+        }),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to add member: ${errorText}`);
+      }
+
+      console.log("[OrgGraph] ✅ Member added successfully");
+      await fetchOrgData();
+    } catch (err) {
+      console.error("[OrgGraph] Error adding member:", err);
+      alert(`Failed to add member: ${err.message}`);
+    } finally {
+      setAddingMember(false);
+    }
+  }
+
+  // Remove member from room
+  async function removeMemberFromRoom(userId, roomId) {
+    try {
+      setRemovingMember(true);
+      console.log("[OrgGraph] Removing member", userId, "from room", roomId);
+
+      const confirmed = window.confirm("Remove this member from the room?");
+      if (!confirmed) {
+        setRemovingMember(false);
+        return;
+      }
+
+      const response = await fetch(`${API_BASE_URL}/api/v1/workspaces/${roomId}/members/${userId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to remove member: ${errorText}`);
+      }
+
+      console.log("[OrgGraph] ✅ Member removed successfully");
+      await fetchOrgData();
+    } catch (err) {
+      console.error("[OrgGraph] Error removing member:", err);
+      alert(`Failed to remove member: ${err.message}`);
+    } finally {
+      setRemovingMember(false);
+    }
+  }
+
+  // Get member details from ID
+  function getMemberDetails(memberId) {
+    if (!graphData?.members) return allMembers.find((m) => m.id === memberId) || null;
+    return graphData.members[memberId] || allMembers.find((m) => m.id === memberId) || null;
+  }
+
+  // Get rooms a member belongs to
+  function getMemberRooms(memberId) {
+    if (!graphData?.rooms) return [];
+    return graphData.rooms.filter((room) => room.member_ids?.includes(memberId));
+  }
 
   // Process rooms with position calculation
   const processedRooms = useMemo(() => {
@@ -361,112 +465,120 @@ export default function OrgIntelligenceGraph() {
   }
 
   return (
-    <div className="org-graph-shell">
-      <div className="org-graph-toolbar">
-        <div className="toolbar-left">
-          <input
-            className="org-search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search rooms..."
-          />
-          <select
-            className="org-select"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            {STATUS_ORDER.map((status) => (
-              <option key={status} value={status}>
-                {status === "all" ? "All statuses" : status}
-              </option>
-            ))}
-          </select>
-          <select
-            className="org-select"
-            value={timeWindow}
-            onChange={(e) => setTimeWindow(e.target.value)}
-          >
-            <option value="24h">Last 24h</option>
-            <option value="7d">Last 7 days</option>
-            <option value="30d">Last 30 days</option>
-            <option value="90d">Last 90 days</option>
-          </select>
+    <div className="org-graph-shell-3col">
+      {/* LEFT PANEL - All Members */}
+      <div className="org-members-panel">
+        <div className="panel-header">
+          <h3>Team Members</h3>
+          <span className="member-count">{allMembers.length} total</span>
         </div>
-        <div className="toolbar-right">
-          <label className="org-toggle">
-            <input
-              type="checkbox"
-              checked={showSentiment}
-              onChange={() => setShowSentiment((v) => !v)}
-            />
-            Sentiment
-          </label>
-          <label className="org-toggle">
-            <input
-              type="checkbox"
-              checked={showFires}
-              onChange={() => setShowFires((v) => !v)}
-            />
-            Fires
-          </label>
-          <label className="org-toggle">
-            <input
-              type="checkbox"
-              checked={showOverdue}
-              onChange={() => setShowOverdue((v) => !v)}
-            />
-            Overdue
-          </label>
-          <label className="org-toggle">
-            <input
-              type="checkbox"
-              checked={showLastActive}
-              onChange={() => setShowLastActive((v) => !v)}
-            />
-            Activity
-          </label>
-          <button className="toolbar-btn" onClick={handleRecenter}>
-            Recenter
-          </button>
+
+        <div className="members-list">
+          {allMembers.length === 0 ? (
+            <div className="empty-state">Loading members...</div>
+          ) : (
+            allMembers.map((member) => {
+              const memberRooms = getMemberRooms(member.id);
+              return (
+                <div
+                  key={member.id}
+                  className="member-item"
+                  onClick={() => {
+                    console.log("[OrgGraph] Selected member:", member.name, "in rooms:", memberRooms);
+                  }}
+                >
+                  <div className="member-info">
+                    <span className="member-name">{member.name}</span>
+                    <span className="member-email">{member.email}</span>
+                  </div>
+                  {memberRooms.length > 0 && (
+                    <div className="member-rooms-badges">
+                      {memberRooms.map((room) => (
+                        <span key={room.id} className="room-badge">
+                          {room.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
 
-      {/* Room Details */}
-      {selectedRoom && (
-        <div className="org-graph-description">
-          <div className="description-header">
-            <div>
-              <div className="description-title">{selectedRoom.name}</div>
-              <div className={`description-status ${selectedRoom.status.toLowerCase()}`}>
-                {selectedRoom.status}
-              </div>
-            </div>
+      {/* CENTER PANEL - Org Graph */}
+      <div className="org-graph-center">
+        <div className="org-graph-toolbar">
+          <div className="toolbar-left">
+            <input
+              className="org-search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search rooms..."
+            />
+            <select
+              className="org-select"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              {STATUS_ORDER.map((status) => (
+                <option key={status} value={status}>
+                  {status === "all" ? "All statuses" : status}
+                </option>
+              ))}
+            </select>
+            <select
+              className="org-select"
+              value={timeWindow}
+              onChange={(e) => setTimeWindow(e.target.value)}
+            >
+              <option value="24h">Last 24h</option>
+              <option value="7d">Last 7 days</option>
+              <option value="30d">Last 30 days</option>
+              <option value="90d">Last 90 days</option>
+            </select>
           </div>
-          <div className="description-content">
-            <div className="description-section">
-              <div className="description-section-title">Overview</div>
-              <p>{selectedRoom.memberCount} members • {selectedRoom.fires} conflicts • Last active {selectedRoom.lastActive}</p>
-            </div>
-            <div className="description-section">
-              <div className="description-section-title">Related Rooms</div>
-              <ul>
-                {relatedRooms.length > 0 ? (
-                  relatedRooms.map((room) => (
-                    <li key={room.id}>
-                      {room.name} • {room.overlap} shared members
-                    </li>
-                  ))
-                ) : (
-                  <li>No related rooms</li>
-                )}
-              </ul>
-            </div>
+          <div className="toolbar-right">
+            <label className="org-toggle">
+              <input
+                type="checkbox"
+                checked={showSentiment}
+                onChange={() => setShowSentiment((v) => !v)}
+              />
+              Sentiment
+            </label>
+            <label className="org-toggle">
+              <input
+                type="checkbox"
+                checked={showFires}
+                onChange={() => setShowFires((v) => !v)}
+              />
+              Fires
+            </label>
+            <label className="org-toggle">
+              <input
+                type="checkbox"
+                checked={showOverdue}
+                onChange={() => setShowOverdue((v) => !v)}
+              />
+              Overdue
+            </label>
+            <label className="org-toggle">
+              <input
+                type="checkbox"
+                checked={showLastActive}
+                onChange={() => setShowLastActive((v) => !v)}
+              />
+              Activity
+            </label>
+            <button className="toolbar-btn" onClick={handleRecenter}>
+              Recenter
+            </button>
           </div>
         </div>
-      )}
 
-      {/* Graph Canvas */}
-      <div className="org-graph-body">
+        {/* Graph Canvas */}
         <div className="org-graph-canvas" ref={canvasRef}>
           {hoveredRoom && (
             <div
@@ -484,10 +596,16 @@ export default function OrgIntelligenceGraph() {
             edges={edges}
             nodeTypes={nodeTypes}
             onInit={setRfInstance}
-            onNodeClick={(_, node) => setSelectedRoomId(node.id)}
+            onNodeClick={(_, node) => {
+              setSelectedRoomId(node.id);
+              setSelectedRoomForEdit(roomById.get(node.id));
+            }}
             onNodeMouseEnter={handleNodeHover}
             onNodeMouseLeave={() => setHoveredRoom(null)}
-            onPaneClick={() => setSelectedRoomId(null)}
+            onPaneClick={() => {
+              setSelectedRoomId(null);
+              setSelectedRoomForEdit(null);
+            }}
             fitView
             fitViewOptions={{ padding: 0.2 }}
           >
@@ -505,8 +623,106 @@ export default function OrgIntelligenceGraph() {
             />
             <Controls />
           </ReactFlow>
-        </div>
       </div>
     </div>
-  );
+    {/* RIGHT PANEL - Room Management */}
+    {selectedRoomForEdit && (
+      <div className="org-room-management">
+        <div className="panel-header">
+          <h3>{selectedRoomForEdit.name}</h3>
+          <span className={`status-badge ${selectedRoomForEdit.status.toLowerCase()}`}>
+            {selectedRoomForEdit.status}
+          </span>
+        </div>
+
+        {/* Room Stats */}
+        <div className="room-stats">
+          <div className="stat-item">
+            <span className="stat-label">Members</span>
+            <span className="stat-value">{selectedRoomForEdit.memberCount || 0}</span>
+          </div>
+          <div className="stat-item">
+            <span className="stat-label">Conflicts</span>
+            <span className="stat-value">{selectedRoomForEdit.fires || 0}</span>
+          </div>
+          <div className="stat-item">
+            <span className="stat-label">Overdue</span>
+            <span className="stat-value">{selectedRoomForEdit.overdue || 0}</span>
+          </div>
+        </div>
+
+        {/* Current Members */}
+        <div className="room-section">
+          <h4>Current Members</h4>
+          <div className="room-members-list">
+            {selectedRoomForEdit.memberIds && selectedRoomForEdit.memberIds.length > 0 ? (
+              selectedRoomForEdit.memberIds.map((memberId) => {
+                const member = getMemberDetails(memberId);
+                if (!member) return null;
+
+                return (
+                  <div key={memberId} className="room-member-row">
+                    <div className="member-details">
+                      <span className="member-name">{member.name}</span>
+                      <span className="member-email">{member.email}</span>
+                    </div>
+                    <button
+                      onClick={() => removeMemberFromRoom(memberId, selectedRoomForEdit.id)}
+                      className="btn-remove"
+                      disabled={removingMember}
+                      title="Remove from room"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="empty-state">No members in this room</div>
+            )}
+          </div>
+        </div>
+
+        {/* Add Member */}
+        <div className="room-section">
+          <h4>Add Member</h4>
+          <select
+            onChange={(e) => {
+              if (e.target.value) {
+                addMemberToRoom(e.target.value, selectedRoomForEdit.id);
+                e.target.value = "";
+              }
+            }}
+            disabled={addingMember}
+            className="add-member-select"
+          >
+            <option value="">{addingMember ? "Adding..." : "Select member to add..."}</option>
+            {allMembers
+              .filter((m) => !selectedRoomForEdit.memberIds?.includes(m.id))
+              .map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.email})
+                </option>
+              ))}
+          </select>
+        </div>
+
+        {/* Related Rooms */}
+        {relatedRooms.length > 0 && (
+          <div className="room-section">
+            <h4>Related Rooms</h4>
+            <ul className="related-rooms-list">
+              {relatedRooms.map((room) => (
+                <li key={room.id} className="related-room-item">
+                  <span>{room.name}</span>
+                  <span className="overlap-badge">{room.overlap} shared</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    )}
+  </div>
+);
 }

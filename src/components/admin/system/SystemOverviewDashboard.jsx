@@ -33,11 +33,17 @@ const SystemOverviewDashboard = () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await getSystemOverview(days);
-      setSystemData(data);
+      const resp = await getSystemOverview(days);
+      if (!resp?.success) {
+        setError(resp?.error || { message: "Failed to load system data", status: resp?.status });
+        setSystemData(null);
+      } else {
+        const payload = resp.data?.data || resp.data || null;
+        setSystemData(payload);
+      }
     } catch (err) {
       console.error("Failed to fetch system data:", err);
-      setError(err);
+      setError({ message: err?.message || "Failed to load system data", status: err?.status });
       setSystemData(null);
     } finally {
       setLoading(false);
@@ -57,15 +63,23 @@ const SystemOverviewDashboard = () => {
             .filter(Boolean)
         : [];
       const resp = await getAdminEvents(eventsDays, users, types);
-      const { events: evts = [], error: evError, request_id } = resp || {};
-      if (evError) {
-        setEventsError({ message: evError, request_id });
+      if (!resp?.success) {
+        setEventsError({
+          message: resp?.error?.message || resp?.error || "Failed to fetch events",
+          request_id: resp?.request_id,
+          status: resp?.status,
+          details: resp?.error?.body || resp?.error,
+        });
         setEvents([]);
-      } else {
-        setEvents(Array.isArray(evts) ? evts : []);
+        return;
       }
+      const evts = resp?.data?.events ?? resp?.events ?? [];
+      setEvents(Array.isArray(evts) ? evts : []);
     } catch (err) {
-      setEventsError(err);
+      setEventsError({
+        message: err?.message || "Failed to fetch events",
+        status: err?.status,
+      });
       setEvents([]);
     } finally {
       setEventsLoading(false);
@@ -162,10 +176,18 @@ const SystemOverviewDashboard = () => {
 
         {eventsError && (
           <div className="error-state">
-            <div style={{ fontWeight: 600 }}>Events unavailable</div>
+            <div style={{ fontWeight: 600 }}>Events fetch failed</div>
             <div>{eventsError.message || "Unknown error"}</div>
+            {eventsError.status !== undefined && (
+              <div className="error-meta">status: {eventsError.status}</div>
+            )}
             {eventsError.request_id && <div className="error-meta">request_id: {eventsError.request_id}</div>}
-            {eventsError.body && <pre className="error-body">{JSON.stringify(eventsError.body, null, 2)}</pre>}
+            {eventsError.details && (
+              <details style={{ marginTop: 8 }}>
+                <summary>Details</summary>
+                <pre className="error-body">{JSON.stringify(eventsError.details, null, 2)}</pre>
+              </details>
+            )}
           </div>
         )}
 

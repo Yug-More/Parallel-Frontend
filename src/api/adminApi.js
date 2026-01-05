@@ -15,13 +15,44 @@
 import { API_BASE_URL } from "../config";
 
 /**
- * Internal fetch wrapper that handles errors consistently
+ * Generate unique request ID for tracking
+ */
+function generateRequestId() {
+  return `req_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+}
+
+/**
+ * Centralized admin fetch wrapper with comprehensive debugging
+ *
+ * NEVER THROWS - Always returns normalized response object
+ *
  * @param {string} url - Full URL to fetch
  * @param {object} options - Fetch options
- * @returns {Promise<any>} - Parsed JSON response
- * @throws {AdminApiError} - Structured error with status, message, body
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object, request_id: string, duration_ms: number, status: number}>}
  */
+const responseCache = new Map();
+
 async function adminFetch(url, options = {}) {
+  const request_id = generateRequestId();
+  const startTime = Date.now();
+
+  const method = options.method || "GET";
+  const adminDebugEnabled =
+    typeof localStorage !== "undefined" && localStorage.getItem("ADMIN_DEBUG") === "1";
+  const cacheKey = options.cacheKey || url;
+  const ttlMs = options.ttlMs || 0;
+  const forceRefresh = options.forceRefresh === true;
+  const now = Date.now();
+
+  if (!forceRefresh && ttlMs > 0 && responseCache.has(cacheKey)) {
+    const cached = responseCache.get(cacheKey);
+    if (now - cached.ts < ttlMs) {
+      return cached.value;
+    }
+  }
+
+  console.log(`[AdminAPI] 🚀 ${request_id} Starting ${method} ${url}`);
+
   const config = {
     credentials: "include", // Always send cookies
     headers: {
@@ -32,55 +63,164 @@ async function adminFetch(url, options = {}) {
   };
 
   let response;
+  let body;
+  let status = 0;
+  let success = false;
+  let error = null;
+  let requestIdHeader = null;
+  let durationHeader = null;
+
   try {
-    response = await fetch(url, config);
+    response = await fetch(url, { ...config, signal: options.signal });
+    status = response.status;
+    requestIdHeader = response.headers.get("x-request-id");
+    durationHeader = Number(response.headers.get("x-duration-ms")) || null;
+
+    const elapsed = Date.now() - startTime;
+    console.log(`[AdminAPI] ⏱️  ${request_id} Response ${status} in ${elapsed}ms`);
+
+    // Parse response body safely
+    const contentType = response.headers.get("content-type");
+    try {
+      if (contentType && contentType.includes("application/json")) {
+        body = await response.json();
+      } else {
+        const text = await response.text();
+        body = { rawResponse: text };
+      }
+    } catch (parseError) {
+      console.error(`[AdminAPI] ❌ ${request_id} JSON parse failed:`, parseError);
+      body = {
+        parseError: "Failed to parse response body",
+        parseErrorMessage: parseError.message
+      };
+    }
+
   } catch (networkError) {
     // Network failure (no response from server)
-    throw {
-      status: 0,
-      message: "Network error - cannot reach backend",
-      body: { error: networkError.message },
-      originalError: networkError,
+    const elapsed = Date.now() - startTime;
+    const aborted = networkError?.name === "AbortError";
+    console.error(`[AdminAPI] 💥 ${request_id} Network error after ${elapsed}ms:`, networkError);
+
+    status = 0;
+    success = false;
+    error = aborted ? "Request aborted" : "Network error - cannot reach backend";
+    body = {
+      networkError: networkError.message,
+      networkErrorType: networkError.name
     };
   }
 
-  // Parse response body (could be JSON or text)
-  let body;
-  const contentType = response.headers.get("content-type");
-  try {
-    if (contentType && contentType.includes("application/json")) {
-      body = await response.json();
+  const duration_ms = Date.now() - startTime;
+  const resolvedRequestId = requestIdHeader || body?.request_id || request_id;
+  const resolvedDuration = durationHeader || body?.duration_ms || duration_ms;
+
+  // Envelope vs legacy detection
+  const isEnvelope = typeof body?.success === "boolean";
+
+  if (isEnvelope) {
+    success = !!body.success;
+    const envelopeError = body?.error;
+    if (!success) {
+      error =
+        typeof envelopeError === "object"
+          ? envelopeError
+          : { message: envelopeError || body?.message || body?.detail || "Request failed", status };
     } else {
-      const text = await response.text();
-      body = { rawResponse: text };
+      error = null;
     }
-  } catch (parseError) {
-    body = { error: "Failed to parse response body" };
+  } else {
+    // Legacy shape
+    if (status >= 400) {
+      success = false;
+      error = {
+        code: "HTTP_ERROR",
+        message: body?.detail || body?.error || body?.message || "Request failed",
+        details: body,
+        status,
+      };
+    } else {
+      success = true;
+      error = null;
+    }
   }
 
-  // If response is not OK, throw structured error
-  if (!response.ok) {
-    const errorMessage =
-      body?.error ||
-      body?.message ||
-      body?.detail ||
-      response.statusText ||
-      `HTTP ${response.status}`;
+  const normalizedError = success
+    ? null
+    : typeof error === "object"
+    ? error
+    : {
+        message: typeof error === "string" ? error : error?.message || "Unknown error",
+        status,
+        request_id: resolvedRequestId,
+        body,
+      };
 
-    throw {
-      status: response.status,
-      message: errorMessage,
-      body: body,
-      url: url,
-    };
+  // Normalize data for envelope/legacy
+  const normalizedData = isEnvelope
+    ? success
+      ? body?.data ?? body
+      : null
+    : success
+    ? body
+    : null;
+
+  // Console mirroring
+  if (!success || status >= 400) {
+    console.groupCollapsed(`[ADMIN_API_ERROR] ${method} ${url}`);
+    console.log("request_id:", resolvedRequestId);
+    console.log("status:", status);
+    console.log("duration_ms:", resolvedDuration);
+    console.log("error:", normalizedError);
+    console.log("debug:", { headers: { requestIdHeader, durationHeader }, measured: duration_ms });
+    console.log("raw_body:", body);
+    console.groupEnd();
+  } else if (adminDebugEnabled && body?.debug) {
+    console.groupCollapsed(`[ADMIN_API_DEBUG] ${method} ${url}`);
+    console.log("request_id:", resolvedRequestId);
+    console.log("duration_ms:", resolvedDuration);
+    console.log("debug:", body.debug);
+    console.groupEnd();
   }
 
-  return body;
+  // Construct normalized response
+  const result = {
+    success,
+    data: normalizedData,
+    error: normalizedError,
+    debug: {
+      url,
+      method,
+      request_id: resolvedRequestId,
+      duration_ms: resolvedDuration,
+      status,
+      timestamp: new Date().toISOString(),
+      responseBody: body,
+      legacy: !isEnvelope,
+    },
+    request_id: resolvedRequestId,
+    duration_ms: resolvedDuration,
+    status,
+  };
+
+  console.log(`[AdminAPI] 📦 ${request_id} Returning normalized response:`, {
+    success,
+    hasData: !!result.data,
+    error: normalizedError,
+    duration_ms: resolvedDuration,
+    status
+  });
+
+  if (ttlMs > 0 && success) {
+    responseCache.set(cacheKey, { ts: now, value: result });
+  }
+
+  return result;
 }
 
 /**
  * Test admin connectivity and permissions
- * @returns {Promise<{success: boolean, message: string}>}
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function adminPing() {
   const url = `${API_BASE_URL}/api/admin/_ping`;
@@ -89,7 +229,7 @@ export async function adminPing() {
 
 /**
  * Get list of all users (admin only)
- * @returns {Promise<{users: Array}>}
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function getAdminUsers() {
   const url = `${API_BASE_URL}/api/admin/users`;
@@ -99,35 +239,59 @@ export async function getAdminUsers() {
 /**
  * Get timeline debug data for a specific user
  * @param {string} userEmail - User email to debug
- * @returns {Promise<object>} - Timeline debug data
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function getTimelineDebug(userEmail) {
   if (!userEmail) {
-    throw {
+    return {
+      success: false,
+      data: null,
+      error: "User email is required",
+      debug: {
+        url: null,
+        method: 'GET',
+        request_id: generateRequestId(),
+        duration_ms: 0,
+        status: 400,
+        timestamp: new Date().toISOString(),
+        responseBody: { error: "Missing userEmail parameter" }
+      },
+      request_id: generateRequestId(),
+      duration_ms: 0,
       status: 400,
-      message: "User email is required",
-      body: { error: "Missing userEmail parameter" },
     };
   }
   const url = `${API_BASE_URL}/api/admin/timeline-debug/${encodeURIComponent(userEmail)}`;
-  return adminFetch(url, { method: "GET" });
+  return adminFetch(url, { method: "GET", ttlMs: 30000 });
 }
 
 /**
  * Trigger timeline refresh for a specific user
  * @param {string} userEmail - User email to refresh
- * @returns {Promise<object>} - Refresh status
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function triggerTimelineRefresh(userEmail) {
   if (!userEmail) {
-    throw {
+    return {
+      success: false,
+      data: null,
+      error: "User email is required",
+      debug: {
+        url: null,
+        method: 'POST',
+        request_id: generateRequestId(),
+        duration_ms: 0,
+        status: 400,
+        timestamp: new Date().toISOString(),
+        responseBody: { error: "Missing userEmail parameter" }
+      },
+      request_id: generateRequestId(),
+      duration_ms: 0,
       status: 400,
-      message: "User email is required",
-      body: { error: "Missing userEmail parameter" },
     };
   }
   const url = `${API_BASE_URL}/api/admin/timeline-debug/${encodeURIComponent(userEmail)}/refresh`;
-  return adminFetch(url, { method: "POST" });
+  return adminFetch(url, { method: "POST", forceRefresh: true });
 }
 
 /**
@@ -135,14 +299,26 @@ export async function triggerTimelineRefresh(userEmail) {
  * @param {string} userEmail - User email to debug
  * @param {string} startDate - Start date (YYYY-MM-DD)
  * @param {string} endDate - End date (YYYY-MM-DD)
- * @returns {Promise<object>} - VSCode debug data
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function getVSCodeDebug(userEmail, startDate, endDate) {
   if (!userEmail) {
-    throw {
+    return {
+      success: false,
+      data: null,
+      error: "User email is required",
+      debug: {
+        url: null,
+        method: 'GET',
+        request_id: generateRequestId(),
+        duration_ms: 0,
+        status: 400,
+        timestamp: new Date().toISOString(),
+        responseBody: { error: "Missing userEmail parameter" }
+      },
+      request_id: generateRequestId(),
+      duration_ms: 0,
       status: 400,
-      message: "User email is required",
-      body: { error: "Missing userEmail parameter" },
     };
   }
 
@@ -151,21 +327,33 @@ export async function getVSCodeDebug(userEmail, startDate, endDate) {
   if (endDate) params.append("end_date", endDate);
 
   const url = `${API_BASE_URL}/api/admin/vscode-debug/${encodeURIComponent(userEmail)}?${params.toString()}`;
-  return adminFetch(url, { method: "GET" });
+  return adminFetch(url, { method: "GET", forceRefresh: true });
 }
 
 /**
  * Get collaboration debug data for multiple users
  * @param {string[]} userEmails - Array of user emails (1-4)
  * @param {number} days - Number of days to analyze
- * @returns {Promise<object>} - Collaboration debug data
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function getCollaborationDebug(userEmails, days = 7) {
   if (!userEmails || userEmails.length === 0) {
-    throw {
+    return {
+      success: false,
+      data: null,
+      error: "At least one user email is required",
+      debug: {
+        url: null,
+        method: 'GET',
+        request_id: generateRequestId(),
+        duration_ms: 0,
+        status: 400,
+        timestamp: new Date().toISOString(),
+        responseBody: { error: "Missing userEmails parameter" }
+      },
+      request_id: generateRequestId(),
+      duration_ms: 0,
       status: 400,
-      message: "At least one user email is required",
-      body: { error: "Missing userEmails parameter" },
     };
   }
 
@@ -180,7 +368,7 @@ export async function getCollaborationDebug(userEmails, days = 7) {
 /**
  * Get system overview data
  * @param {number} days - Number of days to analyze
- * @returns {Promise<object>} - System overview data
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function getSystemOverview(days = 7) {
   const params = new URLSearchParams();
@@ -192,7 +380,7 @@ export async function getSystemOverview(days = 7) {
 
 /**
  * Get admin settings
- * @returns {Promise<object>} - Settings object
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function getAdminSettings() {
   const url = `${API_BASE_URL}/api/admin/settings`;
@@ -202,7 +390,7 @@ export async function getAdminSettings() {
 /**
  * Update admin settings
  * @param {object} settings - Settings payload
- * @returns {Promise<object>} - Updated settings
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function updateAdminSettings(settings = {}) {
   const url = `${API_BASE_URL}/api/admin/settings`;
@@ -216,7 +404,7 @@ export async function updateAdminSettings(settings = {}) {
  * Get admin logs
  * @param {string} source - Log source (timeline|admin|auth|etc)
  * @param {number} limit - Max log entries to fetch
- * @returns {Promise<object>} - Logs payload
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function getAdminLogs(source = "timeline", limit = 200, options = {}) {
   const params = new URLSearchParams();
@@ -229,7 +417,7 @@ export async function getAdminLogs(source = "timeline", limit = 200, options = {
 
 /**
  * Write a test log entry
- * @returns {Promise<object>}
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function writeTestLog() {
   const url = `${API_BASE_URL}/api/admin/logs/test`;
@@ -241,7 +429,7 @@ export async function writeTestLog() {
  * @param {number} days
  * @param {string[]} users
  * @param {string[]} types
- * @returns {Promise<object>}
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function getAdminEvents(days = 7, users = [], types = []) {
   const params = new URLSearchParams();
@@ -250,7 +438,7 @@ export async function getAdminEvents(days = 7, users = [], types = []) {
   types.forEach((t) => params.append("types", t));
 
   const url = `${API_BASE_URL}/api/admin/events?${params.toString()}`;
-  return adminFetch(url, { method: "GET" });
+  return adminFetch(url, { method: "GET", ttlMs: 10000 });
 }
 
 /**
@@ -259,14 +447,26 @@ export async function getAdminEvents(days = 7, users = [], types = []) {
  * @param {string} stageKey
  * @param {number} limit
  * @param {number} page
- * @returns {Promise<object>}
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function getTimelineStageDetails(userEmail, stageKey, limit = 50, page = 1) {
   if (!userEmail || !stageKey) {
-    throw {
+    return {
+      success: false,
+      data: null,
+      error: "User email and stage key are required",
+      debug: {
+        url: null,
+        method: 'GET',
+        request_id: generateRequestId(),
+        duration_ms: 0,
+        status: 400,
+        timestamp: new Date().toISOString(),
+        responseBody: { error: "Missing params" }
+      },
+      request_id: generateRequestId(),
+      duration_ms: 0,
       status: 400,
-      message: "User email and stage key are required",
-      body: { error: "Missing params" },
     };
   }
 
@@ -284,11 +484,27 @@ export async function getTimelineStageDetails(userEmail, stageKey, limit = 50, p
  * Get collaboration messages for a user
  * @param {string} userEmail
  * @param {number} limit
- * @returns {Promise<object>}
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function getCollaborationMessages(userEmail, limit = 20) {
   if (!userEmail) {
-    throw { status: 400, message: "User email is required", body: { error: "Missing user email" } };
+    return {
+      success: false,
+      data: null,
+      error: "User email is required",
+      debug: {
+        url: null,
+        method: 'GET',
+        request_id: generateRequestId(),
+        duration_ms: 0,
+        status: 400,
+        timestamp: new Date().toISOString(),
+        responseBody: { error: "Missing user email" }
+      },
+      request_id: generateRequestId(),
+      duration_ms: 0,
+      status: 400,
+    };
   }
   const params = new URLSearchParams();
   params.append("user_email", userEmail);
@@ -299,7 +515,7 @@ export async function getCollaborationMessages(userEmail, limit = 20) {
 
 /**
  * Get list of all organizations (admin only)
- * @returns {Promise<Array>} - Array of organization objects
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function getOrganizations() {
   const url = `${API_BASE_URL}/api/admin/orgs`;
@@ -309,14 +525,26 @@ export async function getOrganizations() {
 /**
  * Create a new organization (admin only)
  * @param {string} name - Organization name
- * @returns {Promise<object>} - Created organization with invite code
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function createOrganization(name) {
   if (!name || !name.trim()) {
-    throw {
+    return {
+      success: false,
+      data: null,
+      error: "Organization name is required",
+      debug: {
+        url: null,
+        method: 'POST',
+        request_id: generateRequestId(),
+        duration_ms: 0,
+        status: 400,
+        timestamp: new Date().toISOString(),
+        responseBody: { error: "Missing name parameter" }
+      },
+      request_id: generateRequestId(),
+      duration_ms: 0,
       status: 400,
-      message: "Organization name is required",
-      body: { error: "Missing name parameter" },
     };
   }
 
@@ -329,10 +557,19 @@ export async function createOrganization(name) {
 
 /**
  * Get all waitlist submissions (admin only)
- * @returns {Promise<{submissions: Array}>} - List of waitlist submissions
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
 export async function getWaitlistSubmissions() {
   const url = `${API_BASE_URL}/api/waitlist`;
+  return adminFetch(url, { method: "GET" });
+}
+
+/**
+ * Run admin selftest - tests all critical admin endpoints
+ * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
+ */
+export async function adminSelftest() {
+  const url = `${API_BASE_URL}/api/admin/_selftest`;
   return adminFetch(url, { method: "GET" });
 }
 

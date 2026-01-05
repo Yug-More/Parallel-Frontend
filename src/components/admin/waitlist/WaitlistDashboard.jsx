@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { getWaitlistSubmissions, formatAdminError } from '../../../api/adminApi';
+import { getWaitlistSubmissions } from '../../../api/adminApi';
+import AdminDebugPanel from '../shared/AdminDebugPanel';
 import './WaitlistDashboard.css';
 
 const WaitlistDashboard = () => {
@@ -16,16 +17,18 @@ const WaitlistDashboard = () => {
     setLoading(true);
     setError(null);
 
-    try {
-      const data = await getWaitlistSubmissions();
-      console.log('🎯 [ADMIN/Waitlist] Submissions loaded:', data?.submissions?.length || 0);
-      setSubmissions(data?.submissions || []);
-    } catch (err) {
-      console.error('❌ [ADMIN/Waitlist] Failed to load submissions:', err);
-      setError(err);
-    } finally {
-      setLoading(false);
+    const response = await getWaitlistSubmissions();
+    console.log('🎯 [ADMIN/Waitlist] Response:', response);
+
+    if (response.success) {
+      console.log('🎯 [ADMIN/Waitlist] Submissions loaded:', response.data?.submissions?.length || 0);
+      setSubmissions(response.data?.submissions || []);
+    } else {
+      console.error('❌ [ADMIN/Waitlist] Failed to load submissions:', response.error);
+      setError(response);
     }
+
+    setLoading(false);
   };
 
   const formatDate = (timestamp) => {
@@ -46,22 +49,27 @@ const WaitlistDashboard = () => {
   if (error) {
     return (
       <div className="waitlist-error">
-        <div style={{ fontWeight: 600, marginBottom: '8px' }}>Failed to load waitlist submissions</div>
-        <pre style={{ whiteSpace: 'pre-wrap', fontSize: '12px', fontFamily: 'monospace', margin: 0 }}>
-          {formatAdminError(error)}
-        </pre>
-        {error.status && (
-          <details style={{ marginTop: '12px', fontSize: '12px' }}>
-            <summary style={{ cursor: 'pointer', fontWeight: 500 }}>
-              Error Details (HTTP {error.status})
-            </summary>
-            <pre style={{ marginTop: '8px', padding: '12px', background: 'rgba(0,0,0,0.05)', borderRadius: '4px', overflow: 'auto' }}>
-              {JSON.stringify(error, null, 2)}
-            </pre>
-          </details>
-        )}
-        <button onClick={fetchSubmissions} style={{ marginTop: '12px', padding: '8px 16px', background: '#dc2626', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '13px' }}>
-          Retry
+        <div style={{ fontWeight: 600, marginBottom: '8px' }}>
+          Failed to load waitlist submissions
+        </div>
+
+        <AdminDebugPanel response={error} />
+
+        <button
+          onClick={fetchSubmissions}
+          style={{
+            marginTop: '16px',
+            padding: '10px 18px',
+            background: '#dc2626',
+            color: 'white',
+            border: 'none',
+            borderRadius: '6px',
+            cursor: 'pointer',
+            fontSize: '14px',
+            fontWeight: 600
+          }}
+        >
+          🔄 Retry
         </button>
       </div>
     );
