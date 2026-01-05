@@ -24,7 +24,7 @@ export default function Sidebar({
 }) {
   const isPlatformAdmin = currentUser?.is_platform_admin === true;
   const navItems = [
-    { label: "Intelligence" },
+    { label: "Timeline" },
     { label: "Manager" },
     { label: "VS Code", route: "/app/vscode", icon: <FiTerminal size={16} /> },
     { label: "Settings", route: "/app/settings" },

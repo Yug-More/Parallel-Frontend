@@ -10,6 +10,7 @@ import WaitlistDashboard from "./waitlist/WaitlistDashboard";
 import { API_BASE_URL } from "../../config";
 import { adminPing, getAdminLogs } from "../../api/adminApi";
 import "./AdminDashboard.css";
+import AdminErrorBoundary from "./AdminErrorBoundary";
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -196,16 +197,18 @@ const AdminDashboard = () => {
       </div>
 
       <div className="admin-content">
-        <Routes>
-          <Route path="/" element={<Navigate to="/admin/timeline-debug" replace />} />
-          <Route path="/timeline-debug" element={<TimelineDebugDashboard />} />
-          <Route path="/vscode-debug" element={<VSCodeDebugDashboard />} />
-          <Route path="/collaboration-debug" element={<CollaborationDebugDashboard />} />
-          <Route path="/system-overview" element={<SystemOverviewDashboard />} />
-          <Route path="/waitlist" element={<WaitlistDashboard />} />
-          <Route path="/logs" element={<AdminLogsDashboard />} />
-          <Route path="/organizations" element={<OrganizationManagement />} />
-        </Routes>
+        <AdminErrorBoundary>
+          <Routes>
+            <Route path="/" element={<Navigate to="/admin/timeline-debug" replace />} />
+            <Route path="/timeline-debug" element={<TimelineDebugDashboard />} />
+            <Route path="/vscode-debug" element={<VSCodeDebugDashboard />} />
+            <Route path="/collaboration-debug" element={<CollaborationDebugDashboard />} />
+            <Route path="/system-overview" element={<SystemOverviewDashboard />} />
+            <Route path="/waitlist" element={<WaitlistDashboard />} />
+            <Route path="/logs" element={<AdminLogsDashboard />} />
+            <Route path="/organizations" element={<OrganizationManagement />} />
+          </Routes>
+        </AdminErrorBoundary>
       </div>
     </div>
   );

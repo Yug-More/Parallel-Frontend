@@ -12,7 +12,6 @@ import SettingsPage from "./pages/SettingsPage";
 import DailyBrief from "./pages/DailyBrief";
 import OrgMap from "./pages/OrgMap";
 import Outbound from "./pages/Outbound";
-import Intelligence from "./pages/Intelligence";
 import OAuthAuthorize from "./pages/OAuthAuthorize";
 import ErrorBoundary from "./components/ErrorBoundary";
 
@@ -93,16 +92,6 @@ function OutboundApp() {
     <ThemeProvider>
       <TaskProvider>
         <Outbound />
-      </TaskProvider>
-    </ThemeProvider>
-  );
-}
-
-function IntelligenceApp() {
-  return (
-    <ThemeProvider>
-      <TaskProvider>
-        <Intelligence />
       </TaskProvider>
     </ThemeProvider>
   );

@@ -7,7 +7,7 @@ import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
 import { fetchTeam, getChatMessages, createChat, listAllChats } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
-import Intelligence from "./Intelligence";
+import Timeline from "./Timeline";
 import SettingsPage from "./SettingsPage";
 import VscodePage from "./VscodePage";
 import RightSidebarPanel from "../components/RightSidebarPanel";
@@ -101,7 +101,7 @@ export default function Dashboard({ user: propUser }) {
   const [loadingRoom, setLoadingRoom] = useState(true);
 
   // UI state
-  const [activeTool, setActiveTool] = useState("Intelligence");
+  const [activeTool, setActiveTool] = useState("Timeline");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
   );
@@ -826,7 +826,7 @@ export default function Dashboard({ user: propUser }) {
         <div style={{ gridColumn: "span 2", width: "100%" }}>
           <Manager currentUser={user} />
         </div>
-      ) : activeTool === "Intelligence" ? (
+      ) : activeTool === "Timeline" ? (
         <div
           style={{
             gridColumn: "span 2",
@@ -836,7 +836,7 @@ export default function Dashboard({ user: propUser }) {
             maxHeight: "100vh",
           }}
         >
-          <Intelligence onHistoryChange={bumpHistory} />
+          <Timeline onHistoryChange={bumpHistory} />
         </div>
       ) : (
         <>

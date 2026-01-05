@@ -10,10 +10,12 @@ import {
   createRoom,
   deleteRoom,
 } from "../lib/tasksApi";
+import OrgIntelligenceGraph from "../components/brief/OrgIntelligenceGraph";
 
 const tabs = [
   { id: "team", label: "Team" },
   { id: "rooms", label: "Rooms" },
+  { id: "org", label: "Organization" },
 ];
 
 export default function Manager({ currentUser }) {
@@ -234,11 +236,11 @@ export default function Manager({ currentUser }) {
                   <div className="roles">{m.status || "active"}</div>
                 </div>
               ))}
-            </div>
-          </Motion.div>
-        )}
+        </div>
+      </Motion.div>
+    )}
 
-{activeTab === "rooms" && (
+    {activeTab === "rooms" && (
   <Motion.div
             key="rooms"
             initial={{ opacity: 0, y: 8 }}
@@ -377,10 +379,28 @@ export default function Manager({ currentUser }) {
                     </div>
                   );
                 })}
-              </div>
-            </div>
-          </Motion.div>
-        )}
+          </div>
+        </div>
+      </Motion.div>
+    )}
+
+    {activeTab === "org" && (
+      <Motion.div
+        key="org"
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8 }}
+        className="manager-panel"
+      >
+        <div className="panel-header">
+          <div>
+            <h3>Organization</h3>
+            <p className="subhead">Visualize rooms and connections.</p>
+          </div>
+        </div>
+        <OrgIntelligenceGraph />
+      </Motion.div>
+    )}
 
       </AnimatePresence>
     </div>

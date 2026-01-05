@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getTimelineDebug, triggerTimelineRefresh, formatAdminError, getTimelineStageDetails } from "../../../api/adminApi";
 import { API_BASE_URL } from "../../../config";
 import UserSelector from "../UserSelector";
@@ -26,6 +26,8 @@ const TimelineDebugDashboard = () => {
   const [stageDetailPage, setStageDetailPage] = useState(1);
   const [stageDetailLoading, setStageDetailLoading] = useState(false);
   const [stageDetailError, setStageDetailError] = useState(null);
+  const [stageDetailCached, setStageDetailCached] = useState(false);
+  const stageCacheRef = useRef(new Map());
 
   useEffect(() => {
     if (selectedUser) {
@@ -92,13 +94,23 @@ const TimelineDebugDashboard = () => {
     setPolling(false);
   };
 
-  const loadStageDetails = async (stageKey, page = 1) => {
+  const loadStageDetails = async (stageKey, page = 1, force = false) => {
     if (!selectedUser || !stageKey) return;
-    setStageDetailLoading(true);
-    setStageDetailError(null);
+    const key = `${selectedUser}::${stageKey}::${page}::50::${timelineData?.last_refresh || "none"}`;
     setStageDetailPage(page);
+    setStageDetailError(null);
+    // Use cache if available
+    if (!force && stageCacheRef.current.has(key)) {
+      setStageDetail(stageCacheRef.current.get(key));
+      setStageDetailCached(true);
+      return;
+    }
+
+    setStageDetailLoading(true);
+    setStageDetailCached(false);
     try {
       const data = await getTimelineStageDetails(selectedUser, stageKey, 50, page);
+      stageCacheRef.current.set(key, data);
       setStageDetail(data);
     } catch (err) {
       setStageDetailError(err);
@@ -315,6 +327,8 @@ const TimelineDebugDashboard = () => {
               loading={stageDetailLoading}
               error={stageDetailError}
               page={stageDetailPage}
+              isCached={stageDetailCached}
+              onRefresh={() => loadStageDetails(selectedStage, stageDetailPage, true)}
               onPageChange={(nextPage) => {
                 if (nextPage < 1) return;
                 loadStageDetails(selectedStage, nextPage);

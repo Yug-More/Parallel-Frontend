@@ -8,6 +8,8 @@ const StageDetailsPanel = ({
   error = null,
   page = 1,
   onPageChange = () => {},
+  isCached = false,
+  onRefresh = null,
 }) => {
   if (!stage) {
     return (
@@ -40,6 +42,12 @@ const StageDetailsPanel = ({
           </div>
         )}
       </div>
+      {isCached && <div className="error-meta">Cached</div>}
+      {onRefresh && (
+        <button className="refresh-btn" onClick={() => onRefresh()} style={{ marginTop: 8 }}>
+          Refresh stage
+        </button>
+      )}
 
       {loading && <div className="loading-state">Loading stage items...</div>}
 

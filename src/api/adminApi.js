@@ -218,13 +218,13 @@ export async function updateAdminSettings(settings = {}) {
  * @param {number} limit - Max log entries to fetch
  * @returns {Promise<object>} - Logs payload
  */
-export async function getAdminLogs(source = "timeline", limit = 200) {
+export async function getAdminLogs(source = "timeline", limit = 200, options = {}) {
   const params = new URLSearchParams();
   if (source) params.append("source", source);
   if (limit) params.append("limit", limit.toString());
 
   const url = `${API_BASE_URL}/api/admin/logs?${params.toString()}`;
-  return adminFetch(url, { method: "GET" });
+  return adminFetch(url, { method: "GET", ...options });
 }
 
 /**
@@ -277,6 +277,23 @@ export async function getTimelineStageDetails(userEmail, stageKey, limit = 50, p
   const url = `${API_BASE_URL}/api/admin/timeline-debug/${encodeURIComponent(
     userEmail
   )}/stage/${encodeURIComponent(stageKey)}?${params.toString()}`;
+  return adminFetch(url, { method: "GET" });
+}
+
+/**
+ * Get collaboration messages for a user
+ * @param {string} userEmail
+ * @param {number} limit
+ * @returns {Promise<object>}
+ */
+export async function getCollaborationMessages(userEmail, limit = 20) {
+  if (!userEmail) {
+    throw { status: 400, message: "User email is required", body: { error: "Missing user email" } };
+  }
+  const params = new URLSearchParams();
+  params.append("user_email", userEmail);
+  if (limit) params.append("limit", limit.toString());
+  const url = `${API_BASE_URL}/api/admin/collaboration/messages?${params.toString()}`;
   return adminFetch(url, { method: "GET" });
 }
 

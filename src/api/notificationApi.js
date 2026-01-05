@@ -1,25 +1,9 @@
 import { API_BASE_URL } from "../config";
 
-/**
- * Fetch notifications for the current user
- * @param {Object} options - Query options
- * @param {boolean} options.unreadOnly - Only fetch unread notifications
- * @param {number} options.limit - Max number of notifications to fetch
- * @returns {Promise<Object>} Notification data with counts and items
- */
-export async function getNotifications({ unreadOnly = true, limit = 50 } = {}) {
-  const params = new URLSearchParams();
-  if (unreadOnly) params.append("unread_only", "true");
-  params.append("limit", limit.toString());
-
+export async function getNotifications(unreadOnly = false, limit = 50) {
   const response = await fetch(
-    `${API_BASE_URL}/api/notifications?${params}`,
-    {
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-      },
-    }
+    `${API_BASE_URL}/api/v1/notifications?unread_only=${unreadOnly}&limit=${limit}`,
+    { credentials: "include" }
   );
 
   if (!response.ok) {
@@ -29,20 +13,12 @@ export async function getNotifications({ unreadOnly = true, limit = 50 } = {}) {
   return response.json();
 }
 
-/**
- * Mark a notification as read
- * @param {string} notificationId - ID of the notification to mark as read
- * @returns {Promise<Object>} Updated notification
- */
 export async function markNotificationRead(notificationId) {
   const response = await fetch(
-    `${API_BASE_URL}/api/notifications/${notificationId}/read`,
+    `${API_BASE_URL}/api/v1/notifications/${notificationId}/read`,
     {
-      method: "POST",
+      method: "PATCH",
       credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-      },
     }
   );
 
@@ -53,19 +29,12 @@ export async function markNotificationRead(notificationId) {
   return response.json();
 }
 
-/**
- * Mark all notifications as read
- * @returns {Promise<Object>} Result with count of updated notifications
- */
 export async function markAllNotificationsRead() {
   const response = await fetch(
-    `${API_BASE_URL}/api/notifications/mark-all-read`,
+    `${API_BASE_URL}/api/v1/notifications/mark-all-read`,
     {
-      method: "POST",
+      method: "PATCH",
       credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-      },
     }
   );
 
@@ -82,7 +51,7 @@ export async function markAllNotificationsRead() {
  * @returns {Promise<Object>} Summarized notification data
  */
 export async function getNotificationSummary() {
-  const data = await getNotifications({ unreadOnly: true, limit: 100 });
+  const data = await getNotifications(true, 100);
 
   // Parse data from backend
   // Expected format from backend:

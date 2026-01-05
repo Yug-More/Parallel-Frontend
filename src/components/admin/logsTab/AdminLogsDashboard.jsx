@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getAdminLogs, writeTestLog } from "../../../api/adminApi";
 import "../AdminDashboard.css";
 import "./Logs.css";
@@ -30,6 +30,8 @@ const AdminLogsDashboard = () => {
   const [lastFetched, setLastFetched] = useState(null);
   const [writingTest, setWritingTest] = useState(false);
   const [supportedSources, setSupportedSources] = useState(SOURCES.map((s) => s.id));
+  const [slowNotice, setSlowNotice] = useState(false);
+  const abortRef = useRef(null);
 
   const entries = useMemo(() => {
     if (!logsData) return [];
@@ -59,15 +61,20 @@ const AdminLogsDashboard = () => {
   const loadLogs = async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
     setError(null);
+    setSlowNotice(false);
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const timeoutId = setTimeout(() => setSlowNotice(true), 10000);
     try {
       let data;
       try {
-        data = await getAdminLogs(source, limit);
+        data = await getAdminLogs(source, limit, { signal: controller.signal });
       } catch (err) {
         if (err?.status === 422 || err?.status === 404) {
           // Fallback: try without source param
           try {
-            data = await getAdminLogs(undefined, limit);
+            data = await getAdminLogs(undefined, limit, { signal: controller.signal });
             // Mark this source unsupported
             setSupportedSources((prev) => prev.filter((s) => s !== source));
           } catch (fallbackErr) {
@@ -82,6 +89,8 @@ const AdminLogsDashboard = () => {
     } catch (err) {
       setError(err);
     } finally {
+      clearTimeout(timeoutId);
+      if (abortRef.current === controller) abortRef.current = null;
       if (!silent) setLoading(false);
     }
   };
@@ -167,6 +176,7 @@ const AdminLogsDashboard = () => {
       )}
 
       {loading && !entries.length && <div className="loading-state">Loading logs...</div>}
+      {slowNotice && !error && <div className="error-meta">Taking longer than expected…</div>}
 
       {!loading && !error && sortedEntries.length === 0 && (
         <div className="empty-state">

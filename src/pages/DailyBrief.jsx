@@ -3,16 +3,14 @@ import { formatDistanceToNow } from "date-fns";
 import { useNavigate, Link } from "react-router-dom";
 import "./Auth.css";
 import { API_BASE_URL } from "../config";
-import { getIntegrationsStatus } from "../lib/tasksApi";
+import { getIntegrationsStatus, getTimeline } from "../lib/tasksApi";
 import Timeline from "../components/brief/Timeline";
 import DebugContextModal from "../components/brief/DebugContextModal";
 import CompletedSidebar from "../components/brief/CompletedSidebar";
-import OrgIntelligenceGraph from "../components/brief/OrgIntelligenceGraph";
 import OutboundBrief from "../components/brief/OutboundBrief";
 
 const tabs = [
   { id: "personal", label: "Personal" },
-  { id: "org", label: "Org" },
   { id: "outbound", label: "Outbound" },
 ];
 
@@ -155,83 +153,36 @@ export default function DailyBrief({
     setError("");
     setMissing([]);
     try {
-      // console.log("🔴 [TIMELINE] About to fetch timeline / canon");
-      const response = await fetch(`${API_BASE_URL}/api/canon`, {
-        credentials: "include",
+      const data = await getTimeline();
+
+      const dailyGoals = Array.isArray(data?.daily_goals)
+        ? { normal: data.daily_goals }
+        : data?.daily_goals || {};
+      const weeklyFocus = Array.isArray(data?.weekly_focus)
+        ? { normal: data.weekly_focus }
+        : data?.weekly_focus || {};
+      const monthlyObjectives = Array.isArray(data?.monthly_objectives)
+        ? { normal: data.monthly_objectives }
+        : data?.monthly_objectives || {};
+
+      const timeline = validateTimelineSchema({
+        "1d": Object.keys(dailyGoals).length ? dailyGoals : data?.timeline?.["1d"] || {},
+        "7d": Object.keys(weeklyFocus).length ? weeklyFocus : data?.timeline?.["7d"] || {},
+        "28d": Object.keys(monthlyObjectives).length ? monthlyObjectives : data?.timeline?.["28d"] || {},
       });
 
-      const raw = await response.text();
-
-      // console.log("🔴 [TIMELINE] Response status:", response.status);
-      // console.log("🔴 [TIMELINE] Raw response text length:", raw?.length || 0);
-
-      let data = null;
-      try {
-        data = raw ? JSON.parse(raw) : null;
-        // console.log("🔴 [TIMELINE] Parsed data keys:", data ? Object.keys(data) : null);
-        // console.log("🔴 [TIMELINE] Timeline raw object:", data?.timeline);
-        // console.log("🔴 [TIMELINE] 1d object:", data?.timeline?.["1d"]);
-        // console.log("🔴 [TIMELINE] 1d.urgent:", data?.timeline?.["1d"]?.urgent);
-        // console.log("🔴 [TIMELINE] 1d.normal:", data?.timeline?.["1d"]?.normal);
-      } catch (err) {
-        console.error("[Canon] JSON parse error:", err);
-        if (response.ok) throw err;
-      }
-
-      if (!response.ok) {
-        console.error("[Canon] Fetch failed:", response.status, raw);
-        throw new Error(`HTTP ${response.status}`);
-      }
-
-      // console.log("[Canon] Loaded brief:", {
-      //   status: response.status,
-      //   hasTimeline: !!data?.timeline,
-      //   hasPriorities: !!data?.priorities,
-      //   keys: data ? Object.keys(data) : [],
-      // });
-      if (!data || typeof data !== "object") {
-        console.error("[Canon] Unexpected response shape:", data);
-        throw new Error("Invalid canon response");
-      }
-
-      if (data?.error === "missing_integrations") {
-        setMissing(data.missing || ["Gmail", "Calendar"]);
-        setBrief(null);
-        setSyncing(false);
-        setLoadingBrief(false);
-        return;
-      }
-
-      if (data.exists === false) {
-        setBrief(null);
-        setCanonicalPlan(null);
-        setSyncing(false);
-        setLoadingBrief(false);
-        return;
-      }
-
       const canonPersonal = {
-        timeline: validateTimelineSchema(data.timeline || {}),
-        priorities: data.priorities || [],
-        integrations: data.integrations || {},
-        data_stale: data.data_stale || false,
-        needs_reconnect: data.needs_reconnect || false,
-        last_sync: data.last_sync || data.last_ai_sync || null,
+        timeline,
+        priorities: data?.priorities || [],
+        integrations: data?.integrations || {},
+        data_stale: data?.data_stale || false,
+        needs_reconnect: data?.needs_reconnect || false,
+        last_sync: data?.last_sync || data?.last_ai_sync || null,
       };
 
-      // Log only if there are OAuth/sync issues
-      // if (data.needs_reconnect || data.data_stale) {
-      //   console.log('[Canon] OAuth/Sync status:', {
-      //     needs_reconnect: data.needs_reconnect,
-      //     data_stale: data.data_stale,
-      //     integrations: data.integrations,
-      //     last_sync: data.last_sync,
-      //   });
-      // }
-
       setCanonicalPlan({ personal: canonPersonal });
-      setLastAiSync(data.last_ai_sync || null);
-      setLastSync(data.last_sync || data.last_ai_sync || null);
+      setLastAiSync(data?.last_ai_sync || null);
+      setLastSync(data?.last_sync || data?.last_ai_sync || null);
       setBrief({ personal: canonPersonal });
       setSyncing(false);
       setLoadingBrief(false);
@@ -998,7 +949,6 @@ export default function DailyBrief({
                   </div>
                 </>
               )}
-              {activeTab === "org" && <OrgIntelligenceGraph />}
               {activeTab === "outbound" && (
                 <OutboundBrief data={activeBrief.outbound} />
               )}

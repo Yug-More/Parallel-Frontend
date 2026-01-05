@@ -356,6 +356,32 @@ export async function getRoomDetails(roomId) {
   } // adasa
 }
 
+// Org graph data
+export async function getOrgGraphData(workspaceId = 1) {
+  const res = await fetch(`${API_BASE_URL}/api/v1/workspaces/${workspaceId}/org-graph`, {
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Failed to fetch org graph (${res.status}): ${errText}`);
+  }
+  return res.json();
+}
+
+// ---- Timeline ----
+export async function getTimeline() {
+  const res = await fetch(`${API_BASE_URL}/api/v1/users/me/timeline`, {
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Failed to fetch timeline (${res.status}): ${errText}`);
+  }
+
+  return res.json();
+}
+
 // ---- Room Membership ----
 export async function getUserRooms(userId) {
   try {

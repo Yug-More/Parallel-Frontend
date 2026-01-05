@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { getCollaborationDebug, formatAdminError } from "../../../api/adminApi";
+import { getCollaborationDebug, formatAdminError, getCollaborationMessages } from "../../../api/adminApi";
 import MultiUserSelector from "../MultiUserSelector";
 import MetricCard from "../shared/MetricCard";
 import InteractionGraph from "./InteractionGraph";
@@ -11,6 +11,10 @@ const CollaborationDebugDashboard = () => {
   const [collabData, setCollabData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [historyDepth, setHistoryDepth] = useState(20);
+  const [liveOnly, setLiveOnly] = useState(true);
+  const [messagesByUser, setMessagesByUser] = useState({});
+  const [messagesError, setMessagesError] = useState(null);
 
   useEffect(() => {
     if (selectedUsers.length > 0) {
@@ -18,6 +22,11 @@ const CollaborationDebugDashboard = () => {
       fetchCollabData();
     }
   }, [selectedUsers, days]);
+
+  useEffect(() => {
+    if (!selectedUsers.length || liveOnly) return;
+    fetchMessagesForUsers();
+  }, [selectedUsers, historyDepth, liveOnly]);
 
   const fetchCollabData = async () => {
     console.log("🤝 [ADMIN/CollabDebug] Fetching collaboration data");
@@ -39,6 +48,21 @@ const CollaborationDebugDashboard = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const fetchMessagesForUsers = async () => {
+    setMessagesError(null);
+    const results = {};
+    for (const email of selectedUsers) {
+      try {
+        const data = await getCollaborationMessages(email, historyDepth);
+        results[email] = Array.isArray(data?.messages) ? data.messages : Array.isArray(data) ? data : [];
+      } catch (err) {
+        setMessagesError(err);
+        results[email] = [];
+      }
+    }
+    setMessagesByUser(results);
   };
 
   return (
@@ -65,6 +89,28 @@ const CollaborationDebugDashboard = () => {
               <option value={30}>30 days</option>
             </select>
           </div>
+        )}
+
+        {selectedUsers.length > 0 && (
+          <>
+            <div className="days-selector">
+              <label>History depth</label>
+              <select
+                value={historyDepth}
+                onChange={(e) => setHistoryDepth(parseInt(e.target.value, 10))}
+                className="days-select"
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
+            <label className="auto-refresh-toggle">
+              <input type="checkbox" checked={liveOnly} onChange={(e) => setLiveOnly(e.target.checked)} />
+              <span>Live only</span>
+            </label>
+          </>
         )}
       </div>
 
@@ -219,6 +265,34 @@ const CollaborationDebugDashboard = () => {
                     ) : (
                       <span className="notification-status unread">📬 Unread</span>
                     )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!liveOnly && selectedUsers.length > 0 && (
+            <div className="section">
+              <h2>Recent Messages (last {historyDepth})</h2>
+              {messagesError && (
+                <div className="error-state">
+                  {messagesError.status === 404 ? "Not available (backend not deployed)" : messagesError.message || "Failed to load messages"}
+                </div>
+              )}
+              <div className="chats-grid">
+                {selectedUsers.map((email) => (
+                  <div key={email} className="chat-box" style={{ maxHeight: 260, overflowY: "auto" }}>
+                    <div className="chat-header">
+                      <span className="chat-participants">{email}</span>
+                      <span className="chat-count">{messagesByUser[email]?.length || 0} msgs</span>
+                    </div>
+                    {(messagesByUser[email] || []).map((msg, idx) => (
+                      <div key={idx} className="notification-message" style={{ marginBottom: 6 }}>
+                        <div className="chat-time">{msg.timestamp ? new Date(msg.timestamp).toLocaleString() : ""}</div>
+                        <div>{msg.text || msg.message || JSON.stringify(msg)}</div>
+                      </div>
+                    ))}
+                    {(messagesByUser[email] || []).length === 0 && <div className="text-gray-500">No history</div>}
                   </div>
                 ))}
               </div>

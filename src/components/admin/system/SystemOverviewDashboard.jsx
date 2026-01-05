@@ -56,8 +56,14 @@ const SystemOverviewDashboard = () => {
             .map((t) => t.trim())
             .filter(Boolean)
         : [];
-      const data = await getAdminEvents(eventsDays, users, types);
-      setEvents(data?.events || []);
+      const resp = await getAdminEvents(eventsDays, users, types);
+      const { events: evts = [], error: evError, request_id } = resp || {};
+      if (evError) {
+        setEventsError({ message: evError, request_id });
+        setEvents([]);
+      } else {
+        setEvents(Array.isArray(evts) ? evts : []);
+      }
     } catch (err) {
       setEventsError(err);
       setEvents([]);
@@ -67,31 +73,32 @@ const SystemOverviewDashboard = () => {
   };
 
   const buildNodes = (evts) => {
-    const users = Array.from(
-      new Set(
-        evts.flatMap((e) => [e.user, e.target_user]).filter(Boolean)
-      )
-    );
-    const userIndex = Object.fromEntries(users.map((u, idx) => [u, idx]));
-    const sorted = [...evts].sort(
-      (a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0)
-    );
-    return sorted.map((ev, idx) => {
-      const lane = userIndex[ev.user] ?? 0;
-      return {
-        id: ev.id || `ev-${idx}`,
-        position: { x: lane * 220, y: idx * 80 },
-        data: { label: `${ev.type || "event"}\n${ev.user || ""}` },
-        style: {
-          padding: 8,
-          borderRadius: 6,
-          border: "1px solid #e5e7eb",
-          background: "#f9fafb",
-          fontSize: 12,
-          whiteSpace: "pre-wrap",
-        },
-      };
-    });
+    try {
+      const users = Array.from(new Set(evts.flatMap((e) => [e.user, e.target_user]).filter(Boolean)));
+      const userIndex = Object.fromEntries(users.map((u, idx) => [u, idx]));
+      const sorted = Array.isArray(evts)
+        ? [...evts].sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0))
+        : [];
+      return sorted.map((ev, idx) => {
+        const lane = userIndex[ev.user] ?? 0;
+        return {
+          id: ev.id || `ev-${idx}`,
+          position: { x: lane * 220, y: idx * 80 },
+          data: { label: `${ev.type || "event"}\n${ev.user || ""}` },
+          style: {
+            padding: 8,
+            borderRadius: 6,
+            border: "1px solid #e5e7eb",
+            background: "#f9fafb",
+            fontSize: 12,
+            whiteSpace: "pre-wrap",
+          },
+        };
+      });
+    } catch (err) {
+      console.error("Failed to build nodes:", err);
+      return [];
+    }
   };
 
   const buildEdges = (evts) => {
@@ -155,9 +162,9 @@ const SystemOverviewDashboard = () => {
 
         {eventsError && (
           <div className="error-state">
-            <div style={{ fontWeight: 600 }}>Failed to load events</div>
-            <div className="error-meta">Status: {eventsError.status || "unknown"}</div>
+            <div style={{ fontWeight: 600 }}>Events unavailable</div>
             <div>{eventsError.message || "Unknown error"}</div>
+            {eventsError.request_id && <div className="error-meta">request_id: {eventsError.request_id}</div>}
             {eventsError.body && <pre className="error-body">{JSON.stringify(eventsError.body, null, 2)}</pre>}
           </div>
         )}
