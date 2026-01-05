@@ -8,6 +8,12 @@ import { API_BASE_URL } from "../config";
 import { createChat, renameChat, deleteChat } from "../lib/tasksApi";
 import MentionInput from "./common/MentionInput";
 
+const ADMIN_EMAILS = [
+  "sev777spag3@yahoo.com",
+  "severin.spagnola@sjsu.edu",
+  "minecraftseverin@gmail.com",
+];
+
 export default function Sidebar({
   active = "Team",
   onSelect = () => {},
@@ -22,7 +28,10 @@ export default function Sidebar({
   onChatRename = () => {},  // ADD THIS
   onChatDelete = () => {},  // ADD THIS
 }) {
-  const isPlatformAdmin = currentUser?.is_platform_admin === true;
+  // Check both backend flag and hardcoded admin emails
+  const isPlatformAdmin =
+    currentUser?.is_platform_admin === true ||
+    ADMIN_EMAILS.includes((currentUser?.email || "").toLowerCase());
   const navItems = [
     { label: "Timeline" },
     { label: "Manager" },

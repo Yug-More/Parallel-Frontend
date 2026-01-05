@@ -595,10 +595,11 @@ export async function listOrganizations() {
 // ---- Integrations ----
 export async function getIntegrationsStatus() {
   try {
-    return await j(`/v1/integrations/status`);
+    return await j(`/integrations/status`);
   } catch (err) {
-    console.error("Failed to load integrations status:", err);
-    throw err;
+    console.warn("[API] Integrations status failed (non-critical):", err);
+    // Return null instead of throwing - don't block page load
+    return null;
   }
 }
 
