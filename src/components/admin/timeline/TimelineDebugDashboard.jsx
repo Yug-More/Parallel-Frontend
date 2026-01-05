@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { getTimelineDebug, triggerTimelineRefresh, formatAdminError, getTimelineStageDetails } from "../../../api/adminApi";
+import { getTimelineDebug, triggerTimelineRefresh, formatAdminError, getTimelineStageDetails, API_BASE_URL } from "../../../api/adminApi";
 import UserSelector from "../UserSelector";
 import StageFlowDiagram from "./StageFlowDiagram";
 import StageDetailsPanel from "./StageDetailsPanel";
@@ -156,7 +156,9 @@ const TimelineDebugDashboard = () => {
               margin: 0,
             }}
           >
-            {formatAdminError(error)}
+            {error?.status === 404
+              ? `Backend route missing: ${API_BASE_URL}/api/admin/timeline-debug/${selectedUser} (${error.message || ""})`
+              : formatAdminError(error)}
           </pre>
           {error.status && (
             <details style={{ marginTop: "12px", fontSize: "12px" }}>

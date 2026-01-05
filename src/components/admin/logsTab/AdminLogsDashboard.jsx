@@ -29,6 +29,7 @@ const AdminLogsDashboard = () => {
   const [error, setError] = useState(null);
   const [lastFetched, setLastFetched] = useState(null);
   const [writingTest, setWritingTest] = useState(false);
+  const [supportedSources, setSupportedSources] = useState(SOURCES.map((s) => s.id));
 
   const entries = useMemo(() => {
     if (!logsData) return [];
@@ -59,7 +60,23 @@ const AdminLogsDashboard = () => {
     if (!silent) setLoading(true);
     setError(null);
     try {
-      const data = await getAdminLogs(source, limit);
+      let data;
+      try {
+        data = await getAdminLogs(source, limit);
+      } catch (err) {
+        if (err?.status === 422 || err?.status === 404) {
+          // Fallback: try without source param
+          try {
+            data = await getAdminLogs(undefined, limit);
+            // Mark this source unsupported
+            setSupportedSources((prev) => prev.filter((s) => s !== source));
+          } catch (fallbackErr) {
+            throw fallbackErr;
+          }
+        } else {
+          throw err;
+        }
+      }
       setLogsData(data);
       setLastFetched(new Date());
     } catch (err) {
@@ -88,7 +105,7 @@ const AdminLogsDashboard = () => {
         <div className="control-group">
           <label className="control-label">Source</label>
           <select value={source} onChange={(e) => setSource(e.target.value)} className="control-select">
-            {SOURCES.map((opt) => (
+            {SOURCES.filter((opt) => supportedSources.includes(opt.id)).map((opt) => (
               <option key={opt.id} value={opt.id}>
                 {opt.label}
               </option>
