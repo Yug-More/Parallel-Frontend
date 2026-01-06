@@ -5,7 +5,7 @@ import Sidebar from "../components/Sidebar";
 import ChatPanel from "../components/ChatPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
-import { fetchTeam, getChatMessages, createChat, listAllChats } from "../lib/tasksApi";
+import { fetchTeam, getChatMessages, createChat, listAllChats, listAllChats as listAllChatsGlobal } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
 import Timeline from "./Timeline";
 import SettingsPage from "./SettingsPage";
@@ -594,7 +594,8 @@ export default function Dashboard({ user: propUser }) {
 
       try {
         logger.debug("📥 [LOAD CHATS] Starting...");
-        const data = await listAllChats(workspaceId);
+        // Prefer global chats to include cross-room access
+        const data = await listAllChats(workspaceId, { useGlobal: true });
         logger.debug("📥 [LOAD CHATS] Raw response:", data);
         logger.debug("📥 [LOAD CHATS] Type check:", {
           typeofData: typeof data,
@@ -734,7 +735,7 @@ export default function Dashboard({ user: propUser }) {
       if (!workspaceId) return;
 
       try {
-        const data = await listAllChats(workspaceId);
+        const data = await listAllChats(workspaceId, { useGlobal: true });
         const list = Array.isArray(data) ? data : [];
         console.log("🧭 [LOAD CHATS 2] raw list length:", list.length, list.map((c) => c?.id || c?.chat_id));
         const mergedList = mergeAssistantChat(list);

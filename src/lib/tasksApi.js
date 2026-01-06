@@ -99,12 +99,18 @@ async function j(path, opts = {}, timeout = 30000) {
 function normalizeChat(raw) {
   if (!raw || typeof raw !== "object") return null;
   const chatId = raw.chat_id || raw.id || raw.chatId || raw.uuid;
+  const roomIds = Array.isArray(raw.room_ids)
+    ? raw.room_ids.filter(Boolean)
+    : raw.room_id
+    ? [raw.room_id]
+    : [];
   return {
     ...raw,
     id: chatId || raw.id || raw.chat_id,
     chat_id: chatId || raw.chat_id || raw.id,
     name: raw.name || raw.chat_name || raw.title || "Chat",
     room_id: raw.room_id || raw.roomId || raw.room,
+    room_ids: roomIds,
     last_message_at:
       raw.last_message_at ||
       raw.lastMessageAt ||
@@ -260,9 +266,29 @@ export async function listRooms() {
  */
 export async function listAllChats(workspaceId, options = {}) {
   try {
-    const { cursor, limit = 50, updatedAfter } = options;
+    const { cursor, limit = 50, updatedAfter, useGlobal } = options;
 
     console.log("🔍 [listAllChats] Starting", { workspaceId, cursor, limit, updatedAfter });
+
+    // Global cross-room endpoint (new)
+    if (useGlobal) {
+      const params = new URLSearchParams();
+      if (cursor) params.append("cursor", cursor);
+      if (limit) params.append("limit", limit.toString());
+      const endpoint = `/v1/chats${params.toString() ? `?${params.toString()}` : ""}`;
+      console.log("📡 [listAllChats] Using global endpoint:", endpoint);
+      const data = await j(endpoint);
+      if (data === null) return [];
+      const rawList = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+      console.log("📊 [listAllChats] Global raw item count:", rawList.length, "next_cursor:", data?.next_cursor);
+      const normalized = rawList.map((item, idx) => {
+        const n = normalizeChat(item);
+        console.log("🔧 [listAllChats] Global normalize", idx, { id: n?.id || n?.chat_id, room_ids: n?.room_ids });
+        return n;
+      }).filter(Boolean);
+      console.log(`📡 [listAllChats] Global loaded ${normalized.length} chats`);
+      return normalized;
+    }
 
     // If no workspaceId provided, try the old endpoint for backwards compatibility
     if (!workspaceId) {
@@ -317,7 +343,7 @@ export async function listAllChats(workspaceId, options = {}) {
     console.log("📊 [listAllChats] Raw item count:", rawList.length);
     const normalized = rawList.map((item, idx) => {
       const n = normalizeChat(item);
-      console.log("🔧 [listAllChats] Normalizing item", idx, { id: n?.id || n?.chat_id, type: n?.type, name: n?.name });
+      console.log("🔧 [listAllChats] Normalizing item", idx, { id: n?.id || n?.chat_id, type: n?.type, name: n?.name, room_ids: n?.room_ids });
       return n;
     }).filter(Boolean);
     console.log(`📡 [listAllChats] Loaded ${normalized.length} chats`, normalized.map((c) => c.id || c.chat_id));
@@ -328,6 +354,21 @@ export async function listAllChats(workspaceId, options = {}) {
     console.error("❌ [listAllChats] Error details:", err.message, err.stack);
     // Return empty array instead of throwing in case of any error
     return [];
+  }
+}
+
+// Update chat room access list (cross-room binding)
+export async function updateChatRooms(chatId, roomIds = []) {
+  try {
+    const body = { room_ids: Array.isArray(roomIds) ? roomIds : [] };
+    const data = await j(`/v1/chats/${chatId}/rooms`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    return data;
+  } catch (err) {
+    console.error("❌ [updateChatRooms] Error:", err);
+    return null;
   }
 }
 

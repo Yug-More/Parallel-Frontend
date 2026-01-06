@@ -10,6 +10,7 @@ const StageDetailsPanel = ({
   onPageChange = () => {},
   isCached = false,
   onRefresh = null,
+  parentStage = null,
 }) => {
   if (!stage) {
     return (
@@ -23,6 +24,12 @@ const StageDetailsPanel = ({
   const items = detailData?.items || [];
   const hasNext = detailData?.has_next || false;
   const hasPrev = page > 1;
+  const itemsFound = detailData?.debug?.output?.items_found_count ?? detailData?.debug?.stage_detail?.items_found_count;
+  const cacheKeyUsed = detailData?.debug?.output?.cache_key_used ?? detailData?.debug?.stage_detail?.cache_key_used;
+  const availableStageKeys =
+    detailData?.debug?.output?.available_stage_keys ?? detailData?.debug?.stage_detail?.available_stage_keys;
+  const parentOut = parentStage?.output_count ?? parentStage?.items_out ?? parentStage?.total_items;
+  const snapshotInconsistency = parentOut > 0 && (itemsFound === 0 || (Array.isArray(items) && items.length === 0));
 
   return (
     <div className="dashboard-stub">
@@ -47,6 +54,17 @@ const StageDetailsPanel = ({
         <button className="refresh-btn" onClick={() => onRefresh()} style={{ marginTop: 8 }}>
           Refresh stage
         </button>
+      )}
+
+      {snapshotInconsistency && (
+        <div className="error-state" style={{ textAlign: "left" }}>
+          Snapshot inconsistency: parent output_count {parentOut} but items_found {itemsFound ?? 0}
+          <div className="error-meta">request_id: {detailData?.request_id || "n/a"}</div>
+          {cacheKeyUsed && <div className="error-meta">cache_key_used: {cacheKeyUsed}</div>}
+          {availableStageKeys && (
+            <div className="error-meta">available_stage_keys: {Array.isArray(availableStageKeys) ? availableStageKeys.join(", ") : String(availableStageKeys)}</div>
+          )}
+        </div>
       )}
 
       {loading && <div className="loading-state">Loading stage items...</div>}

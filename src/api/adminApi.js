@@ -449,7 +449,7 @@ export async function getAdminEvents(days = 7, users = [], types = [], fetchOpti
  * @param {number} page
  * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
-export async function getTimelineStageDetails(userEmail, stageKey, limit = 50, page = 1) {
+export async function getTimelineStageDetails(userEmail, stageKey, limit = 50, page = 1, fetchOptions = {}) {
   if (!userEmail || !stageKey) {
     return {
       success: false,
@@ -477,7 +477,33 @@ export async function getTimelineStageDetails(userEmail, stageKey, limit = 50, p
   const url = `${API_BASE_URL}/api/admin/timeline-debug/${encodeURIComponent(
     userEmail
   )}/stage/${encodeURIComponent(stageKey)}?${params.toString()}`;
-  return adminFetch(url, { method: "GET" });
+  return adminFetch(url, { method: "GET", forceRefresh: true, ...fetchOptions });
+}
+
+/**
+ * Get collaboration graph (users/chats/signals)
+ */
+export async function getCollaborationGraph(users = [], days = 7, depth = 50, includeMessages = true, fetchOptions = {}) {
+  const params = new URLSearchParams();
+  users.forEach((u) => params.append("users", u));
+  params.append("days", days.toString());
+  params.append("depth", depth.toString());
+  if (includeMessages) params.append("include_messages", "true");
+  const url = `${API_BASE_URL}/api/admin/collaboration-graph?${params.toString()}`;
+  return adminFetch(url, { method: "GET", ...fetchOptions });
+}
+
+/**
+ * Run collaboration audit
+ */
+export async function runCollaborationAudit(body = {}, fetchOptions = {}) {
+  const url = `${API_BASE_URL}/api/admin/collaboration-audit/run`;
+  const hasBody = Object.keys(body || {}).length > 0;
+  return adminFetch(url, {
+    method: "POST",
+    body: hasBody ? JSON.stringify(body) : undefined,
+    ...fetchOptions,
+  });
 }
 
 /**
@@ -559,9 +585,22 @@ export async function createOrganization(name) {
  * Get all waitlist submissions (admin only)
  * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
-export async function getWaitlistSubmissions() {
-  const url = `${API_BASE_URL}/api/waitlist`;
-  return adminFetch(url, { method: "GET" });
+export async function getWaitlistSubmissions(limit = 50, cursor = null, fetchOptions = {}) {
+  const params = new URLSearchParams();
+  if (limit) params.append("limit", limit.toString());
+  if (cursor) params.append("cursor", cursor);
+  const url = `${API_BASE_URL}/api/admin/waitlist?${params.toString()}`;
+  return adminFetch(url, { method: "GET", ...fetchOptions });
+}
+
+export async function getWaitlistStats(fetchOptions = {}) {
+  const url = `${API_BASE_URL}/api/admin/waitlist/stats`;
+  return adminFetch(url, { method: "GET", ...fetchOptions });
+}
+
+export async function deleteWaitlistSubmission(id, fetchOptions = {}) {
+  const url = `${API_BASE_URL}/api/admin/waitlist/${encodeURIComponent(id)}`;
+  return adminFetch(url, { method: "DELETE", ...fetchOptions });
 }
 
 /**

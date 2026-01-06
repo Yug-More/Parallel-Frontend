@@ -1,8 +1,16 @@
-import React, { useState, useEffect, useRef } from "react";
-import { getCollaborationDebug, formatAdminError, getCollaborationMessages } from "../../../api/adminApi";
+import React, { useEffect, useRef, useState, useCallback } from "react";
+import {
+  getCollaborationDebug,
+  formatAdminError,
+  getCollaborationMessages,
+  getCollaborationGraph,
+  runCollaborationAudit,
+} from "../../../api/adminApi";
 import MultiUserSelector from "../MultiUserSelector";
 import MetricCard from "../shared/MetricCard";
 import InteractionGraph from "./InteractionGraph";
+import ReactFlow, { Background, Controls, MiniMap } from "reactflow";
+import "reactflow/dist/style.css";
 import "./Collaboration.css";
 
 const CollaborationDebugDashboard = () => {
@@ -22,12 +30,29 @@ const CollaborationDebugDashboard = () => {
   const controllerRef = useRef(null);
   const seqRef = useRef(0);
 
+  const [activeTab, setActiveTab] = useState("summary");
+  const [graphData, setGraphData] = useState(null);
+  const [graphLoading, setGraphLoading] = useState(false);
+  const [graphError, setGraphError] = useState(null);
+  const graphControllerRef = useRef(null);
+  const graphSeqRef = useRef(0);
+  const [selectedGraphNode, setSelectedGraphNode] = useState(null);
+  const [selectedThread, setSelectedThread] = useState(null);
+  const [selectedSignal, setSelectedSignal] = useState(null);
+
+  const [auditResult, setAuditResult] = useState(null);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState(null);
+
   useEffect(() => {
     if (selectedUsers.length > 0) {
-      console.log("🤝 [ADMIN/CollabDebug] Users selected:", selectedUsers);
       fetchCollabData();
+      if (activeTab === "graph") {
+        fetchGraphData();
+      }
     }
-  }, [selectedUsers, days]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedUsers, days, activeTab]);
 
   useEffect(() => {
     if (!selectedUsers.length || liveOnly) return;
@@ -35,9 +60,6 @@ const CollaborationDebugDashboard = () => {
   }, [selectedUsers, historyDepth, liveOnly]);
 
   const fetchCollabData = async () => {
-    console.log("🤝 [ADMIN/CollabDebug] Fetching collaboration data");
-    console.log("🤝 [ADMIN/CollabDebug] Users:", selectedUsers);
-    console.log("🤝 [ADMIN/CollabDebug] Days:", days);
     if (controllerRef.current) controllerRef.current.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -65,7 +87,6 @@ const CollaborationDebugDashboard = () => {
       const payload = resp?.data ?? {};
       const requiredOk = Array.isArray(payload.users) && payload.date_range && payload.summary;
       if (!requiredOk) {
-        console.error("[Admin/CollabDebug] Contract mismatch", { request_id: resp?.request_id, endpoint: resp?.debug?.url, payload });
         setContractError({
           message: "Contract mismatch",
           request_id: resp?.request_id,
@@ -74,39 +95,24 @@ const CollaborationDebugDashboard = () => {
         setCollabData(null);
         return;
       }
-
-      const summary = payload.summary ?? {};
-      const chat_interactions = Array.isArray(payload.chat_interactions) ? payload.chat_interactions : [];
-      const notifications = Array.isArray(payload.notifications) ? payload.notifications : [];
-      const conflicts_detected = Array.isArray(payload.conflicts_detected) ? payload.conflicts_detected : [];
-      const interaction_graph = {
-        nodes: Array.isArray(payload?.interaction_graph?.nodes) ? payload.interaction_graph.nodes : [],
-        edges: Array.isArray(payload?.interaction_graph?.edges) ? payload.interaction_graph.edges : [],
-      };
-      const collaboration_opportunities = Array.isArray(payload.collaboration_opportunities)
-        ? payload.collaboration_opportunities
-        : [];
-
       const normalized = {
         ...payload,
-        summary,
-        chat_interactions,
-        notifications,
-        conflicts_detected,
-        interaction_graph,
-        collaboration_opportunities,
+        summary: payload.summary ?? {},
+        chat_interactions: Array.isArray(payload.chat_interactions) ? payload.chat_interactions : [],
+        notifications: Array.isArray(payload.notifications) ? payload.notifications : [],
+        conflicts_detected: Array.isArray(payload.conflicts_detected) ? payload.conflicts_detected : [],
+        interaction_graph: {
+          nodes: Array.isArray(payload?.interaction_graph?.nodes) ? payload.interaction_graph.nodes : [],
+          edges: Array.isArray(payload?.interaction_graph?.edges) ? payload.interaction_graph.edges : [],
+        },
+        collaboration_opportunities: Array.isArray(payload.collaboration_opportunities) ? payload.collaboration_opportunities : [],
       };
-
-      console.log("🤝 [ADMIN/CollabDebug] Collaboration data received:", normalized);
       setCollabData(normalized);
     } catch (err) {
-      console.error("❌ [ADMIN/CollabDebug] Failed to fetch collaboration data:", err);
       if (seq !== seqRef.current) return;
       setError({ message: err?.message || "Failed to load collaboration data", status: err?.status });
     } finally {
-      if (seq === seqRef.current) {
-        setLoading(false);
-      }
+      if (seq === seqRef.current) setLoading(false);
     }
   };
 
@@ -125,14 +131,135 @@ const CollaborationDebugDashboard = () => {
     setMessagesByUser(results);
   };
 
+  const fetchGraphData = async () => {
+    if (!selectedUsers.length) return;
+    if (graphControllerRef.current) graphControllerRef.current.abort();
+    const controller = new AbortController();
+    graphControllerRef.current = controller;
+    const seq = ++graphSeqRef.current;
+    setGraphLoading(true);
+    setGraphError(null);
+    setAuditResult(null);
+    try {
+      const resp = await getCollaborationGraph(selectedUsers, days, 50, true, { signal: controller.signal });
+      if (seq !== graphSeqRef.current) return;
+      if (!resp?.success) {
+        setGraphError({
+          message: resp?.error?.message || "Failed to load collaboration graph",
+          status: resp?.status,
+          request_id: resp?.request_id,
+          details: resp?.error?.details || resp?.error,
+        });
+        setGraphData(null);
+        return;
+      }
+      const payload = resp?.data ?? {};
+      const requiredOk =
+        Array.isArray(payload.users) &&
+        payload.date_range &&
+        Array.isArray(payload.nodes) &&
+        Array.isArray(payload.edges) &&
+        Array.isArray(payload.threads) &&
+        Array.isArray(payload.signals);
+      if (!requiredOk) {
+        setGraphError({
+          message: "Contract mismatch",
+          request_id: resp?.request_id,
+          status: resp?.status,
+        });
+        setGraphData(null);
+        return;
+      }
+      setGraphData(payload);
+    } catch (err) {
+      if (seq !== graphSeqRef.current) return;
+      setGraphError({ message: err?.message || "Failed to load collaboration graph" });
+      setGraphData(null);
+    } finally {
+      if (seq === graphSeqRef.current) setGraphLoading(false);
+    }
+  };
+
+  const runAudit = async () => {
+    setAuditLoading(true);
+    setAuditError(null);
+    setAuditResult(null);
+    try {
+      const resp = await runCollaborationAudit({ users: selectedUsers, days, persist: true });
+      if (!resp?.success) {
+        setAuditError({
+          message: resp?.error?.message || "Audit failed",
+          status: resp?.status,
+          request_id: resp?.request_id,
+        });
+        return;
+      }
+      setAuditResult(resp?.data ?? {});
+    } catch (err) {
+      setAuditError({ message: err?.message || "Audit failed" });
+    } finally {
+      setAuditLoading(false);
+    }
+  };
+
+  const renderGraphInspector = () => {
+    if (selectedThread) {
+      return (
+        <div style={{ marginBottom: 12 }}>
+          <div className="section-label">Thread {selectedThread.chat_id}</div>
+          <div className="error-meta">Messages: {selectedThread.message_count}</div>
+          <div className="error-meta">Last activity: {selectedThread.last_activity}</div>
+          <div className="stage-items" style={{ maxHeight: 240, overflow: "auto" }}>
+            {(selectedThread.messages || []).map((m) => (
+              <div key={m.id} className="stage-item-row">
+                <div className="stage-item-main">
+                  <div className="stage-item-title">
+                    {m.role}: {m.text_preview || "(no text)"}
+                  </div>
+                  <div className="stage-item-meta">
+                    <span>{m.from_email || ""}</span>
+                    <span>{m.ts || ""}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    if (selectedSignal) {
+      return (
+        <div>
+          <div className="section-label">Signal {selectedSignal.computed_hash}</div>
+          <div className="error-meta">expected_send: {String(selectedSignal.expected_send)}</div>
+          <div className="error-meta">actually_sent: {String(selectedSignal.actually_sent)}</div>
+          <div className="error-meta">notification_id: {selectedSignal.notification_id || "n/a"}</div>
+        </div>
+      );
+    }
+    if (selectedGraphNode) {
+      return (
+        <div>
+          <div className="section-label">Node {selectedGraphNode.id}</div>
+          <div className="error-meta">type: {selectedGraphNode.data?.type || "n/a"}</div>
+        </div>
+      );
+    }
+    return <div className="empty-state">Select a node</div>;
+  };
+
   return (
     <div className="collaboration-debug-dashboard">
       <div className="debug-controls" style={{ justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div className="error-meta">last request_id: {lastMeta.request_id || "—"}</div>
           <div className="error-meta">duration_ms: {lastMeta.duration_ms ?? "—"}</div>
-          <a href="/api/admin/_health" target="_blank" rel="noreferrer" className="error-meta">/api/admin/_health</a>
-          <a href="/api/admin/_routes" target="_blank" rel="noreferrer" className="error-meta">/api/admin/_routes</a>
+          <a href="/api/admin/_health" target="_blank" rel="noreferrer" className="error-meta">
+            /api/admin/_health
+          </a>
+          <a href="/api/admin/_routes" target="_blank" rel="noreferrer" className="error-meta">
+            /api/admin/_routes
+          </a>
         </div>
       </div>
 
@@ -154,7 +281,17 @@ const CollaborationDebugDashboard = () => {
         </div>
       )}
 
-      {/* Controls */}
+      <div className="admin-tabs" style={{ marginTop: 12 }}>
+        {[
+          { id: "summary", label: "Summary" },
+          { id: "graph", label: "Graph" },
+        ].map((tab) => (
+          <button key={tab.id} className={`admin-tab ${activeTab === tab.id ? "active" : ""}`} onClick={() => setActiveTab(tab.id)}>
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       <div className="debug-controls">
         <MultiUserSelector selected={selectedUsers} onChange={setSelectedUsers} max={4} placeholder="Select 1-4 users to analyze..." />
 
@@ -164,8 +301,7 @@ const CollaborationDebugDashboard = () => {
             <select
               value={days}
               onChange={(e) => {
-                const newDays = parseInt(e.target.value);
-                console.log("🤝 [ADMIN/CollabDebug] Days changed:", newDays);
+                const newDays = parseInt(e.target.value, 10);
                 setDays(newDays);
               }}
               className="days-select"
@@ -182,11 +318,7 @@ const CollaborationDebugDashboard = () => {
           <>
             <div className="days-selector">
               <label>History depth</label>
-              <select
-                value={historyDepth}
-                onChange={(e) => setHistoryDepth(parseInt(e.target.value, 10))}
-                className="days-select"
-              >
+              <select value={historyDepth} onChange={(e) => setHistoryDepth(parseInt(e.target.value, 10))} className="days-select">
                 <option value={10}>10</option>
                 <option value={20}>20</option>
                 <option value={50}>50</option>
@@ -201,8 +333,7 @@ const CollaborationDebugDashboard = () => {
         )}
       </div>
 
-      {/* Error State */}
-      {error && (
+      {activeTab === "summary" && error && (
         <div
           className="error-state"
           style={{
@@ -227,9 +358,7 @@ const CollaborationDebugDashboard = () => {
           </pre>
           {error.status && (
             <details style={{ marginTop: "12px", fontSize: "12px" }}>
-              <summary style={{ cursor: "pointer", fontWeight: 500 }}>
-                Error Details (HTTP {error.status})
-              </summary>
+              <summary style={{ cursor: "pointer", fontWeight: 500 }}>Error Details (HTTP {error.status})</summary>
               <pre
                 style={{
                   marginTop: "8px",
@@ -260,31 +389,18 @@ const CollaborationDebugDashboard = () => {
           </button>
         </div>
       )}
-      {contractError && (
-        <div className="error-state">
-          <div style={{ fontWeight: 600 }}>Contract mismatch</div>
-          <div className="error-meta">request_id: {contractError.request_id || "n/a"}</div>
-          <div className="error-meta">duration_ms: {contractError.duration_ms ?? "n/a"}</div>
-          <button className="refresh-btn" style={{ marginTop: 12 }} onClick={fetchCollabData}>
-            Retry
-          </button>
-        </div>
-      )}
 
-      {/* Loading State */}
-      {loading && <div className="loading-state">Loading collaboration data...</div>}
+      {activeTab === "summary" && loading && <div className="loading-state">Loading collaboration data...</div>}
+      {activeTab === "graph" && graphLoading && <div className="loading-state">Loading collaboration graph...</div>}
 
-      {/* Empty State */}
-      {selectedUsers.length === 0 && !loading && (
+      {selectedUsers.length === 0 && !loading && !graphLoading && (
         <div className="empty-state">
           <p>Select 1-4 users to analyze their collaboration patterns</p>
         </div>
       )}
 
-      {/* Main Content */}
-      {collabData && !loading && !error && (
+      {activeTab === "summary" && collabData && !loading && !error && (
         <>
-          {/* Metrics */}
           <div className="metrics-grid">
             <MetricCard
               title="Chat Interactions"
@@ -307,7 +423,6 @@ const CollaborationDebugDashboard = () => {
             />
           </div>
 
-          {/* Interaction Graph */}
           {collabData.interaction_graph && (
             <div className="section">
               <h2>Interaction Graph</h2>
@@ -315,7 +430,6 @@ const CollaborationDebugDashboard = () => {
             </div>
           )}
 
-          {/* Chat Interactions */}
           {collabData.chat_interactions?.length > 0 && (
             <div className="section">
               <h2>Chat Interactions ({collabData.chat_interactions.length})</h2>
@@ -333,7 +447,6 @@ const CollaborationDebugDashboard = () => {
             </div>
           )}
 
-          {/* Notifications Feed */}
           {collabData.notifications?.length > 0 && (
             <div className="section">
               <h2>Notification Feed ({collabData.notifications.length})</h2>
@@ -357,11 +470,7 @@ const CollaborationDebugDashboard = () => {
                     </div>
                     <div className="notification-title">{notif.title}</div>
                     <div className="notification-message">{notif.message}</div>
-                    {notif.read ? (
-                      <span className="notification-status read">✅ Read</span>
-                    ) : (
-                      <span className="notification-status unread">📬 Unread</span>
-                    )}
+                    {notif.read ? <span className="notification-status read">✅ Read</span> : <span className="notification-status unread">📬 Unread</span>}
                   </div>
                 ))}
               </div>
@@ -396,7 +505,6 @@ const CollaborationDebugDashboard = () => {
             </div>
           )}
 
-          {/* Conflicts */}
           {collabData.conflicts_detected?.length > 0 && (
             <div className="section">
               <h2>Conflicts Detected ({collabData.conflicts_detected.length})</h2>
@@ -415,7 +523,6 @@ const CollaborationDebugDashboard = () => {
             </div>
           )}
 
-          {/* Collaboration Opportunities */}
           {collabData.collaboration_opportunities?.length > 0 && (
             <div className="section">
               <h2>Collaboration Opportunities ({collabData.collaboration_opportunities.length})</h2>
@@ -444,6 +551,112 @@ const CollaborationDebugDashboard = () => {
             </div>
           )}
         </>
+      )}
+
+      {activeTab === "graph" && selectedUsers.length > 0 && (
+        <div className="section">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+            <h2>Collaboration Graph</h2>
+            <button className="refresh-btn" onClick={fetchGraphData} disabled={graphLoading}>
+              {graphLoading ? "Loading..." : "Refresh Graph"}
+            </button>
+          </div>
+          {graphError && (
+            <div className="error-state">
+              <div style={{ fontWeight: 600 }}>Failed to load graph</div>
+              <div>{graphError.message || "Unknown error"}</div>
+              {graphError.request_id && <div className="error-meta">request_id: {graphError.request_id}</div>}
+            </div>
+          )}
+          {!graphError && !graphLoading && graphData && (
+            <div className="graph-shell" style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "12px" }}>
+              <div style={{ height: 520, border: "1px solid #e5e7eb", borderRadius: 8 }}>
+                <ReactFlow
+                  nodes={(graphData.nodes || []).map((n) => ({
+                    id: n.id,
+                    data: { label: n.label || n.id, type: n.type, meta: n.meta },
+                    position: { x: n.x || Math.random() * 200, y: n.y || Math.random() * 200 },
+                  }))}
+                  edges={(graphData.edges || []).map((e) => ({
+                    id: e.id || `${e.source}-${e.target}`,
+                    source: e.source,
+                    target: e.target,
+                    label: e.type,
+                  }))}
+                  onNodeClick={(_, node) => {
+                    setSelectedGraphNode(node);
+                    const thread = (graphData.threads || []).find((t) => t.chat_id === node.id);
+                    setSelectedThread(thread || null);
+                    const signal = (graphData.signals || []).find((s) => s.computed_hash === node.id || s.chat_id === node.id);
+                    setSelectedSignal(signal || null);
+                  }}
+                  fitView
+                >
+                  <Background />
+                  <MiniMap />
+                  <Controls />
+                </ReactFlow>
+              </div>
+              <div className="info-box" style={{ maxHeight: 520, overflow: "auto" }}>{renderGraphInspector()}</div>
+            </div>
+          )}
+          <div style={{ marginTop: 16 }}>
+            <button className="refresh-btn" onClick={runAudit} disabled={auditLoading}>
+              {auditLoading ? "Running audit..." : "Run Audit (persist)"}
+            </button>
+            {auditError && (
+              <div className="error-state" style={{ marginTop: 8 }}>
+                <div>{auditError.message || "Audit failed"}</div>
+                {auditError.request_id && <div className="error-meta">request_id: {auditError.request_id}</div>}
+              </div>
+            )}
+            {auditResult && (
+              <div className="info-box" style={{ marginTop: 8 }}>
+                <div>run_id: {auditResult.run_id || "n/a"}</div>
+                <div>signals_computed: {auditResult.signals_computed ?? auditResult.computed_signals_count ?? "n/a"}</div>
+                <div>signals_saved: {auditResult.signals_saved ?? auditResult.persisted_signals_count ?? "n/a"}</div>
+                <div>notifications_matched: {auditResult.notifications_matched ?? auditResult.notifications_matched_count ?? "n/a"}</div>
+                {Array.isArray(auditResult.sample_mismatches || auditResult.mismatches) &&
+                  (auditResult.sample_mismatches || auditResult.mismatches).length > 0 && (
+                    <div style={{ marginTop: 8 }}>
+                      <div className="section-label">Mismatches</div>
+                      <div className="stage-items" style={{ maxHeight: 240, overflow: "auto" }}>
+                        {(auditResult.sample_mismatches || auditResult.mismatches).map((m, idx) => (
+                          <div key={idx} className="stage-item-row">
+                            <div className="stage-item-main">
+                              <div className="stage-item-title">{m.computed_hash}</div>
+                              <div className="stage-item-meta">
+                                <span>expected_send: {String(m.expected_send)}</span>
+                                <span>actually_sent: {String(m.actually_sent)}</span>
+                              </div>
+                              {m.matched_notification_id && (
+                                <div className="stage-item-reason">notification_id: {m.matched_notification_id}</div>
+                              )}
+                            </div>
+                            <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                              <button className="refresh-btn" onClick={() => navigator.clipboard?.writeText(m.computed_hash || "")}>
+                                Copy hash
+                              </button>
+                              <button
+                                className="refresh-btn"
+                                onClick={() => {
+                                  if (!graphData) return;
+                                  const sig = (graphData.signals || []).find((s) => s.computed_hash === m.computed_hash);
+                                  setSelectedSignal(sig || null);
+                                }}
+                              >
+                                Highlight
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

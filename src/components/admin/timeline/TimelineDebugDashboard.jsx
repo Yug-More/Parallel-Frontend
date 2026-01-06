@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { getTimelineDebug, triggerTimelineRefresh, formatAdminError, getTimelineStageDetails } from "../../../api/adminApi";
 import { API_BASE_URL } from "../../../config";
 import UserSelector from "../UserSelector";
@@ -23,6 +23,10 @@ const TimelineDebugDashboard = () => {
   const [contractError, setContractError] = useState(null);
   const [legacyInfo, setLegacyInfo] = useState(null);
   const [lastMeta, setLastMeta] = useState({ request_id: null, duration_ms: null });
+  const [snapshot, setSnapshot] = useState(null);
+  const [probeLoading, setProbeLoading] = useState(false);
+  const [probeResult, setProbeResult] = useState(null);
+  const [probeError, setProbeError] = useState(null);
   const [polling, setPolling] = useState(false);
   const [pollAttempts, setPollAttempts] = useState(0);
   const [stageDetail, setStageDetail] = useState(null);
@@ -31,6 +35,7 @@ const TimelineDebugDashboard = () => {
   const [stageDetailError, setStageDetailError] = useState(null);
   const [stageDetailCached, setStageDetailCached] = useState(false);
   const stageCacheRef = useRef(new Map());
+  const inFlightStageRef = useRef(new Map());
   const controllerRef = useRef(null);
   const seqRef = useRef(0);
 
@@ -114,6 +119,7 @@ const TimelineDebugDashboard = () => {
         stages_list: stagesArray,
       };
       setTimelineData(normalized);
+      setSnapshot(resp?.debug?.timeline_snapshot || null);
       setLogs(Array.isArray(payload.logs) ? payload.logs : []);
     } catch (err) {
       console.error("Failed to fetch timeline data:", err);
@@ -184,38 +190,79 @@ const TimelineDebugDashboard = () => {
     setPolling(false);
   };
 
-  const loadStageDetails = async (stageKey, page = 1, force = false) => {
-    if (!selectedUser || !stageKey) return;
-    const key = `${selectedUser}::${stageKey}::${page}::50::${timelineData?.last_refresh || "none"}`;
-    setStageDetailPage(page);
-    setStageDetailError(null);
-    // Use cache if available
-    if (!force && stageCacheRef.current.has(key)) {
-      setStageDetail(stageCacheRef.current.get(key));
-      setStageDetailCached(true);
-      return;
-    }
+  const loadStageDetails = useCallback(
+    async (stageKey, page = 1, force = false) => {
+      if (!selectedUser || !stageKey) return;
+      const key = `${selectedUser}::${stageKey}::${page}::50::${timelineData?.last_refresh || "none"}`;
+      setStageDetailPage(page);
+      setStageDetailError(null);
+      if (!force && stageCacheRef.current.has(key)) {
+        setStageDetail(stageCacheRef.current.get(key));
+        setStageDetailCached(true);
+        return;
+      }
+      if (inFlightStageRef.current.has(key)) {
+        console.log("[Timeline] Skipping duplicate stage fetch", key);
+        return;
+      }
 
-    setStageDetailLoading(true);
-    setStageDetailCached(false);
-    try {
-      const data = await getTimelineStageDetails(selectedUser, stageKey, 50, page);
-      stageCacheRef.current.set(key, data);
-      setStageDetail(data);
-    } catch (err) {
-      setStageDetailError(err);
-      setStageDetail(null);
-    } finally {
-      setStageDetailLoading(false);
-    }
-  };
+      const controller = new AbortController();
+      inFlightStageRef.current.set(key, controller);
+      setStageDetailLoading(true);
+      setStageDetailCached(false);
+      try {
+        const resp = await getTimelineStageDetails(selectedUser, stageKey, 50, page, { signal: controller.signal });
+        inFlightStageRef.current.delete(key);
+        if (!resp?.success) {
+          setStageDetailError(resp?.error || { message: "Failed to load stage detail", status: resp?.status });
+          setStageDetail(null);
+          return;
+        }
+        const detailPayload = resp?.data ?? {};
+        const stageDetailNormalized = {
+          ...detailPayload,
+          debug: resp?.debug || {},
+          request_id: resp?.request_id,
+        };
+        stageCacheRef.current.set(key, stageDetailNormalized);
+        setStageDetail(stageDetailNormalized);
+      } catch (err) {
+        inFlightStageRef.current.delete(key);
+        setStageDetailError(err);
+        setStageDetail(null);
+      } finally {
+        setStageDetailLoading(false);
+      }
+    },
+    [selectedUser, timelineData?.last_refresh]
+  );
 
   useEffect(() => {
     if (selectedStage) {
       loadStageDetails(selectedStage, 1);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedStage]);
+  }, [selectedStage, loadStageDetails]);
+
+  const runProbe = async () => {
+    if (!selectedUser) return;
+    setProbeLoading(true);
+    setProbeError(null);
+    setProbeResult(null);
+    try {
+      const url = `${API_BASE_URL}/api/admin/timeline/probe?user_email=${encodeURIComponent(selectedUser)}&force_refresh=true`;
+      const resp = await fetch(url, { method: "POST", credentials: "include" });
+      const json = await resp.json();
+      if (!json?.success) {
+        setProbeError(json?.error || { message: "Probe failed" });
+        return;
+      }
+      setProbeResult(json);
+    } catch (err) {
+      setProbeError(err);
+    } finally {
+      setProbeLoading(false);
+    }
+  };
 
   return (
     <div className="timeline-debug-dashboard">
@@ -331,8 +378,53 @@ const TimelineDebugDashboard = () => {
 
       {timelineData && !loading && (
         <>
-          {/* Bucket Consistency Banner */}
-          <BucketConsistencyBanner timelineData={timelineData} />
+      {/* Bucket Consistency Banner */}
+      <BucketConsistencyBanner timelineData={timelineData} />
+
+      {/* Snapshot visibility and probe */}
+      <div className="metrics-grid" style={{ marginBottom: 12 }}>
+        <div className="metric-card">
+          <div className="metric-header">
+            <h3 className="metric-title">Snapshot</h3>
+          </div>
+          <div className="metric-value">{snapshot?.snapshot_source || "n/a"}</div>
+          <div className="metric-subtitle">Key: {snapshot?.snapshot_key || "n/a"}</div>
+          <div className="metric-subtitle">Timestamp: {snapshot?.snapshot_timestamp || "n/a"}</div>
+          <div className="metric-subtitle">Age (s): {snapshot?.snapshot_age_seconds ?? "n/a"}</div>
+          {((snapshot?.snapshot_source || "") === "empty" || (snapshot?.snapshot_age_seconds || 0) > 600) && (
+            <div className="error-meta" style={{ color: "#b91c1c", marginTop: 6 }}>
+              Snapshot stale or empty
+            </div>
+          )}
+          {snapshot?.worker_last_write_ts && (
+            <div className="metric-subtitle">Worker last write: {snapshot.worker_last_write_ts}</div>
+          )}
+          {snapshot?.worker_last_run_id && (
+            <div className="metric-subtitle">Worker run: {snapshot.worker_last_run_id}</div>
+          )}
+        </div>
+        <div className="metric-card">
+          <div className="metric-header">
+            <h3 className="metric-title">Probe</h3>
+          </div>
+          <button className="refresh-btn" onClick={runProbe} disabled={probeLoading || !selectedUser}>
+            {probeLoading ? "Probing..." : "Run Timeline Probe"}
+          </button>
+          {probeError && (
+            <div className="error-meta" style={{ marginTop: 6, color: "#b91c1c" }}>
+              {String(probeError?.message || probeError)}
+            </div>
+          )}
+          {probeResult && (
+            <details style={{ marginTop: 8 }}>
+              <summary>Probe result</summary>
+              <pre className="error-body" style={{ maxHeight: 200, overflow: "auto" }}>
+                {JSON.stringify(probeResult, null, 2)}
+              </pre>
+            </details>
+          )}
+        </div>
+      </div>
 
           {/* Raw Payload Viewer */}
           <details
@@ -414,20 +506,21 @@ const TimelineDebugDashboard = () => {
 
           <div className="section">
             <h2>Pipeline Flow</h2>
-            {!timelineData.stages || Object.keys(timelineData.stages || {}).length === 0 ? (
+            {!timelineData.stages_list || timelineData.stages_list.length === 0 ? (
               <div className="error-state" style={{ textAlign: "left" }}>
-                Backend did not return stages[]. Waiting for refresh / backend update.
+                No stages in snapshot.
               </div>
-            ) : null}
-            <StageFlowDiagram
-              stages={timelineData.stages}
-              onStageClick={(key) => {
-                setSelectedStage(key);
-                setStageDetailPage(1);
-                loadStageDetails(key, 1);
-              }}
-              selectedStage={selectedStage}
-            />
+            ) : (
+              <StageFlowDiagram
+                stages={timelineData.stages_list}
+                onStageClick={(key) => {
+                  setSelectedStage(key);
+                  setStageDetailPage(1);
+                  loadStageDetails(key, 1);
+                }}
+                selectedStage={selectedStage}
+              />
+            )}
             {polling && <div className="loading-state">Waiting for refresh... ({pollAttempts}s)</div>}
             {!polling && pollAttempts >= 15 && (
               <div className="error-state" style={{ textAlign: "left" }}>
@@ -453,6 +546,7 @@ const TimelineDebugDashboard = () => {
                 if (nextPage < 1) return;
                 loadStageDetails(selectedStage, nextPage);
               }}
+              parentStage={selectedStage ? timelineData.stages?.[selectedStage] : null}
             />
             <AIProcessingPanel data={timelineData.ai_processing} timeline={timelineData.current_timeline} />
             <GuardrailsPanel data={timelineData.guardrails} />
