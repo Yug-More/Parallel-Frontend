@@ -13,6 +13,7 @@ import DailyBrief from "./pages/DailyBrief";
 import OrgMap from "./pages/OrgMap";
 import Outbound from "./pages/Outbound";
 import OAuthAuthorize from "./pages/OAuthAuthorize";
+import GraphView from "./pages/GraphView";
 import ErrorBoundary from "./components/ErrorBoundary";
 
 function DashboardApp() {
@@ -137,6 +138,9 @@ export default function App() {
         {/* VS Code extension (direct entry) */}
         <Route path="/vscode" element={<Navigate to="/app/vscode" replace />} />
         <Route path="/ide" element={<Navigate to="/app/vscode" replace />} />
+
+        {/* Experimental graph view */}
+        <Route path="/graphs/:agentId" element={<GraphView />} />
 
         {/* OAuth authorization flow for VS Code extension */}
         <Route path="/vscode/connect" element={<OAuthApp />} />
