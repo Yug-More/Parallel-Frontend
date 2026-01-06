@@ -152,7 +152,8 @@ function GraphChat({ agentId, onProposedChange }) {
 const nodeTypes = { pipeline: PipelineNode };
 
 export default function GraphView() {
-  const { agentId = "test-agent" } = useParams();
+  const { agentId: routeAgentId } = useParams();
+  const resolvedAgentId = routeAgentId || null;
   const [pipeline, setPipeline] = useState(DEFAULT_PIPELINE);
   const [diff, setDiff] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -195,13 +196,14 @@ export default function GraphView() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/v1/graphs/${agentId || "test-agent"}`, {
+      const endpoint = resolvedAgentId ? `/api/v1/graphs/${resolvedAgentId}` : "/api/v1/graphs/me";
+      const res = await fetch(endpoint, {
         credentials: "include",
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const payload = data?.data || data || DEFAULT_PIPELINE;
-      setPipeline(payload);
+      setPipeline(payload.pipeline || payload);
       setDiff(null);
     } catch (err) {
       console.error("[GraphView] Failed to fetch pipeline:", err);
@@ -210,7 +212,7 @@ export default function GraphView() {
     } finally {
       setLoading(false);
     }
-  }, [agentId]);
+  }, [resolvedAgentId]);
 
   useEffect(() => {
     fetchPipeline();
@@ -301,7 +303,7 @@ export default function GraphView() {
           <div className="graph-toolbar">
             <div>
               <h2>Agent Pipeline</h2>
-              <p className="subhead">Agent ID: {agentId || "test-agent"}</p>
+              <p className="subhead">Agent ID: {resolvedAgentId || "me"}</p>
             </div>
             <div className="graph-actions">
               <button onClick={fetchPipeline} disabled={loading}>
@@ -344,7 +346,7 @@ export default function GraphView() {
         </div>
 
         <div className="chat-panel-shell">
-          <GraphChat agentId={agentId || "test-agent"} onProposedChange={handleProposedChange} />
+          <GraphChat agentId={resolvedAgentId || "test-agent"} onProposedChange={handleProposedChange} />
           {inspector}
         </div>
       </div>

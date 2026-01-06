@@ -141,6 +141,7 @@ export default function App() {
 
         {/* Experimental graph view */}
         <Route path="/graphs/:agentId" element={<GraphView />} />
+        <Route path="/graphs" element={<GraphView />} />
 
         {/* OAuth authorization flow for VS Code extension */}
         <Route path="/vscode/connect" element={<OAuthApp />} />

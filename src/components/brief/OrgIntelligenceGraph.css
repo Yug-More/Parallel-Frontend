@@ -505,6 +505,182 @@
   font-size: 13px;
 }
 
+/* Room Details Expanded View - Below 3-column layout */
+.room-details-expanded {
+  margin-top: 24px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 24px;
+  animation: slideDown 0.3s ease-out;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.room-details-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #e5e7eb;
+}
+
+.room-details-header h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.close-details-btn {
+  padding: 8px 16px;
+  background: #f3f4f6;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+.close-details-btn:hover {
+  background: #e5e7eb;
+}
+
+.details-loading,
+.details-error {
+  padding: 40px;
+  text-align: center;
+  color: #6b7280;
+}
+
+.room-details-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.details-section {
+  background: #f9fafb;
+  padding: 20px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+}
+
+.details-section-wide {
+  grid-column: span 3;
+}
+
+.details-section h3 {
+  margin: 0 0 16px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.goals-list,
+.challenges-list,
+.blockers-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.goal-item,
+.challenge-item,
+.blocker-item {
+  background: white;
+  padding: 12px;
+  border-radius: 6px;
+  border-left: 3px solid #3b82f6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.challenge-item {
+  border-left-color: #f59e0b;
+}
+
+.blocker-item {
+  border-left-color: #ef4444;
+}
+
+.goal-text {
+  font-size: 14px;
+  color: #111827;
+  font-weight: 500;
+}
+
+.goal-deadline {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.empty-section {
+  color: #9ca3af;
+  font-size: 14px;
+  font-style: italic;
+  margin: 0;
+}
+
+.recent-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.message-preview {
+  background: white;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+}
+
+.message-content {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  color: #374151;
+}
+
+.message-time {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+@media (max-width: 1400px) {
+  .room-details-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .details-section-wide {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 900px) {
+  .room-details-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .details-section-wide {
+    grid-column: span 1;
+  }
+}
+
 /* RIGHT PANEL - Room Management */
 .org-room-management {
   background: white;

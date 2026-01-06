@@ -7,6 +7,8 @@ import "./Sidebar.css";
 import { API_BASE_URL } from "../config";
 import { createChat, renameChat, deleteChat } from "../lib/tasksApi";
 import MentionInput from "./common/MentionInput";
+import SystemAgentChatItem from "./SystemAgentChatItem";
+import "./SystemAgentChatItem.css";
 
 const ADMIN_EMAILS = [
   "sev777spag3@yahoo.com",
@@ -203,72 +205,79 @@ export default function Sidebar({
             </div>
           )}
 
-          {chats.map((chat) => (
-            <button
-              key={chat.id || chat.chat_id}
-              className={`chat-item ${openRoomId === (chat.id || chat.chat_id) ? "active" : ""}`}
-              type="button"
-              onClick={() => {
-                onRoomClick({
-                  id: chat.id || chat.chat_id,
-                  name: chat.name || "Chat",
-                  room_id: chat.room_id,
-                  last_message_at: chat.last_message_at,
-                  unread_count: chat.unread_count,
-                });
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", width: "100%", gap: 6 }}>
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-                  <span className="chat-title">{chat.name || "Chat"}</span>
-                  {chat.last_message_at && (
-                    <span style={{ fontSize: "11px", opacity: 0.6 }}>
-                      {new Date(chat.last_message_at).toLocaleString()}
-                    </span>
-                  )}
-                </div>
-                <div style={{ marginLeft: "auto", display: "flex", gap: 6, alignItems: "center" }}>
-                  {chat.unread_count > 0 && (
-                    <span style={{ fontSize: "11px", opacity: 0.8 }}>{chat.unread_count}</span>
-                  )}
-                  <button
-                    type="button"
-                    title="Rename chat"
-                    className="sidebar-btn-small"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const name = prompt("Rename chat", chat.name || "Chat");
-                      if (name && name.trim()) {
-                        renameChat(chat.id || chat.chat_id, name.trim())
+          {chats.map((chat) => {
+            const isSystemAgent = chat.type === "system_agent" || chat.is_system;
+            if (isSystemAgent) {
+              if (!isPlatformAdmin) return null;
+              return <SystemAgentChatItem key={chat.id || chat.chat_id} chat={chat} />;
+            }
+            return (
+              <button
+                key={chat.id || chat.chat_id}
+                className={`chat-item ${openRoomId === (chat.id || chat.chat_id) ? "active" : ""}`}
+                type="button"
+                onClick={() => {
+                  onRoomClick({
+                    id: chat.id || chat.chat_id,
+                    name: chat.name || "Chat",
+                    room_id: chat.room_id,
+                    last_message_at: chat.last_message_at,
+                    unread_count: chat.unread_count,
+                  });
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", width: "100%", gap: 6 }}>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+                    <span className="chat-title">{chat.name || "Chat"}</span>
+                    {chat.last_message_at && (
+                      <span style={{ fontSize: "11px", opacity: 0.6 }}>
+                        {new Date(chat.last_message_at).toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ marginLeft: "auto", display: "flex", gap: 6, alignItems: "center" }}>
+                    {chat.unread_count > 0 && (
+                      <span style={{ fontSize: "11px", opacity: 0.8 }}>{chat.unread_count}</span>
+                    )}
+                    <button
+                      type="button"
+                      title="Rename chat"
+                      className="sidebar-btn-small"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const name = prompt("Rename chat", chat.name || "Chat");
+                        if (name && name.trim()) {
+                          renameChat(chat.id || chat.chat_id, name.trim())
+                            .then(() => {
+                              onChatRename(chat.id || chat.chat_id, name.trim());  // CHANGED
+                            })
+                            .catch(() => alert("Rename failed"));
+                        }
+                      }}
+                    >
+                      ✏️
+                    </button>
+                    <button
+                      type="button"
+                      title="Delete chat"
+                      className="sidebar-btn-small"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!window.confirm("Delete this chat?")) return;
+                        deleteChat(chat.id || chat.chat_id)
                           .then(() => {
-                            onChatRename(chat.id || chat.chat_id, name.trim());  // CHANGED
+                            onChatDelete(chat.id || chat.chat_id);  // CHANGED
                           })
-                          .catch(() => alert("Rename failed"));
-                      }
-                    }}
-                  >
-                    ✏️
-                  </button>
-                  <button
-                    type="button"
-                    title="Delete chat"
-                    className="sidebar-btn-small"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!window.confirm("Delete this chat?")) return;
-                      deleteChat(chat.id || chat.chat_id)
-                        .then(() => {
-                          onChatDelete(chat.id || chat.chat_id);  // CHANGED
-                        })
-                        .catch(() => alert("Delete failed"));
-                    }}
-                  >
-                    🗑️
-                  </button>
+                          .catch(() => alert("Delete failed"));
+                      }}
+                    >
+                      🗑️
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
         </div>
       </div>
