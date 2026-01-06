@@ -249,31 +249,75 @@ export async function listRooms() {
 //   }
 // }
 
-export async function listAllChats() {
+/**
+ * List all chats for a workspace
+ * @param {string} workspaceId - The workspace UUID
+ * @param {object} options - Optional parameters
+ * @param {string} options.cursor - Pagination cursor
+ * @param {number} options.limit - Number of chats to return (default: 50)
+ * @param {string} options.updatedAfter - ISO timestamp filter
+ * @returns {Promise<Array>} Array of normalized chat objects
+ */
+export async function listAllChats(workspaceId, options = {}) {
   try {
-    // console.log("📡 [listAllChats] Calling /chats endpoint...");
-    const data = await j(`/chats`);
-    // console.log("📡 [listAllChats] Raw response:", data);
+    const { cursor, limit = 50, updatedAfter } = options;
+
+    // If no workspaceId provided, try the old endpoint for backwards compatibility
+    if (!workspaceId) {
+      console.warn("📡 [listAllChats] No workspaceId provided, using legacy /chats endpoint");
+      const data = await j(`/chats`);
+
+      if (data === null) {
+        return [];
+      }
+
+      const rawList = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.chats)
+        ? data.chats
+        : Array.isArray(data?.items)
+        ? data.items
+        : [];
+      return rawList.map(normalizeChat).filter(Boolean);
+    }
+
+    // Build query parameters
+    const params = new URLSearchParams();
+    if (cursor) params.append('cursor', cursor);
+    if (limit) params.append('limit', limit.toString());
+    if (updatedAfter) params.append('updated_after', updatedAfter);
+
+    const queryString = params.toString();
+    const endpoint = `/v1/workspaces/${workspaceId}/chats${queryString ? '?' + queryString : ''}`;
+
+    console.log(`📡 [listAllChats] Fetching chats for workspace ${workspaceId}`);
+    console.log(`📡 [listAllChats] Endpoint: ${endpoint}`);
+
+    const data = await j(endpoint);
+    console.log("📡 [listAllChats] Raw response:", data);
 
     // If null (auth skipped in dev mode), return empty array
     if (data === null) {
-      // console.log("📡 [listAllChats] No data (dev mode), returning empty array");
+      console.log("📡 [listAllChats] No data (dev mode), returning empty array");
       return [];
     }
 
-    // Handle {"chats": [...]}, {"items": [...]}, and bare array
+    // Handle {"items": [...]}, {"chats": [...]}, and bare array
     const rawList = Array.isArray(data)
       ? data
-      : Array.isArray(data?.chats)
-      ? data.chats
       : Array.isArray(data?.items)
       ? data.items
+      : Array.isArray(data?.chats)
+      ? data.chats
       : [];
+
     const normalized = rawList.map(normalizeChat).filter(Boolean);
-    // console.log("📡 [listAllChats] Final chats:", normalized);
+    console.log(`📡 [listAllChats] Loaded ${normalized.length} chats`);
+
     return normalized;
   } catch (err) {
     console.error("❌ [listAllChats] Error:", err);
+    console.error("❌ [listAllChats] Error details:", err.message, err.stack);
     // Return empty array instead of throwing in case of any error
     return [];
   }

@@ -93,6 +93,7 @@ export default function Dashboard({ user: propUser }) {
   const [user, setUser] = useState(propUser || null);
   const [loadingUser, setLoadingUser] = useState(!propUser);
   const [userError, setUserError] = useState("");
+  const [workspaceId, setWorkspaceId] = useState(null);
 
   // Room
   const [roomId] = useState(null);
@@ -346,6 +347,7 @@ export default function Dashboard({ user: propUser }) {
         email: propUser.email,
         role: propUser.role,
         is_platform_admin: propUser.is_platform_admin,
+        org_id: propUser.org_id,
       });
       setLoadingUser(false);
       return;
@@ -366,6 +368,7 @@ export default function Dashboard({ user: propUser }) {
             email: data.email,
             role: data.role,
             is_platform_admin: data.is_platform_admin,
+            org_id: data.org_id,
           });
           setUserError("");
         } else {
@@ -384,6 +387,41 @@ export default function Dashboard({ user: propUser }) {
 
     fetchMe();
   }, [propUser]);
+
+  // Fetch workspaces when user is loaded
+  useEffect(() => {
+    if (!user?.org_id) return;
+
+    const fetchWorkspaces = async () => {
+      try {
+        logger.debug("[Dashboard] Fetching workspaces for org:", user.org_id);
+        const res = await fetch(`${API_BASE_URL}/api/v1/workspaces`, {
+          credentials: "include",
+        });
+
+        if (res.ok) {
+          const workspaces = await res.json();
+          logger.debug("[Dashboard] Workspaces response:", workspaces);
+
+          // Get the first workspace ID
+          if (Array.isArray(workspaces) && workspaces.length > 0) {
+            const firstWorkspace = workspaces[0];
+            const wsId = firstWorkspace.id || firstWorkspace.workspace_id;
+            logger.debug("[Dashboard] Setting workspace_id:", wsId);
+            setWorkspaceId(wsId);
+          } else {
+            logger.warn("[Dashboard] No workspaces found");
+          }
+        } else {
+          logger.error("[Dashboard] Failed to fetch workspaces:", res.status);
+        }
+      } catch (err) {
+        logger.error("[Dashboard] Error fetching workspaces:", err);
+      }
+    };
+
+    fetchWorkspaces();
+  }, [user?.org_id]);
 
   useEffect(() => {
     if (!user) return;
@@ -549,9 +587,14 @@ export default function Dashboard({ user: propUser }) {
 
   useEffect(() => {
     const loadChats = async () => {
+      if (!workspaceId) {
+        logger.debug("📥 [LOAD CHATS] Skipping - no workspaceId yet");
+        return;
+      }
+
       try {
         logger.debug("📥 [LOAD CHATS] Starting...");
-        const data = await listAllChats();
+        const data = await listAllChats(workspaceId);
         logger.debug("📥 [LOAD CHATS] Raw response:", data);
         logger.debug("📥 [LOAD CHATS] Type check:", {
           typeofData: typeof data,
@@ -559,21 +602,21 @@ export default function Dashboard({ user: propUser }) {
           hasChatsKey: data?.chats !== undefined,
           chatsLength: data?.chats?.length || data?.length
         });
-        
+
         const normalizedChats = data?.chats || data || [];
         const mergedChats = mergeAssistantChat(normalizedChats);
         logger.debug("📥 [LOAD CHATS] Normalized to:", normalizedChats);
         logger.debug("📥 [LOAD CHATS] Will set state with count:", mergedChats.length);
-        
+
         setChats(mergedChats);
-        
+
         logger.debug("📥 [LOAD CHATS] ✅ State set complete");
       } catch (err) {
         logger.error("❌ [LOAD CHATS] Failed:", err);
       }
     };
     loadChats();
-  }, [mergeAssistantChat]);
+  }, [mergeAssistantChat, workspaceId]);
 
   const handleLogout = async () => {
     try {
@@ -686,8 +729,10 @@ export default function Dashboard({ user: propUser }) {
 
   useEffect(() => {
     const fetchChats = async () => {
+      if (!workspaceId) return;
+
       try {
-        const data = await listAllChats();
+        const data = await listAllChats(workspaceId);
         const list = Array.isArray(data) ? data : [];
         const mergedList = mergeAssistantChat(list);
         setChats(mergedList);
@@ -730,7 +775,7 @@ export default function Dashboard({ user: propUser }) {
       }
     };
     fetchChats();
-  }, [activeTool, assistantChat, chatId, isSettings, location.pathname, mergeAssistantChat, navigate, selectedChatId]);
+  }, [activeTool, assistantChat, chatId, isSettings, location.pathname, mergeAssistantChat, navigate, selectedChatId, workspaceId]);
 
   const handleMessagesUpdate = useCallback(
     (chatIdFromChild, newMessages) => {
