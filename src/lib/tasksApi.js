@@ -262,6 +262,8 @@ export async function listAllChats(workspaceId, options = {}) {
   try {
     const { cursor, limit = 50, updatedAfter } = options;
 
+    console.log("🔍 [listAllChats] Starting", { workspaceId, cursor, limit, updatedAfter });
+
     // If no workspaceId provided, try the old endpoint for backwards compatibility
     if (!workspaceId) {
       console.warn("📡 [listAllChats] No workspaceId provided, using legacy /chats endpoint");
@@ -278,6 +280,7 @@ export async function listAllChats(workspaceId, options = {}) {
         : Array.isArray(data?.items)
         ? data.items
         : [];
+      console.log("📥 [listAllChats] Legacy raw length:", rawList.length);
       return rawList.map(normalizeChat).filter(Boolean);
     }
 
@@ -311,8 +314,13 @@ export async function listAllChats(workspaceId, options = {}) {
       ? data.chats
       : [];
 
-    const normalized = rawList.map(normalizeChat).filter(Boolean);
-    console.log(`📡 [listAllChats] Loaded ${normalized.length} chats`);
+    console.log("📊 [listAllChats] Raw item count:", rawList.length);
+    const normalized = rawList.map((item, idx) => {
+      const n = normalizeChat(item);
+      console.log("🔧 [listAllChats] Normalizing item", idx, { id: n?.id || n?.chat_id, type: n?.type, name: n?.name });
+      return n;
+    }).filter(Boolean);
+    console.log(`📡 [listAllChats] Loaded ${normalized.length} chats`, normalized.map((c) => c.id || c.chat_id));
 
     return normalized;
   } catch (err) {

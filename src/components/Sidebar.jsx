@@ -204,6 +204,11 @@ export default function Sidebar({
               No chats yet. Create one!
             </div>
           )}
+          {chats.length > 0 && (
+            <>
+              {console.log("🎨 [Sidebar] Rendering chats:", chats.length, chats.map((c) => c?.id || c?.chat_id))}
+            </>
+          )}
 
           {chats.map((chat) => {
             const isSystemAgent = chat.type === "system_agent" || chat.is_system;

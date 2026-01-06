@@ -12,6 +12,9 @@ const CollaborationDebugDashboard = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [contractError, setContractError] = useState(null);
+  const [legacyInfo, setLegacyInfo] = useState(null);
+  const [lastMeta, setLastMeta] = useState({ request_id: null, duration_ms: null });
+  const [debugInfo, setDebugInfo] = useState(null);
   const [historyDepth, setHistoryDepth] = useState(20);
   const [liveOnly, setLiveOnly] = useState(true);
   const [messagesByUser, setMessagesByUser] = useState({});
@@ -46,6 +49,9 @@ const CollaborationDebugDashboard = () => {
     try {
       const resp = await getCollaborationDebug(selectedUsers, days, { signal: controller.signal });
       if (seq !== seqRef.current) return;
+      setLegacyInfo(resp?.debug?.legacy ? { request_id: resp?.request_id, status: resp?.status, endpoint: resp?.debug?.url } : null);
+      setLastMeta({ request_id: resp?.request_id, duration_ms: resp?.duration_ms });
+      setDebugInfo(resp?.debug || null);
       if (!resp?.success) {
         setError({
           message: resp?.error?.message || "Failed to load collaboration data",
@@ -59,7 +65,7 @@ const CollaborationDebugDashboard = () => {
       const payload = resp?.data ?? {};
       const requiredOk = Array.isArray(payload.users) && payload.date_range && payload.summary;
       if (!requiredOk) {
-        console.error("[Admin/CollabDebug] Contract mismatch", { request_id: resp?.request_id, payload });
+        console.error("[Admin/CollabDebug] Contract mismatch", { request_id: resp?.request_id, endpoint: resp?.debug?.url, payload });
         setContractError({
           message: "Contract mismatch",
           request_id: resp?.request_id,
@@ -121,6 +127,33 @@ const CollaborationDebugDashboard = () => {
 
   return (
     <div className="collaboration-debug-dashboard">
+      <div className="debug-controls" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div className="error-meta">last request_id: {lastMeta.request_id || "—"}</div>
+          <div className="error-meta">duration_ms: {lastMeta.duration_ms ?? "—"}</div>
+          <a href="/api/admin/_health" target="_blank" rel="noreferrer" className="error-meta">/api/admin/_health</a>
+          <a href="/api/admin/_routes" target="_blank" rel="noreferrer" className="error-meta">/api/admin/_routes</a>
+        </div>
+      </div>
+
+      {debugInfo && (
+        <div className="info-box" style={{ margin: "8px 0", padding: "12px" }}>
+          <div style={{ fontWeight: 600, marginBottom: 4 }}>Debug snapshot</div>
+          <div className="error-meta">cutoff_timestamp: {String(debugInfo.cutoff_timestamp ?? "n/a")}</div>
+          <div className="error-meta">messages_found_count: {String(debugInfo.messages_found_count ?? "n/a")}</div>
+          <div className="error-meta">chats_found_count: {String(debugInfo.chats_found_count ?? "n/a")}</div>
+        </div>
+      )}
+
+      {legacyInfo && (
+        <div className="error-state" style={{ marginTop: 8 }}>
+          <div style={{ fontWeight: 600 }}>Non-enveloped admin response</div>
+          <div className="error-meta">endpoint: {legacyInfo.endpoint}</div>
+          <div className="error-meta">request_id: {legacyInfo.request_id || "n/a"}</div>
+          <div className="error-meta">status: {legacyInfo.status ?? "n/a"}</div>
+        </div>
+      )}
+
       {/* Controls */}
       <div className="debug-controls">
         <MultiUserSelector selected={selectedUsers} onChange={setSelectedUsers} max={4} placeholder="Select 1-4 users to analyze..." />

@@ -21,6 +21,8 @@ const TimelineDebugDashboard = () => {
   const [logs, setLogs] = useState([]);
   const [error, setError] = useState(null);
   const [contractError, setContractError] = useState(null);
+  const [legacyInfo, setLegacyInfo] = useState(null);
+  const [lastMeta, setLastMeta] = useState({ request_id: null, duration_ms: null });
   const [polling, setPolling] = useState(false);
   const [pollAttempts, setPollAttempts] = useState(0);
   const [stageDetail, setStageDetail] = useState(null);
@@ -55,6 +57,8 @@ const TimelineDebugDashboard = () => {
     try {
       const resp = await getTimelineDebug(selectedUser);
       if (seq !== seqRef.current) return;
+      setLegacyInfo(resp?.debug?.legacy ? { request_id: resp?.request_id, status: resp?.status, endpoint: resp?.debug?.url } : null);
+      setLastMeta({ request_id: resp?.request_id, duration_ms: resp?.duration_ms });
       if (!resp?.success) {
         setError({
           code: resp?.error?.code,
@@ -78,7 +82,11 @@ const TimelineDebugDashboard = () => {
         payload.current_timeline &&
         Array.isArray(payload.stages);
       if (!requiredOk) {
-        console.error("[Admin/TimelineDebug] Contract mismatch", { request_id: resp?.request_id, payload });
+        console.error("[Admin/TimelineDebug] Contract mismatch", {
+          request_id: resp?.request_id,
+          endpoint: resp?.debug?.url,
+          payload,
+        });
         setContractError({
           message: "Contract mismatch",
           request_id: resp?.request_id,
@@ -148,6 +156,8 @@ const TimelineDebugDashboard = () => {
       setPollAttempts(attempts);
       try {
         const resp = await getTimelineDebug(selectedUser);
+        setLegacyInfo(resp?.debug?.legacy ? { request_id: resp?.request_id, status: resp?.status, endpoint: resp?.debug?.url } : null);
+        setLastMeta({ request_id: resp?.request_id, duration_ms: resp?.duration_ms });
         const payload = resp?.data ?? {};
         const stagesArray = Array.isArray(payload.stages) ? payload.stages : [];
         const stageMap = stagesArray.reduce((acc, stage) => {
@@ -209,6 +219,25 @@ const TimelineDebugDashboard = () => {
 
   return (
     <div className="timeline-debug-dashboard">
+      {/* Header debug info */}
+      <div className="debug-controls" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div className="error-meta">last request_id: {lastMeta.request_id || "—"}</div>
+          <div className="error-meta">duration_ms: {lastMeta.duration_ms ?? "—"}</div>
+          <a href="/api/admin/_health" target="_blank" rel="noreferrer" className="error-meta">/api/admin/_health</a>
+          <a href="/api/admin/_routes" target="_blank" rel="noreferrer" className="error-meta">/api/admin/_routes</a>
+        </div>
+      </div>
+
+      {legacyInfo && (
+        <div className="error-state" style={{ marginTop: 8 }}>
+          <div style={{ fontWeight: 600 }}>Non-enveloped admin response</div>
+          <div className="error-meta">endpoint: {legacyInfo.endpoint}</div>
+          <div className="error-meta">request_id: {legacyInfo.request_id || "n/a"}</div>
+          <div className="error-meta">status: {legacyInfo.status ?? "n/a"}</div>
+        </div>
+      )}
+
       <div className="debug-controls">
         <UserSelector
           value={selectedUser}

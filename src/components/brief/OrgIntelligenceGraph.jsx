@@ -600,7 +600,7 @@ export default function OrgIntelligenceGraph() {
   }
 
   return (
-    <>
+    <div className="org-graph-page-wrapper">
     <div className="org-graph-shell-3col">
       {/* LEFT PANEL - All Members */}
       <div className="org-members-panel">
@@ -1047,6 +1047,6 @@ export default function OrgIntelligenceGraph() {
       )}
     </div>
   )}
-  </>
+  </div>
   );
 }

@@ -604,6 +604,8 @@ export default function Dashboard({ user: propUser }) {
         });
 
         const normalizedChats = data?.chats || data || [];
+        console.log("🧭 [LOAD CHATS] normalizedChats length:", Array.isArray(normalizedChats) ? normalizedChats.length : "n/a");
+        console.log("🧭 [LOAD CHATS] normalizedChats ids:", Array.isArray(normalizedChats) ? normalizedChats.map((c) => c?.id || c?.chat_id) : []);
         const mergedChats = mergeAssistantChat(normalizedChats);
         logger.debug("📥 [LOAD CHATS] Normalized to:", normalizedChats);
         logger.debug("📥 [LOAD CHATS] Will set state with count:", mergedChats.length);
@@ -734,7 +736,9 @@ export default function Dashboard({ user: propUser }) {
       try {
         const data = await listAllChats(workspaceId);
         const list = Array.isArray(data) ? data : [];
+        console.log("🧭 [LOAD CHATS 2] raw list length:", list.length, list.map((c) => c?.id || c?.chat_id));
         const mergedList = mergeAssistantChat(list);
+        console.log("🧭 [LOAD CHATS 2] merged length:", mergedList.length, mergedList.map((c) => c?.id || c?.chat_id));
         setChats(mergedList);
         chatsCountRef.current = mergedList.length;
         const assistantId = assistantChat?.id || assistantChat?.chat_id;

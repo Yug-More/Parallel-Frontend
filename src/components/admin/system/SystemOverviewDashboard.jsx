@@ -12,6 +12,8 @@ const SystemOverviewDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [contractError, setContractError] = useState(null);
+  const [legacyInfo, setLegacyInfo] = useState(null);
+  const [lastMeta, setLastMeta] = useState({ request_id: null, duration_ms: null });
   const [events, setEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [eventsError, setEventsError] = useState(null);
@@ -45,6 +47,8 @@ const SystemOverviewDashboard = () => {
     try {
       const resp = await getSystemOverview(days, { signal: controller.signal });
       if (seq !== seqRef.current) return;
+      setLegacyInfo(resp?.debug?.legacy ? { request_id: resp?.request_id, status: resp?.status, endpoint: resp?.debug?.url } : null);
+      setLastMeta({ request_id: resp?.request_id, duration_ms: resp?.duration_ms });
       if (!resp?.success) {
         setError({
           message: resp?.error?.message || "Failed to load system data",
@@ -66,7 +70,7 @@ const SystemOverviewDashboard = () => {
         payload.feature_usage &&
         Array.isArray(payload.daily_activity);
       if (!requiredOk) {
-        console.error("[Admin/SystemOverview] Contract mismatch", { request_id: resp?.request_id, payload });
+        console.error("[Admin/SystemOverview] Contract mismatch", { request_id: resp?.request_id, endpoint: resp?.debug?.url, payload });
         setContractError({
           message: "Contract mismatch",
           request_id: resp?.request_id,
@@ -106,6 +110,11 @@ const SystemOverviewDashboard = () => {
         : [];
       const resp = await getAdminEvents(eventsDays, users, types, { signal: controller.signal });
       if (seq !== eventsSeqRef.current) return;
+      setLegacyInfo((prev) =>
+        prev || resp?.debug?.legacy
+          ? { request_id: resp?.request_id, status: resp?.status, endpoint: resp?.debug?.url }
+          : prev
+      );
       if (!resp?.success) {
         setEventsError({
           message: resp?.error?.message || resp?.error || "Failed to fetch events",
@@ -177,6 +186,24 @@ const SystemOverviewDashboard = () => {
 
   return (
     <div className="system-overview-dashboard">
+      <div className="debug-controls" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div className="error-meta">last request_id: {lastMeta.request_id || "—"}</div>
+          <div className="error-meta">duration_ms: {lastMeta.duration_ms ?? "—"}</div>
+          <a href="/api/admin/_health" target="_blank" rel="noreferrer" className="error-meta">/api/admin/_health</a>
+          <a href="/api/admin/_routes" target="_blank" rel="noreferrer" className="error-meta">/api/admin/_routes</a>
+        </div>
+      </div>
+
+      {legacyInfo && (
+        <div className="error-state" style={{ marginTop: 8 }}>
+          <div style={{ fontWeight: 600 }}>Non-enveloped admin response</div>
+          <div className="error-meta">endpoint: {legacyInfo.endpoint}</div>
+          <div className="error-meta">request_id: {legacyInfo.request_id || "n/a"}</div>
+          <div className="error-meta">status: {legacyInfo.status ?? "n/a"}</div>
+        </div>
+      )}
+
       <div className="debug-controls">
         <div className="days-selector">
           <label>Time Range:</label>
