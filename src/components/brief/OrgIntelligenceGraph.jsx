@@ -185,6 +185,10 @@ export default function OrgIntelligenceGraph() {
   const [removingMember, setRemovingMember] = useState(false);
   const [roomDetails, setRoomDetails] = useState(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const [showCreateRoom, setShowCreateRoom] = useState(false);
+  const [newRoomName, setNewRoomName] = useState("");
+  const [creatingRoom, setCreatingRoom] = useState(false);
+  const [deletingRoom, setDeletingRoom] = useState(false);
 
   // API data state
   const [graphData, setGraphData] = useState(null);
@@ -431,6 +435,102 @@ export default function OrgIntelligenceGraph() {
   function getMemberRooms(memberId) {
     if (!graphData?.rooms) return [];
     return graphData.rooms.filter((room) => room.member_ids?.includes(memberId));
+  }
+
+  // Create new room
+  async function createNewRoom() {
+    if (!newRoomName.trim()) {
+      alert("Please enter a room name");
+      return;
+    }
+
+    try {
+      setCreatingRoom(true);
+      console.log("[OrgGraph] 🏗️ Creating new room:", newRoomName);
+
+      const response = await fetch(`${API_BASE_URL}/api/v1/workspaces`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: newRoomName }),
+      });
+
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(`Failed to create room: ${error}`);
+      }
+
+      const newRoom = await response.json();
+      console.log("[OrgGraph] ✅ Room created:", newRoom);
+
+      setNewRoomName("");
+      setShowCreateRoom(false);
+
+      await fetchOrgData();
+
+      alert(`Room "${newRoomName}" created successfully!`);
+    } catch (err) {
+      console.error("[OrgGraph] Error creating room:", err);
+      alert(`Failed to create room: ${err.message}`);
+    } finally {
+      setCreatingRoom(false);
+    }
+  }
+
+  // Delete room
+  async function deleteRoom(roomId, roomName) {
+    try {
+      setDeletingRoom(true);
+      console.log("[OrgGraph] 🗑️ Attempting to delete room:", roomId);
+
+      const confirmed = window.confirm(
+        `⚠️ DANGER: DELETE ROOM "${roomName}"?\n\n` +
+          `This will:\n` +
+          `• Remove ALL members from this room\n` +
+          `• Delete ALL messages and data\n` +
+          `• Cannot be undone\n\n` +
+          `Type the room name to confirm deletion.`
+      );
+
+      if (!confirmed) {
+        setDeletingRoom(false);
+        return;
+      }
+
+      const nameConfirm = window.prompt(`Type "${roomName}" exactly to confirm deletion:`);
+      if (nameConfirm !== roomName) {
+        alert("Room name did not match. Deletion cancelled.");
+        setDeletingRoom(false);
+        return;
+      }
+
+      const response = await fetch(`${API_BASE_URL}/api/v1/workspaces/${roomId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(`Failed to delete room: ${error}`);
+      }
+
+      console.log("[OrgGraph] ⚠️ Room deleted:", roomId);
+
+      if (selectedRoomId === roomId) {
+        setSelectedRoomId(null);
+        setSelectedRoomForEdit(null);
+        setRoomDetails(null);
+      }
+
+      await fetchOrgData();
+
+      alert(`Room "${roomName}" has been deleted.`);
+    } catch (err) {
+      console.error("[OrgGraph] Error deleting room:", err);
+      alert(`Failed to delete room: ${err.message}`);
+    } finally {
+      setDeletingRoom(false);
+    }
   }
 
   // Fetch room details
@@ -740,11 +840,55 @@ export default function OrgIntelligenceGraph() {
               />
               Activity
             </label>
+            <button
+              className="toolbar-btn toolbar-btn-create"
+              onClick={() => setShowCreateRoom(true)}
+            >
+              + New Room
+            </button>
             <button className="toolbar-btn" onClick={handleRecenter}>
               Recenter
             </button>
           </div>
         </div>
+
+        {/* Create Room Modal */}
+        {showCreateRoom && (
+          <div className="modal-overlay" onClick={() => setShowCreateRoom(false)}>
+            <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+              <h3>Create New Room</h3>
+              <input
+                type="text"
+                placeholder="Enter room name..."
+                value={newRoomName}
+                onChange={(e) => setNewRoomName(e.target.value)}
+                onKeyPress={(e) => {
+                  if (e.key === "Enter" && !creatingRoom) {
+                    createNewRoom();
+                  }
+                }}
+                className="room-name-input"
+                autoFocus
+              />
+              <div className="modal-actions">
+                <button
+                  onClick={() => setShowCreateRoom(false)}
+                  className="btn-cancel"
+                  disabled={creatingRoom}
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={createNewRoom}
+                  className="btn-create"
+                  disabled={creatingRoom || !newRoomName.trim()}
+                >
+                  {creatingRoom ? "Creating..." : "Create Room"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Graph Canvas */}
         <div className="org-graph-canvas" ref={canvasRef}>
@@ -800,10 +944,20 @@ export default function OrgIntelligenceGraph() {
     {selectedRoomForEdit && (
       <div className="org-room-management">
         <div className="panel-header">
-          <h3>{selectedRoomForEdit.name}</h3>
-          <span className={`status-badge ${selectedRoomForEdit.status.toLowerCase()}`}>
-            {selectedRoomForEdit.status}
-          </span>
+          <div>
+            <h3>{selectedRoomForEdit.name}</h3>
+            <span className={`status-badge ${selectedRoomForEdit.status.toLowerCase()}`}>
+              {selectedRoomForEdit.status}
+            </span>
+          </div>
+          <button
+            onClick={() => deleteRoom(selectedRoomForEdit.id, selectedRoomForEdit.name)}
+            className="btn-delete-room"
+            disabled={deletingRoom}
+            title="Delete this room"
+          >
+            {deletingRoom ? "Deleting..." : "🗑️ Delete Room"}
+          </button>
         </div>
 
         {/* Room Stats */}

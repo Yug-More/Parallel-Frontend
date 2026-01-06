@@ -59,6 +59,17 @@
   font-weight: 600;
 }
 
+/* Create Room Button */
+.toolbar-btn-create {
+  background: #3b82f6;
+  color: white;
+  font-weight: 600;
+}
+
+.toolbar-btn-create:hover {
+  background: #2563eb;
+}
+
 /* Description Section - Above Graph */
 .org-graph-description {
   border: 1px solid var(--border);
@@ -863,4 +874,120 @@
   color: #3730a3;
   border-radius: 12px;
   font-weight: 500;
+}
+
+/* Modal */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: white;
+  padding: 32px;
+  border-radius: 12px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  min-width: 400px;
+  max-width: 500px;
+}
+
+.modal-content h3 {
+  margin: 0 0 20px 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.room-name-input {
+  width: 100%;
+  padding: 12px;
+  border: 2px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 16px;
+  margin-bottom: 20px;
+  transition: border-color 0.2s;
+}
+
+.room-name-input:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.btn-cancel,
+.btn-create {
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-cancel {
+  background: #f3f4f6;
+  border: 1px solid #d1d5db;
+  color: #374151;
+}
+
+.btn-cancel:hover {
+  background: #e5e7eb;
+}
+
+.btn-create {
+  background: #3b82f6;
+  border: none;
+  color: white;
+}
+
+.btn-create:hover:not(:disabled) {
+  background: #2563eb;
+}
+
+.btn-create:disabled,
+.btn-cancel:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Delete Room Button */
+.btn-delete-room {
+  padding: 8px 16px;
+  background: #fee2e2;
+  border: 1px solid #ef4444;
+  color: #991b1b;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.btn-delete-room:hover:not(:disabled) {
+  background: #ef4444;
+  color: white;
+}
+
+.btn-delete-room:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Update panel header to accommodate delete button */
+.org-room-management .panel-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
