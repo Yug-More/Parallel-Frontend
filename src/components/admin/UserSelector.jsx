@@ -5,18 +5,36 @@ const UserSelector = ({ value, onChange, placeholder = "Select user..." }) => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const didFetchRef = React.useRef(false);
 
   useEffect(() => {
+    if (didFetchRef.current) return;
+    didFetchRef.current = true;
     fetchUsers();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchUsers = async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await getAdminUsers();
-      setUsers(data.users || []);
+      const resp = await getAdminUsers();
+      const users =
+        resp?.data?.users ??
+        resp?.users ??
+        [];
+
+      if (!Array.isArray(users)) {
+        setError({
+          message: "Users response is not an array",
+          status: resp?.status,
+          request_id: resp?.request_id,
+          body: resp,
+        });
+        setUsers([]);
+        return;
+      }
+
+      setUsers(users);
     } catch (err) {
       console.error("Failed to fetch users:", err);
       setError(err);
@@ -34,10 +52,16 @@ const UserSelector = ({ value, onChange, placeholder = "Select user..." }) => {
           {error.status ? `Status: ${error.status}` : "Status: unknown"}{" "}
           {error.status === 500 ? "(Backend error - check Admin Logs tab)" : ""}
         </div>
+        {error.request_id && (
+          <div className="error-meta">request_id: {error.request_id}</div>
+        )}
         <div style={{ marginTop: 4, fontSize: 12 }}>
           Message: {error.message || "Unknown error"}
         </div>
         <div style={{ marginTop: 4, fontSize: 12 }}>{formatAdminError(error)}</div>
+        {error.request_id && (
+          <div className="error-meta">request_id: {error.request_id}</div>
+        )}
         {bodyText && (
           <pre className="error-body" style={{ marginTop: 8 }}>
             {bodyText}

@@ -140,6 +140,14 @@ export default function OrgIntelligenceGraph() {
         }
 
         const users = await response.json();
+        console.log("[OrgGraph] Received members:", users);
+
+        if (!Array.isArray(users)) {
+          console.error("[OrgGraph] ❌ Users response is not an array:", users);
+          setAllMembers([]);
+          return;
+        }
+
         console.log("[OrgGraph] Received members:", users.length);
         setAllMembers(users);
       } catch (err) {

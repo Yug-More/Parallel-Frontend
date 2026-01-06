@@ -1,12 +1,15 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { getAdminUsers, formatAdminError } from '../../api/adminApi';
 
 const MultiUserSelector = ({ selected, onChange, max = 4, placeholder = "Select users..." }) => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const didFetchRef = React.useRef(false);
 
   useEffect(() => {
+    if (didFetchRef.current) return;
+    didFetchRef.current = true;
     fetchUsers();
   }, []);
 
@@ -15,8 +18,24 @@ const MultiUserSelector = ({ selected, onChange, max = 4, placeholder = "Select 
     setError(null);
 
     try {
-      const data = await getAdminUsers();
-      setUsers(data.users || []);
+      const resp = await getAdminUsers();
+      const users =
+        resp?.data?.users ??
+        resp?.users ??
+        [];
+
+      if (!Array.isArray(users)) {
+        setError({
+          message: "Users response is not an array",
+          status: resp?.status,
+          request_id: resp?.request_id,
+          body: resp,
+        });
+        setUsers([]);
+        return;
+      }
+
+      setUsers(users);
     } catch (err) {
       console.error('❌ [ADMIN/MultiUserSelector] Failed to fetch users:', err);
       setError(err);
@@ -55,6 +74,11 @@ const MultiUserSelector = ({ selected, onChange, max = 4, placeholder = "Select 
         <div style={{ fontSize: '12px', marginTop: '4px' }}>
           Status: {error?.status || 'unknown'} {error?.status === 500 ? '(Backend error - check Admin Logs tab)' : ''}
         </div>
+        {error?.request_id && (
+          <div style={{ fontSize: '12px', marginTop: '4px' }}>
+            request_id: {error.request_id}
+          </div>
+        )}
         <div style={{ fontSize: '12px', marginTop: '4px' }}>
           Message: {error?.message || 'Unknown error'}
         </div>
