@@ -27,142 +27,9 @@ function RoomNode({ data }) {
             {chip}
           </span>
         ))}
-    </div>
-    {/* ROOM DETAILS VIEW - Below the 3-column layout */}
-    {selectedRoomForEdit && (
-      <div className="room-details-expanded">
-        <div className="room-details-header">
-          <h2>{selectedRoomForEdit.name} - Detailed View</h2>
-          <button
-            onClick={() => {
-              setSelectedRoomId(null);
-              setSelectedRoomForEdit(null);
-              setRoomDetails(null);
-            }}
-            className="close-details-btn"
-          >
-            Close Details
-          </button>
-        </div>
-
-        {loadingDetails ? (
-          <div className="details-loading">
-            <div className="loading-spinner">🔄</div>
-            <p>Loading room details...</p>
-          </div>
-        ) : !roomDetails ? (
-          <div className="details-error">
-            <p>Unable to load room details</p>
-          </div>
-        ) : (
-          <div className="room-details-grid">
-            <div className="details-section">
-              <h3>🎯 Daily Goals</h3>
-              {roomDetails.daily_goals && roomDetails.daily_goals.length > 0 ? (
-                <ul className="goals-list">
-                  {roomDetails.daily_goals.map((goal, idx) => (
-                    <li key={idx} className="goal-item">
-                      <span className="goal-text">{goal.description || goal.title || goal.id}</span>
-                      {goal.deadline && (
-                        <span className="goal-deadline">Due: {new Date(goal.deadline).toLocaleString()}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="empty-section">No daily goals set</p>
-              )}
-            </div>
-
-            <div className="details-section">
-              <h3>📅 Weekly Goals</h3>
-              {roomDetails.weekly_goals && roomDetails.weekly_goals.length > 0 ? (
-                <ul className="goals-list">
-                  {roomDetails.weekly_goals.map((goal, idx) => (
-                    <li key={idx} className="goal-item">
-                      <span className="goal-text">{goal.description || goal.title || goal.id}</span>
-                      {goal.deadline && (
-                        <span className="goal-deadline">Due: {new Date(goal.deadline).toLocaleString()}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="empty-section">No weekly goals set</p>
-              )}
-            </div>
-
-            <div className="details-section">
-              <h3>🗓️ Monthly Objectives</h3>
-              {roomDetails.monthly_goals && roomDetails.monthly_goals.length > 0 ? (
-                <ul className="goals-list">
-                  {roomDetails.monthly_goals.map((goal, idx) => (
-                    <li key={idx} className="goal-item">
-                      <span className="goal-text">{goal.description || goal.title || goal.id}</span>
-                      {goal.deadline && (
-                        <span className="goal-deadline">Due: {new Date(goal.deadline).toLocaleString()}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="empty-section">No monthly objectives set</p>
-              )}
-            </div>
-
-            <div className="details-section">
-              <h3>⚠️ Active Challenges</h3>
-              {roomDetails.active_challenges && roomDetails.active_challenges.length > 0 ? (
-                <ul className="challenges-list">
-                  {roomDetails.active_challenges.map((challenge, idx) => (
-                    <li key={idx} className="challenge-item">
-                      {challenge.description || challenge.title}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="empty-section">No active challenges</p>
-              )}
-            </div>
-
-            <div className="details-section">
-              <h3>🚧 Blockers</h3>
-              {roomDetails.blockers && roomDetails.blockers.length > 0 ? (
-                <ul className="blockers-list">
-                  {roomDetails.blockers.map((blocker, idx) => (
-                    <li key={idx} className="blocker-item">
-                      {blocker.description || blocker.title}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="empty-section">No blockers</p>
-              )}
-            </div>
-
-            <div className="details-section details-section-wide">
-              <h3>💬 Recent Activity</h3>
-              {roomDetails.recent_messages && roomDetails.recent_messages.length > 0 ? (
-                <div className="recent-messages">
-                  {roomDetails.recent_messages.map((msg) => (
-                    <div key={msg.id} className="message-preview">
-                      <p className="message-content">{msg.content}</p>
-                      <span className="message-time">
-                        {msg.created_at ? new Date(msg.created_at).toLocaleString() : "Unknown time"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="empty-section">No recent activity</p>
-              )}
-            </div>
-          </div>
-        )}
       </div>
-    )}
-  </div>
-);
+    </div>
+  );
 }
 
 export default function OrgIntelligenceGraph() {
@@ -733,6 +600,7 @@ export default function OrgIntelligenceGraph() {
   }
 
   return (
+    <>
     <div className="org-graph-shell-3col">
       {/* LEFT PANEL - All Members */}
       <div className="org-members-panel">
@@ -1049,5 +917,136 @@ export default function OrgIntelligenceGraph() {
       </div>
     )}
   </div>
-);
+
+  {/* ROOM DETAILS VIEW - Below the 3-column layout */}
+  {selectedRoomForEdit && roomDetails && (
+    <div className="room-details-expanded">
+      <div className="room-details-header">
+        <h2>{selectedRoomForEdit.name} - Detailed View</h2>
+        <button
+          onClick={() => {
+            setSelectedRoomId(null);
+            setSelectedRoomForEdit(null);
+            setRoomDetails(null);
+          }}
+          className="close-details-btn"
+        >
+          Close Details
+        </button>
+      </div>
+
+      {loadingDetails ? (
+        <div className="details-loading">
+          <div className="loading-spinner">🔄</div>
+          <p>Loading room details...</p>
+        </div>
+      ) : (
+        <div className="room-details-grid">
+          <div className="details-section">
+            <h3>🎯 Daily Goals</h3>
+            {roomDetails.daily_goals && roomDetails.daily_goals.length > 0 ? (
+              <ul className="goals-list">
+                {roomDetails.daily_goals.map((goal, idx) => (
+                  <li key={idx} className="goal-item">
+                    <span className="goal-text">{goal.description || goal.title || goal.id}</span>
+                    {goal.deadline && (
+                      <span className="goal-deadline">Due: {new Date(goal.deadline).toLocaleString()}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-section">No daily goals set</p>
+            )}
+          </div>
+
+          <div className="details-section">
+            <h3>📅 Weekly Goals</h3>
+            {roomDetails.weekly_goals && roomDetails.weekly_goals.length > 0 ? (
+              <ul className="goals-list">
+                {roomDetails.weekly_goals.map((goal, idx) => (
+                  <li key={idx} className="goal-item">
+                    <span className="goal-text">{goal.description || goal.title || goal.id}</span>
+                    {goal.deadline && (
+                      <span className="goal-deadline">Due: {new Date(goal.deadline).toLocaleString()}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-section">No weekly goals set</p>
+            )}
+          </div>
+
+          <div className="details-section">
+            <h3>🗓️ Monthly Objectives</h3>
+            {roomDetails.monthly_goals && roomDetails.monthly_goals.length > 0 ? (
+              <ul className="goals-list">
+                {roomDetails.monthly_goals.map((goal, idx) => (
+                  <li key={idx} className="goal-item">
+                    <span className="goal-text">{goal.description || goal.title || goal.id}</span>
+                    {goal.deadline && (
+                      <span className="goal-deadline">Due: {new Date(goal.deadline).toLocaleString()}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-section">No monthly objectives set</p>
+            )}
+          </div>
+
+          <div className="details-section">
+            <h3>⚠️ Active Challenges</h3>
+            {roomDetails.active_challenges && roomDetails.active_challenges.length > 0 ? (
+              <ul className="challenges-list">
+                {roomDetails.active_challenges.map((challenge, idx) => (
+                  <li key={idx} className="challenge-item">
+                    {challenge.description || challenge.title}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-section">No active challenges</p>
+            )}
+          </div>
+
+          <div className="details-section">
+            <h3>🚧 Blockers</h3>
+            {roomDetails.blockers && roomDetails.blockers.length > 0 ? (
+              <ul className="blockers-list">
+                {roomDetails.blockers.map((blocker, idx) => (
+                  <li key={idx} className="blocker-item">
+                    {blocker.description || blocker.title}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-section">No blockers</p>
+            )}
+          </div>
+
+          <div className="details-section details-section-wide">
+            <h3>💬 Recent Activity</h3>
+            {roomDetails.recent_messages && roomDetails.recent_messages.length > 0 ? (
+              <div className="recent-messages">
+                {roomDetails.recent_messages.map((msg) => (
+                  <div key={msg.id} className="message-preview">
+                    <p className="message-content">{msg.content}</p>
+                    <span className="message-time">
+                      {msg.created_at ? new Date(msg.created_at).toLocaleString() : "Unknown time"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="empty-section">No recent activity</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )}
+  </>
+  );
 }
