@@ -29,6 +29,8 @@ export default function Sidebar({
   onChatCreate = () => {},  // ADD THIS
   onChatRename = () => {},  // ADD THIS
   onChatDelete = () => {},  // ADD THIS
+  chatLoadError = null,
+  onChatRetry = () => {},
 }) {
   // Check both backend flag and hardcoded admin emails
   const isPlatformAdmin =
@@ -193,6 +195,17 @@ export default function Sidebar({
                 onClick={() => setCreatingRoom(true)}
               >
                 + New Chat
+              </button>
+            </div>
+          )}
+
+          {chatLoadError && (
+            <div className="error-state" style={{ marginBottom: 8, padding: 8 }}>
+              <div style={{ fontWeight: 600, fontSize: 13 }}>Chats failed to load</div>
+              <div style={{ fontSize: 12 }}>{chatLoadError.message || "Unknown error"}</div>
+              {chatLoadError.request_id && <div className="error-meta">request_id: {chatLoadError.request_id}</div>}
+              <button className="sidebar-btn" style={{ marginTop: 6, fontSize: 12 }} onClick={onChatRetry}>
+                Retry
               </button>
             </div>
           )}

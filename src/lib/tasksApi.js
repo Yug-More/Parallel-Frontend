@@ -279,14 +279,17 @@ export async function listAllChats(workspaceId, options = {}) {
       console.log("📡 [listAllChats] Using global endpoint:", endpoint);
       const data = await j(endpoint);
       if (data === null) return [];
-      const rawList = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
-      console.log("📊 [listAllChats] Global raw item count:", rawList.length, "next_cursor:", data?.next_cursor);
+      const rawList = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : Array.isArray(data?.data?.items) ? data.data.items : [];
+      const nextCursor = data?.next_cursor || data?.data?.next_cursor || null;
+      console.log("📊 [listAllChats] Global raw item count:", rawList.length, "next_cursor:", nextCursor);
       const normalized = rawList.map((item, idx) => {
         const n = normalizeChat(item);
         console.log("🔧 [listAllChats] Global normalize", idx, { id: n?.id || n?.chat_id, room_ids: n?.room_ids });
         return n;
       }).filter(Boolean);
       console.log(`📡 [listAllChats] Global loaded ${normalized.length} chats`);
+      normalized.items = normalized;
+      normalized.next_cursor = nextCursor;
       return normalized;
     }
 
@@ -305,9 +308,15 @@ export async function listAllChats(workspaceId, options = {}) {
         ? data.chats
         : Array.isArray(data?.items)
         ? data.items
+        : Array.isArray(data?.data?.items)
+        ? data.data.items
         : [];
-      console.log("📥 [listAllChats] Legacy raw length:", rawList.length);
-      return rawList.map(normalizeChat).filter(Boolean);
+      const nextCursor = data?.next_cursor || data?.data?.next_cursor || null;
+      console.log("📥 [listAllChats] Legacy raw length:", rawList.length, "next_cursor:", nextCursor);
+      const normalized = rawList.map(normalizeChat).filter(Boolean);
+      normalized.items = normalized;
+      normalized.next_cursor = nextCursor;
+      return normalized;
     }
 
     // Build query parameters
@@ -332,22 +341,28 @@ export async function listAllChats(workspaceId, options = {}) {
     }
 
     // Handle {"items": [...]}, {"chats": [...]}, and bare array
-    const rawList = Array.isArray(data)
+    const itemsArray = Array.isArray(data)
       ? data
       : Array.isArray(data?.items)
       ? data.items
       : Array.isArray(data?.chats)
       ? data.chats
+      : Array.isArray(data?.data?.items)
+      ? data.data.items
       : [];
+    const nextCursor = data?.next_cursor || data?.data?.next_cursor || null;
 
-    console.log("📊 [listAllChats] Raw item count:", rawList.length);
-    const normalized = rawList.map((item, idx) => {
+    console.log("📊 [listAllChats] Raw item count:", itemsArray.length);
+    const normalized = itemsArray.map((item, idx) => {
       const n = normalizeChat(item);
       console.log("🔧 [listAllChats] Normalizing item", idx, { id: n?.id || n?.chat_id, type: n?.type, name: n?.name, room_ids: n?.room_ids });
       return n;
     }).filter(Boolean);
     console.log(`📡 [listAllChats] Loaded ${normalized.length} chats`, normalized.map((c) => c.id || c.chat_id));
 
+    // Preserve backward compatibility: return array but attach metadata
+    normalized.items = normalized;
+    normalized.next_cursor = nextCursor;
     return normalized;
   } catch (err) {
     console.error("❌ [listAllChats] Error:", err);

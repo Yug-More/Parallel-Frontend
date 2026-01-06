@@ -56,6 +56,7 @@ export default function OrgIntelligenceGraph() {
   const [newRoomName, setNewRoomName] = useState("");
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [deletingRoom, setDeletingRoom] = useState(false);
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
 
   // API data state
   const [graphData, setGraphData] = useState(null);

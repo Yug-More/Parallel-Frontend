@@ -136,6 +136,7 @@ export default function Dashboard({ user: propUser }) {
   const chatsCountRef = useRef(0);
   const CHAT_STORAGE_KEY = "selectedChatId";
   const [chats, setChats] = useState([]);
+  const [chatLoadError, setChatLoadError] = useState(null);
   const [assistantChat, setAssistantChat] = useState(null);
 
   useEffect(() => {
@@ -174,6 +175,39 @@ export default function Dashboard({ user: propUser }) {
       allChatIds: chats.map(c => c.id || c.chat_id)
     });
   }, [chats]);
+
+  const loadChatsWithRetry = useCallback(async () => {
+    if (!workspaceId) {
+      logger.debug("📥 [LOAD CHATS] Skipping - no workspaceId yet");
+      return;
+    }
+    setChatLoadError(null);
+    const delays = [0, 500, 1500];
+    let lastErr = null;
+    for (let i = 0; i < delays.length; i++) {
+      if (delays[i] > 0) {
+        await new Promise((r) => setTimeout(r, delays[i]));
+      }
+      try {
+        logger.debug("📥 [LOAD CHATS RETRY] attempt", i + 1);
+        const data = await listAllChats(workspaceId, { useGlobal: true });
+        const normalizedChats = data?.items || data?.chats || data || [];
+        const mergedChats = mergeAssistantChat(normalizedChats);
+        setChats(mergedChats);
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        logger.error("❌ [LOAD CHATS] attempt failed:", err);
+      }
+    }
+    if (lastErr) {
+      setChatLoadError({
+        message: lastErr?.message || "Chats failed to load",
+        request_id: lastErr?.request_id,
+      });
+    }
+  }, [mergeAssistantChat, workspaceId]);
 
   const createNewChat = useCallback(
     async (name) => {
@@ -586,40 +620,8 @@ export default function Dashboard({ user: propUser }) {
   }, [user]);
 
   useEffect(() => {
-    const loadChats = async () => {
-      if (!workspaceId) {
-        logger.debug("📥 [LOAD CHATS] Skipping - no workspaceId yet");
-        return;
-      }
-
-      try {
-        logger.debug("📥 [LOAD CHATS] Starting...");
-        // Prefer global chats to include cross-room access
-        const data = await listAllChats(workspaceId, { useGlobal: true });
-        logger.debug("📥 [LOAD CHATS] Raw response:", data);
-        logger.debug("📥 [LOAD CHATS] Type check:", {
-          typeofData: typeof data,
-          isArray: Array.isArray(data),
-          hasChatsKey: data?.chats !== undefined,
-          chatsLength: data?.chats?.length || data?.length
-        });
-
-        const normalizedChats = data?.chats || data || [];
-        console.log("🧭 [LOAD CHATS] normalizedChats length:", Array.isArray(normalizedChats) ? normalizedChats.length : "n/a");
-        console.log("🧭 [LOAD CHATS] normalizedChats ids:", Array.isArray(normalizedChats) ? normalizedChats.map((c) => c?.id || c?.chat_id) : []);
-        const mergedChats = mergeAssistantChat(normalizedChats);
-        logger.debug("📥 [LOAD CHATS] Normalized to:", normalizedChats);
-        logger.debug("📥 [LOAD CHATS] Will set state with count:", mergedChats.length);
-
-        setChats(mergedChats);
-
-        logger.debug("📥 [LOAD CHATS] ✅ State set complete");
-      } catch (err) {
-        logger.error("❌ [LOAD CHATS] Failed:", err);
-      }
-    };
-    loadChats();
-  }, [mergeAssistantChat, workspaceId]);
+    loadChatsWithRetry();
+  }, [loadChatsWithRetry]);
 
   const handleLogout = async () => {
     try {
@@ -736,7 +738,7 @@ export default function Dashboard({ user: propUser }) {
 
       try {
         const data = await listAllChats(workspaceId, { useGlobal: true });
-        const list = Array.isArray(data) ? data : [];
+        const list = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
         console.log("🧭 [LOAD CHATS 2] raw list length:", list.length, list.map((c) => c?.id || c?.chat_id));
         const mergedList = mergeAssistantChat(list);
         console.log("🧭 [LOAD CHATS 2] merged length:", mergedList.length, mergedList.map((c) => c?.id || c?.chat_id));
@@ -862,6 +864,8 @@ export default function Dashboard({ user: propUser }) {
         onChatCreate={handleChatCreate}  // ADD THIS
         onChatRename={handleChatRename}  // ADD
         onChatDelete={handleChatDelete}  // ADD
+        chatLoadError={chatLoadError}
+        onChatRetry={loadChatsWithRetry}
       />
 
       {isSettings ? (

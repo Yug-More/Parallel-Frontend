@@ -384,23 +384,7 @@ export default function Manager({ currentUser }) {
       </Motion.div>
     )}
 
-    {activeTab === "org" && (
-      <Motion.div
-        key="org"
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -8 }}
-        className="manager-panel"
-      >
-        <div className="panel-header">
-          <div>
-            <h3>Organization</h3>
-            <p className="subhead">Visualize rooms and connections.</p>
-          </div>
-        </div>
-        <OrgIntelligenceGraph />
-      </Motion.div>
-    )}
+    {activeTab === "org" && <OrgIntelligenceGraph />}
 
       </AnimatePresence>
     </div>
