@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { getCollaborationDebug, formatAdminError, getCollaborationMessages } from "../../../api/adminApi";
 import MultiUserSelector from "../MultiUserSelector";
 import MetricCard from "../shared/MetricCard";
@@ -11,10 +11,13 @@ const CollaborationDebugDashboard = () => {
   const [collabData, setCollabData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [contractError, setContractError] = useState(null);
   const [historyDepth, setHistoryDepth] = useState(20);
   const [liveOnly, setLiveOnly] = useState(true);
   const [messagesByUser, setMessagesByUser] = useState({});
   const [messagesError, setMessagesError] = useState(null);
+  const controllerRef = useRef(null);
+  const seqRef = useRef(0);
 
   useEffect(() => {
     if (selectedUsers.length > 0) {
@@ -32,21 +35,72 @@ const CollaborationDebugDashboard = () => {
     console.log("🤝 [ADMIN/CollabDebug] Fetching collaboration data");
     console.log("🤝 [ADMIN/CollabDebug] Users:", selectedUsers);
     console.log("🤝 [ADMIN/CollabDebug] Days:", days);
+    if (controllerRef.current) controllerRef.current.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const seq = ++seqRef.current;
     setLoading(true);
     setError(null);
+    setContractError(null);
 
     try {
-      const data = await getCollaborationDebug(selectedUsers, days);
-      console.log("🤝 [ADMIN/CollabDebug] Collaboration data received:", data);
-      console.log("🤝 [ADMIN/CollabDebug] Total chats:", data.summary?.total_chats);
-      console.log("🤝 [ADMIN/CollabDebug] Total notifications:", data.summary?.total_notifications);
+      const resp = await getCollaborationDebug(selectedUsers, days, { signal: controller.signal });
+      if (seq !== seqRef.current) return;
+      if (!resp?.success) {
+        setError({
+          message: resp?.error?.message || "Failed to load collaboration data",
+          details: resp?.error?.details || resp?.error,
+          status: resp?.status,
+          request_id: resp?.request_id,
+        });
+        setCollabData(null);
+        return;
+      }
+      const payload = resp?.data ?? {};
+      const requiredOk = Array.isArray(payload.users) && payload.date_range && payload.summary;
+      if (!requiredOk) {
+        console.error("[Admin/CollabDebug] Contract mismatch", { request_id: resp?.request_id, payload });
+        setContractError({
+          message: "Contract mismatch",
+          request_id: resp?.request_id,
+          duration_ms: resp?.duration_ms,
+        });
+        setCollabData(null);
+        return;
+      }
 
-      setCollabData(data);
+      const summary = payload.summary ?? {};
+      const chat_interactions = Array.isArray(payload.chat_interactions) ? payload.chat_interactions : [];
+      const notifications = Array.isArray(payload.notifications) ? payload.notifications : [];
+      const conflicts_detected = Array.isArray(payload.conflicts_detected) ? payload.conflicts_detected : [];
+      const interaction_graph = {
+        nodes: Array.isArray(payload?.interaction_graph?.nodes) ? payload.interaction_graph.nodes : [],
+        edges: Array.isArray(payload?.interaction_graph?.edges) ? payload.interaction_graph.edges : [],
+      };
+      const collaboration_opportunities = Array.isArray(payload.collaboration_opportunities)
+        ? payload.collaboration_opportunities
+        : [];
+
+      const normalized = {
+        ...payload,
+        summary,
+        chat_interactions,
+        notifications,
+        conflicts_detected,
+        interaction_graph,
+        collaboration_opportunities,
+      };
+
+      console.log("🤝 [ADMIN/CollabDebug] Collaboration data received:", normalized);
+      setCollabData(normalized);
     } catch (err) {
       console.error("❌ [ADMIN/CollabDebug] Failed to fetch collaboration data:", err);
-      setError(err);
+      if (seq !== seqRef.current) return;
+      setError({ message: err?.message || "Failed to load collaboration data", status: err?.status });
     } finally {
-      setLoading(false);
+      if (seq === seqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -169,6 +223,16 @@ const CollaborationDebugDashboard = () => {
               fontSize: "13px",
             }}
           >
+            Retry
+          </button>
+        </div>
+      )}
+      {contractError && (
+        <div className="error-state">
+          <div style={{ fontWeight: 600 }}>Contract mismatch</div>
+          <div className="error-meta">request_id: {contractError.request_id || "n/a"}</div>
+          <div className="error-meta">duration_ms: {contractError.duration_ms ?? "n/a"}</div>
+          <button className="refresh-btn" style={{ marginTop: 12 }} onClick={fetchCollabData}>
             Retry
           </button>
         </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import MetricCard from "../shared/MetricCard";
 import { getSystemOverview, formatAdminError, getAdminEvents } from "../../../api/adminApi";
 import MultiUserSelector from "../MultiUserSelector";
@@ -11,6 +11,7 @@ const SystemOverviewDashboard = () => {
   const [systemData, setSystemData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [contractError, setContractError] = useState(null);
   const [events, setEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [eventsError, setEventsError] = useState(null);
@@ -18,6 +19,10 @@ const SystemOverviewDashboard = () => {
   const [eventsUsers, setEventsUsers] = useState([]);
   const [eventsTypes, setEventsTypes] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const controllerRef = useRef(null);
+  const seqRef = useRef(0);
+  const eventsControllerRef = useRef(null);
+  const eventsSeqRef = useRef(0);
 
   useEffect(() => {
     fetchSystemData();
@@ -30,27 +35,64 @@ const SystemOverviewDashboard = () => {
   }, [eventsDays, eventsUsers, eventsTypes]);
 
   const fetchSystemData = async () => {
+    if (controllerRef.current) controllerRef.current.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const seq = ++seqRef.current;
     setLoading(true);
     setError(null);
+    setContractError(null);
     try {
-      const resp = await getSystemOverview(days);
+      const resp = await getSystemOverview(days, { signal: controller.signal });
+      if (seq !== seqRef.current) return;
       if (!resp?.success) {
-        setError(resp?.error || { message: "Failed to load system data", status: resp?.status });
+        setError({
+          message: resp?.error?.message || "Failed to load system data",
+          status: resp?.status,
+          request_id: resp?.request_id,
+          duration_ms: resp?.duration_ms,
+          details: resp?.error?.details || resp?.error,
+        });
         setSystemData(null);
-      } else {
-        const payload = resp.data?.data || resp.data || null;
-        setSystemData(payload);
+        return;
       }
+      const payload = resp?.data ?? {};
+      const requiredOk =
+        payload.date_range &&
+        payload.users &&
+        payload.timeline &&
+        payload.communication &&
+        payload.notifications &&
+        payload.feature_usage &&
+        Array.isArray(payload.daily_activity);
+      if (!requiredOk) {
+        console.error("[Admin/SystemOverview] Contract mismatch", { request_id: resp?.request_id, payload });
+        setContractError({
+          message: "Contract mismatch",
+          request_id: resp?.request_id,
+          duration_ms: resp?.duration_ms,
+        });
+        setSystemData(null);
+        return;
+      }
+      setSystemData(payload);
     } catch (err) {
       console.error("Failed to fetch system data:", err);
+      if (seq !== seqRef.current) return;
       setError({ message: err?.message || "Failed to load system data", status: err?.status });
       setSystemData(null);
     } finally {
-      setLoading(false);
+      if (seq === seqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   const fetchEvents = async () => {
+    if (eventsControllerRef.current) eventsControllerRef.current.abort();
+    const controller = new AbortController();
+    eventsControllerRef.current = controller;
+    const seq = ++eventsSeqRef.current;
     setEventsLoading(true);
     setEventsError(null);
     setSelectedEvent(null);
@@ -62,7 +104,8 @@ const SystemOverviewDashboard = () => {
             .map((t) => t.trim())
             .filter(Boolean)
         : [];
-      const resp = await getAdminEvents(eventsDays, users, types);
+      const resp = await getAdminEvents(eventsDays, users, types, { signal: controller.signal });
+      if (seq !== eventsSeqRef.current) return;
       if (!resp?.success) {
         setEventsError({
           message: resp?.error?.message || resp?.error || "Failed to fetch events",
@@ -76,13 +119,16 @@ const SystemOverviewDashboard = () => {
       const evts = resp?.data?.events ?? resp?.events ?? [];
       setEvents(Array.isArray(evts) ? evts : []);
     } catch (err) {
+      if (seq !== eventsSeqRef.current) return;
       setEventsError({
         message: err?.message || "Failed to fetch events",
         status: err?.status,
       });
       setEvents([]);
     } finally {
-      setEventsLoading(false);
+      if (seq === eventsSeqRef.current) {
+        setEventsLoading(false);
+      }
     }
   };
 
@@ -217,6 +263,16 @@ const SystemOverviewDashboard = () => {
       </div>
 
       {loading && <div className="loading-state">Loading system metrics...</div>}
+      {contractError && !loading && (
+        <div className="error-state">
+          <div style={{ fontWeight: 600 }}>Contract mismatch</div>
+          <div className="error-meta">request_id: {contractError.request_id || "n/a"}</div>
+          <div className="error-meta">duration_ms: {contractError.duration_ms ?? "n/a"}</div>
+          <button className="refresh-btn" style={{ marginTop: 12 }} onClick={fetchSystemData}>
+            Retry
+          </button>
+        </div>
+      )}
       {error && !loading && (
         <div
           className="error-state"

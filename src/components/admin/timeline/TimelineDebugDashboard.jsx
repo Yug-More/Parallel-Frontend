@@ -20,6 +20,7 @@ const TimelineDebugDashboard = () => {
   const [selectedStage, setSelectedStage] = useState(null);
   const [logs, setLogs] = useState([]);
   const [error, setError] = useState(null);
+  const [contractError, setContractError] = useState(null);
   const [polling, setPolling] = useState(false);
   const [pollAttempts, setPollAttempts] = useState(0);
   const [stageDetail, setStageDetail] = useState(null);
@@ -28,6 +29,8 @@ const TimelineDebugDashboard = () => {
   const [stageDetailError, setStageDetailError] = useState(null);
   const [stageDetailCached, setStageDetailCached] = useState(false);
   const stageCacheRef = useRef(new Map());
+  const controllerRef = useRef(null);
+  const seqRef = useRef(0);
 
   useEffect(() => {
     if (selectedUser) {
@@ -37,21 +40,85 @@ const TimelineDebugDashboard = () => {
     setStageDetail(null);
     setStageDetailPage(1);
     setStageDetailError(null);
+    setContractError(null);
   }, [selectedUser]);
 
   const fetchTimelineData = async () => {
+    if (controllerRef.current) controllerRef.current.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const seq = ++seqRef.current;
+
     setLoading(true);
     setError(null);
+    setContractError(null);
     try {
-      const data = await getTimelineDebug(selectedUser);
-      setTimelineData(data);
-      setLogs(data.logs || []);
+      const resp = await getTimelineDebug(selectedUser);
+      if (seq !== seqRef.current) return;
+      if (!resp?.success) {
+        setError({
+          code: resp?.error?.code,
+          message: resp?.error?.message || "Failed to load timeline data",
+          details: resp?.error?.details || resp?.error,
+          request_id: resp?.request_id,
+          duration_ms: resp?.duration_ms,
+          status: resp?.status,
+        });
+        setTimelineData(null);
+        return;
+      }
+
+      const payload = resp?.data ?? {};
+      const stagesArray = Array.isArray(payload.stages) ? payload.stages : [];
+      const requiredOk =
+        payload.user &&
+        payload.user_id &&
+        payload.data_source &&
+        payload.pipeline_totals &&
+        payload.current_timeline &&
+        Array.isArray(payload.stages);
+      if (!requiredOk) {
+        console.error("[Admin/TimelineDebug] Contract mismatch", { request_id: resp?.request_id, payload });
+        setContractError({
+          message: "Contract mismatch",
+          request_id: resp?.request_id,
+          duration_ms: resp?.duration_ms,
+        });
+        setTimelineData(null);
+        return;
+      }
+
+      const stageMap = stagesArray.reduce((acc, stage) => {
+        if (!stage?.stage_key) return acc;
+        acc[stage.stage_key] = {
+          ...stage,
+          total_items: stage?.output_count ?? stage?.input_count ?? null,
+          items_out: stage?.output_count ?? null,
+          items_in: stage?.input_count ?? null,
+          removed: stage?.removed_count ?? null,
+        };
+        return acc;
+      }, {});
+
+      const normalized = {
+        ...payload,
+        stages: stageMap,
+        stages_list: stagesArray,
+      };
+      setTimelineData(normalized);
+      setLogs(Array.isArray(payload.logs) ? payload.logs : []);
     } catch (err) {
       console.error("Failed to fetch timeline data:", err);
-      setError(err);
+      if (seq !== seqRef.current) return;
+      setError({
+        message: err?.message || "Failed to load timeline data",
+        status: err?.status,
+      });
       setTimelineData(null);
     } finally {
-      setLoading(false);
+      if (seq === seqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -80,11 +147,24 @@ const TimelineDebugDashboard = () => {
       attempts += 1;
       setPollAttempts(attempts);
       try {
-        const data = await getTimelineDebug(selectedUser);
-        setTimelineData(data);
-        setLogs(data.logs || []);
-        const hasStages = data?.stages && Object.keys(data.stages).length > 0;
-        if (hasStages || data?.last_refresh !== startRefresh) {
+        const resp = await getTimelineDebug(selectedUser);
+        const payload = resp?.data ?? {};
+        const stagesArray = Array.isArray(payload.stages) ? payload.stages : [];
+        const stageMap = stagesArray.reduce((acc, stage) => {
+          if (!stage?.stage_key) return acc;
+          acc[stage.stage_key] = {
+            ...stage,
+            total_items: stage?.output_count ?? stage?.input_count ?? null,
+            items_out: stage?.output_count ?? null,
+            items_in: stage?.input_count ?? null,
+            removed: stage?.removed_count ?? null,
+          };
+          return acc;
+        }, {});
+        setTimelineData({ ...payload, stages: stageMap, stages_list: stagesArray });
+        setLogs(Array.isArray(payload.logs) ? payload.logs : []);
+        const hasStages = Object.keys(stageMap).length > 0;
+        if (hasStages || payload?.last_refresh !== startRefresh) {
           break;
         }
       } catch (err) {
@@ -148,6 +228,17 @@ const TimelineDebugDashboard = () => {
 
       {loading && <div className="loading-state">Loading timeline debug data...</div>}
       {!selectedUser && !loading && <div className="empty-state">Select a user to view timeline debug info</div>}
+      {contractError && (
+        <div className="error-state">
+          <div style={{ fontWeight: 600 }}>Contract mismatch</div>
+          <div className="error-meta">request_id: {contractError.request_id || "n/a"}</div>
+          <div className="error-meta">duration_ms: {contractError.duration_ms ?? "n/a"}</div>
+          <div className="error-meta">Details: {contractError.message}</div>
+          <button className="refresh-btn" style={{ marginTop: 12 }} onClick={fetchTimelineData}>
+            Retry
+          </button>
+        </div>
+      )}
       {error && (
         <div
           className="error-state"

@@ -370,12 +370,12 @@ export async function getCollaborationDebug(userEmails, days = 7) {
  * @param {number} days - Number of days to analyze
  * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
-export async function getSystemOverview(days = 7) {
+export async function getSystemOverview(days = 7, fetchOptions = {}) {
   const params = new URLSearchParams();
   params.append("days", days.toString());
 
   const url = `${API_BASE_URL}/api/admin/system-overview?${params.toString()}`;
-  return adminFetch(url, { method: "GET" });
+  return adminFetch(url, { method: "GET", ...fetchOptions });
 }
 
 /**
@@ -431,14 +431,14 @@ export async function writeTestLog() {
  * @param {string[]} types
  * @returns {Promise<{success: boolean, data: any, error: string|null, debug: object}>}
  */
-export async function getAdminEvents(days = 7, users = [], types = []) {
+export async function getAdminEvents(days = 7, users = [], types = [], fetchOptions = {}) {
   const params = new URLSearchParams();
   if (days) params.append("days", days.toString());
   users.forEach((u) => params.append("users", u));
   types.forEach((t) => params.append("types", t));
 
   const url = `${API_BASE_URL}/api/admin/events?${params.toString()}`;
-  return adminFetch(url, { method: "GET", ttlMs: 10000 });
+  return adminFetch(url, { method: "GET", ttlMs: 10000, ...fetchOptions });
 }
 
 /**
