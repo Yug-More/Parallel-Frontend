@@ -125,9 +125,6 @@ export default function Dashboard({ user: propUser }) {
   const rightScrollTimer = useRef(null);
   const messagesEffectInitial = useRef(true);
   const assistantChatInitialized = useRef(false);
-  const handleAutoRefreshHistory = useCallback(() => {
-    setHistoryRefreshKey((k) => k + 1);
-  }, []);
 
   // Activity / team / inbox
   const [activityLog, setActivityLog] = useState([]);
@@ -148,6 +145,10 @@ export default function Dashboard({ user: propUser }) {
   const [chats, setChats] = useState([]);
   const [chatLoadError, setChatLoadError] = useState(null);
   const [assistantChat, setAssistantChat] = useState(null);
+
+  const handleAutoRefreshHistory = useCallback(() => {
+    setHistoryRefreshKey((k) => k + 1);
+  }, []);
 
   useEffect(() => {
     if (assistantChatInitialized.current) return;
