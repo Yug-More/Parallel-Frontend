@@ -13,6 +13,14 @@ import VscodePage from "./VscodePage";
 import RightSidebarPanel from "../components/RightSidebarPanel";
 import { logger } from "../utils/logger";
 
+// Module-level diagnostics to help trace TDZ/cycle issues
+// eslint-disable-next-line no-console
+console.info("[Dashboard] module init", {
+  listAllChatsType: typeof listAllChats,
+  createChatType: typeof createChat,
+  sidebarImported: !!Sidebar,
+  chatPanelImported: !!ChatPanel,
+});
 function InboxView({ inbox, onTogglePin }) {
   return (
     <div className="chat-wrapper glass">
