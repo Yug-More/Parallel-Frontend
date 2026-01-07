@@ -146,6 +146,8 @@ export default function Dashboard({ user: propUser }) {
   const [chats, setChats] = useState([]);
   const [chatLoadError, setChatLoadError] = useState(null);
   const [assistantChat, setAssistantChat] = useState(null);
+  const [experimentalChats, setExperimentalChats] = useState([]);
+  const lastExperimentalWorkspaceRef = useRef(null);
 
   const handleAutoRefreshHistory = useCallback(() => {
     setHistoryRefreshKey((k) => k + 1);
@@ -316,6 +318,34 @@ export default function Dashboard({ user: propUser }) {
     handleChatSelect(chatData);
   };
 
+  const handleExperimentalSelect = useCallback(async (entry) => {
+    const rawId = entry?.id || entry?.chat_id || "";
+    const match = typeof rawId === "string" ? rawId.match(/^system-agent-(.+)$/) : null;
+    const parsedId = match ? match[1] : null;
+    const agentId = parsedId || entry?.agent_id;
+
+    if (agentId) {
+      navigate(`/graphs/${agentId}`);
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/graphs/me`, { credentials: "include" });
+      if (res.ok) {
+        const data = await res.json();
+        const fallbackId = data?.agent_id || data?.id;
+        if (fallbackId) {
+          navigate(`/graphs/${fallbackId}`);
+          return;
+        }
+      }
+    } catch (err) {
+      logger.warn("[Dashboard] Experimental agent lookup failed", err);
+    }
+
+    navigate("/graphs");
+  }, [navigate]);
+
   useEffect(() => {
     if (!user?.id) return;
 
@@ -384,6 +414,46 @@ export default function Dashboard({ user: propUser }) {
     };
     loadAssistantChat();
   }, [user?.id]);
+
+  useEffect(() => {
+    if (!workspaceId) {
+      setExperimentalChats([]);
+      lastExperimentalWorkspaceRef.current = null;
+      return;
+    }
+    if (lastExperimentalWorkspaceRef.current === workspaceId) return;
+
+    let cancelled = false;
+    lastExperimentalWorkspaceRef.current = workspaceId;
+
+    const loadExperimental = async () => {
+      try {
+        const data = await listAllChats(workspaceId);
+        const items = Array.isArray(data?.items) ? data.items : [];
+        const experimentalOnly = items.filter((chat) => {
+          const idVal = chat?.id || chat?.chat_id || "";
+          const nameVal = chat?.name || chat?.chat_name;
+          return (
+            (typeof idVal === "string" && idVal.startsWith("system-agent-")) ||
+            nameVal === "🧪 System Agent (Experimental)"
+          );
+        });
+        if (!cancelled) {
+          setExperimentalChats(experimentalOnly);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          logger.warn("[Dashboard] Experimental chat load failed (non-blocking)", err);
+          setExperimentalChats([]);
+        }
+      }
+    };
+
+    loadExperimental();
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId]);
 
   useEffect(() => {
     if (!roomData || !Array.isArray(roomData.messages)) {
@@ -859,6 +929,8 @@ export default function Dashboard({ user: propUser }) {
         onChatDelete={handleChatDelete}  // ADD
         chatLoadError={chatLoadError}
         onChatRetry={loadChatsWithRetry}
+        experimentalChats={experimentalChats}
+        onExperimentalSelect={handleExperimentalSelect}
       />
 
       {isSettings ? (

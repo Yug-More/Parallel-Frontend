@@ -9,6 +9,7 @@ import { createChat, renameChat, deleteChat } from "../lib/tasksApi";
 import MentionInput from "./common/MentionInput";
 import SystemAgentChatItem from "./SystemAgentChatItem";
 import "./SystemAgentChatItem.css";
+import "./SidebarExperimental.css";
 
 const ADMIN_EMAILS = [
   "sev777spag3@yahoo.com",
@@ -31,6 +32,8 @@ export default function Sidebar({
   onChatDelete = () => {},  // ADD THIS
   chatLoadError = null,
   onChatRetry = () => {},
+  experimentalChats = [],
+  onExperimentalSelect = () => {},
 }) {
   // Check both backend flag and hardcoded admin emails
   const isPlatformAdmin =
@@ -297,6 +300,28 @@ export default function Sidebar({
             );
           })}
         </div>
+
+        {Array.isArray(experimentalChats) && experimentalChats.length > 0 && isPlatformAdmin && (
+          <div className="chat-items" style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--color-border)" }}>
+            <div className="section-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span>Experimental</span>
+            </div>
+            {experimentalChats.map((exp) => (
+              <button
+                key={exp.id || exp.chat_id || exp.name}
+                className="chat-item experimental"
+                type="button"
+                onClick={() => onExperimentalSelect(exp)}
+                title={exp.name || "Experimental"}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 6, width: "100%" }}>
+                  <span className="chat-title">{exp.name || "Experimental"}</span>
+                  <span style={{ marginLeft: "auto", fontSize: "11px", opacity: 0.7 }}>Graph</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
         </div>
       </div>
       </div>

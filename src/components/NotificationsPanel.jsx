@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { API_BASE_URL } from "../config";
+import {
+  getNotifications as apiGetNotifications,
+  markNotificationRead,
+} from "../api/notificationApi";
 import "./NotificationsPanel.css";
 
 const parseTimestamp = (value) => {
@@ -174,14 +177,7 @@ export default function NotificationsPanel({ user = null }) {
 
   const fetchNotifications = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/notifications?limit=50`, {
-        credentials: "include",
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-        },
-      });
-      const data = await res.json();
-      const list = Array.isArray(data?.notifications) ? data.notifications : [];
+      const list = await apiGetNotifications(false, 50);
       setNotifications(list);
     } catch (err) {
       console.error("Error fetching notifications:", err);
@@ -198,13 +194,7 @@ export default function NotificationsPanel({ user = null }) {
 
   const markAsRead = async (id) => {
     try {
-      await fetch(`${API_BASE_URL}/api/notifications/${id}/mark-read`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-        },
-      });
+      await markNotificationRead(id);
       setNotifications((prev) =>
         prev.map((n) =>
           n.id === id || n.notification_id === id

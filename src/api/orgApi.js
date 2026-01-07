@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "../config";
+import { getNotifications as getV1Notifications } from "./notificationApi";
 
 /**
  * Fetch all rooms for the organization
@@ -105,27 +106,25 @@ export async function getNotifications({
   unreadOnly = false,
   limit = 50,
 } = {}) {
-  const params = new URLSearchParams();
-  if (roomId) params.append("room_id", roomId);
-  if (severity) params.append("severity", severity);
-  if (unreadOnly) params.append("unread_only", "true");
-  params.append("limit", limit.toString());
+  const notifications = await getV1Notifications(!!unreadOnly, limit);
 
-  const response = await fetch(
-    `${API_BASE_URL}/api/notifications?${params}`,
-    {
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-      },
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch notifications: ${response.status}`);
+  let filtered = notifications;
+  if (roomId) {
+    filtered = filtered.filter(
+      (n) =>
+        n?.room_id === roomId ||
+        n?.roomId === roomId ||
+        n?.data?.room_id === roomId ||
+        n?.data?.roomId === roomId
+    );
+  }
+  if (severity) {
+    filtered = filtered.filter(
+      (n) => n?.severity === severity || n?.data?.severity === severity
+    );
   }
 
-  return response.json();
+  return { notifications: filtered, total: filtered.length };
 }
 
 /**

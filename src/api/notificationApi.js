@@ -10,7 +10,19 @@ export async function getNotifications(unreadOnly = false, limit = 50) {
     throw new Error(`Failed to fetch notifications: ${response.status}`);
   }
 
-  return response.json();
+  const data = await response.json();
+  return Array.isArray(data?.notifications) ? data.notifications : Array.isArray(data) ? data : [];
+}
+
+export async function getUnreadCount() {
+  const response = await fetch(`${API_BASE_URL}/api/v1/notifications/unread-count`, {
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to fetch unread count: ${response.status}`);
+  }
+  const data = await response.json();
+  return typeof data?.count === "number" ? data.count : 0;
 }
 
 export async function markNotificationRead(notificationId) {
@@ -51,30 +63,19 @@ export async function markAllNotificationsRead() {
  * @returns {Promise<Object>} Summarized notification data
  */
 export async function getNotificationSummary() {
-  const data = await getNotifications(true, 100);
+  const notifications = await getNotifications(true, 100);
+  const total = notifications.length;
 
-  // Parse data from backend
-  // Expected format from backend:
-  // {
-  //   notifications: [...],
-  //   total: 10,
-  //   urgent_count: 3
-  // }
-
-  const notifications = data.notifications || [];
-  const total = data.total || notifications.length;
-
-  // Count urgent notifications
   // Urgent if: severity='urgent' OR type contains 'conflict'
-  const urgentCount = notifications.filter(n =>
-    n.severity === 'urgent' ||
-    (n.data?.severity === 'urgent') ||
-    n.type?.includes('conflict')
+  const urgentCount = notifications.filter(
+    (n) =>
+      n?.severity === "urgent" ||
+      n?.data?.severity === "urgent" ||
+      n?.type?.includes("conflict")
   ).length;
 
-  // Group by type for summary
   const byType = notifications.reduce((acc, notif) => {
-    const type = notif.type || 'general';
+    const type = notif.type || "general";
     if (!acc[type]) acc[type] = [];
     acc[type].push(notif);
     return acc;

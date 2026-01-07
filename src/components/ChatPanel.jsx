@@ -7,6 +7,7 @@ import { getUserAgent } from "../lib/tasksApi";
 import { searchRAG, formatRAGContext } from "../api/ragApi";
 import { shouldUseRAG, getRAGTriggerReason } from "../utils/ragTriggers";
 import { logger } from "../utils/logger";
+import { getUnreadCount } from "../api/notificationApi";
 
 export default function ChatPanel({
   user,
@@ -140,13 +141,8 @@ export default function ChatPanel({
     let cancelled = false;
     const fetchUnread = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/notifications/unread-count`, {
-          credentials: "include",
-        });
-        if (!res.ok) return;
-        const data = await res.json();
+        const count = await getUnreadCount();
         if (cancelled) return;
-        const count = data?.team_updates || 0;
         setTeamUpdatesCount(count);
       } catch {
         // silently fail
