@@ -239,7 +239,7 @@ export default function Dashboard({ user: propUser }) {
         }
       }
     }
-  }, [activeTool, assistantChat, chatId, isSettings, location.pathname, mergeAssistantChat, navigate, selectedChatId, workspaceId]);
+  }, [activeTool, assistantChat, chatId, isSettings, location.pathname, navigate, selectedChatId, workspaceId]);
 
   const createNewChat = useCallback(
     async (name) => {
