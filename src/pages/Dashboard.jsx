@@ -179,21 +179,6 @@ export default function Dashboard({ user: propUser }) {
     });
   }, [chats]);
 
-  // Helper function to merge assistant chat with regular chats (not memoized to avoid circular deps)
-  const mergeAssistantChatInline = (normalizedChats) => {
-    const assistantId = assistantChat?.id || assistantChat?.chat_id;
-    if (!assistantId) return normalizedChats;
-    const existing = normalizedChats.find((chat) => (chat.id || chat.chat_id) === assistantId);
-    const assistantEntry = {
-      ...(existing || {}),
-      ...assistantChat,
-      id: assistantId,
-      chat_id: assistantId,
-      name: existing?.name || assistantChat?.name || "Parallel",
-    };
-    return [assistantEntry, ...normalizedChats.filter((chat) => (chat.id || chat.chat_id) !== assistantId)];
-  };
-
   const loadChatsWithRetry = useCallback(async () => {
     if (!workspaceId) {
       logger.debug("📥 [LOAD CHATS] Skipping - no workspaceId yet");
@@ -211,7 +196,22 @@ export default function Dashboard({ user: propUser }) {
         logger.debug("📥 [LOAD CHATS RETRY] attempt", i + 1);
         const data = await listAllChats(workspaceId, { useGlobal: true });
         const normalizedChats = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
-        const mergedChats = mergeAssistantChatInline(normalizedChats);
+
+        // Inline merge logic to avoid initialization order issues
+        const assistantId = assistantChat?.id || assistantChat?.chat_id;
+        let mergedChats = normalizedChats;
+        if (assistantId) {
+          const existing = normalizedChats.find((chat) => (chat.id || chat.chat_id) === assistantId);
+          const assistantEntry = {
+            ...(existing || {}),
+            ...assistantChat,
+            id: assistantId,
+            chat_id: assistantId,
+            name: existing?.name || assistantChat?.name || "Parallel",
+          };
+          mergedChats = [assistantEntry, ...normalizedChats.filter((chat) => (chat.id || chat.chat_id) !== assistantId)];
+        }
+
         finalList = mergedChats;
         chatsCountRef.current = mergedChats.length;
         lastErr = null;
