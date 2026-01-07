@@ -177,6 +177,24 @@ export default function Dashboard({ user: propUser }) {
     });
   }, [chats]);
 
+  const mergeAssistantChat = useCallback(
+    (list) => {
+      const normalized = Array.isArray(list) ? list : [];
+      const assistantId = assistantChat?.id || assistantChat?.chat_id;
+      if (!assistantId) return normalized;
+      const existing = normalized.find((chat) => (chat.id || chat.chat_id) === assistantId);
+      const assistantEntry = {
+        ...(existing || {}),
+        ...assistantChat,
+        id: assistantId,
+        chat_id: assistantId,
+        name: existing?.name || assistantChat?.name || "Parallel",
+      };
+      return [assistantEntry, ...normalized.filter((chat) => (chat.id || chat.chat_id) !== assistantId)];
+    },
+    [assistantChat]
+  );
+
   const loadChatsWithRetry = useCallback(async () => {
     if (!workspaceId) {
       logger.debug("📥 [LOAD CHATS] Skipping - no workspaceId yet");
@@ -279,29 +297,6 @@ export default function Dashboard({ user: propUser }) {
     setActiveTool("Chat");
     navigate(`/app/chat/${id}`);
   };
-
-  const mergeAssistantChat = useCallback(
-    (list) => {
-      const normalized = Array.isArray(list) ? list : [];
-      const assistantId = assistantChat?.id || assistantChat?.chat_id;
-      if (!assistantId) return normalized;
-      const existing = normalized.find(
-        (chat) => (chat.id || chat.chat_id) === assistantId
-      );
-      const assistantEntry = {
-        ...(existing || {}),
-        ...assistantChat,
-        id: assistantId,
-        chat_id: assistantId,
-        name: existing?.name || assistantChat?.name || "Parallel",
-      };
-      return [
-        assistantEntry,
-        ...normalized.filter((chat) => (chat.id || chat.chat_id) !== assistantId),
-      ];
-    },
-    [assistantChat]
-  );
 
   useEffect(() => {
     if (!user?.id) return;
