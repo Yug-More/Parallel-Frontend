@@ -14,7 +14,6 @@ import RightSidebarPanel from "../components/RightSidebarPanel";
 import { logger } from "../utils/logger";
 
 // Module-level diagnostics to help trace TDZ/cycle issues
-// eslint-disable-next-line no-console
 console.info("[Dashboard] module init", {
   listAllChatsType: typeof listAllChats,
   createChatType: typeof createChat,
@@ -95,6 +94,9 @@ function IdeView() {
 export default function Dashboard({ user: propUser }) {
   const navigate = useNavigate();
   const location = useLocation();
+  // Derived route flags must stay directly after hooks so deps arrays don't touch TDZ bindings
+  const isSettings = location.pathname.startsWith("/app/settings");
+  const isVscode = location.pathname.startsWith("/app/vscode");
   const [liveLog, setLiveLog] = useState([]);
   const [chatStyle, setChatStyle] = useState("windowed"); // "windowed" | "glass" | "bare"
 
@@ -122,7 +124,6 @@ export default function Dashboard({ user: propUser }) {
   const containerRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const rightCollapseTimer = useRef(null);
-  const rightScrollTimer = useRef(null);
   const messagesEffectInitial = useRef(true);
   const assistantChatInitialized = useRef(false);
 
@@ -265,7 +266,16 @@ export default function Dashboard({ user: propUser }) {
         }
       }
     }
-  }, [activeTool, assistantChat, chatId, isSettings, location.pathname, navigate, selectedChatId, workspaceId]);
+  }, [
+    activeTool,
+    assistantChat,
+    chatId,
+    isSettings,
+    location.pathname,
+    navigate,
+    selectedChatId,
+    workspaceId,
+  ]); // isSettings must stay declared above to avoid TDZ on bootstrap
 
   const createNewChat = useCallback(
     async (name) => {
@@ -289,14 +299,6 @@ export default function Dashboard({ user: propUser }) {
   [navigate]
 );
 
-  const handleChatCreate = async (chatData) => {
-    // Add new chat to the list
-    setChats((prev) => [chatData, ...prev]);
-    
-    // Then select it
-    handleChatSelect(chatData);
-  };
-
   const handleChatSelect = (chat) => {
     const id = chat.id || chat.chat_id;
     if (!id) return;
@@ -304,6 +306,14 @@ export default function Dashboard({ user: propUser }) {
     localStorage.setItem(CHAT_STORAGE_KEY, id);
     setActiveTool("Chat");
     navigate(`/app/chat/${id}`);
+  };
+
+  const handleChatCreate = async (chatData) => {
+    // Add new chat to the list
+    setChats((prev) => [chatData, ...prev]);
+    
+    // Then select it
+    handleChatSelect(chatData);
   };
 
   useEffect(() => {
@@ -678,9 +688,6 @@ export default function Dashboard({ user: propUser }) {
   useEffect(() => {
     localStorage.setItem("sidebarCollapsed", JSON.stringify(sidebarCollapsed));
   }, [sidebarCollapsed]);
-
-  const isSettings = location.pathname.startsWith("/app/settings");
-  const isVscode = location.pathname.startsWith("/app/vscode");
 
   useEffect(() => {
     const move = (e) => {

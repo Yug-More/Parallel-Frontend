@@ -330,13 +330,6 @@ export default function SettingsPage() {
     }
   };
 
-  const handleIntervalChange = (value) => {
-    if (savingCanon || value === canonInterval) return;
-    const previous = canonInterval;
-    setCanonInterval(value);
-    saveCanonRefresh(value, previous);
-  };
-
   const saveCanonRefresh = async (nextInterval, previousInterval) => {
     setSavingCanon(true);
     setCanonToast("");
@@ -367,6 +360,13 @@ export default function SettingsPage() {
     } finally {
       setSavingCanon(false);
     }
+  };
+
+  const handleIntervalChange = (value) => {
+    if (savingCanon || value === canonInterval) return;
+    const previous = canonInterval;
+    setCanonInterval(value);
+    saveCanonRefresh(value, previous);
   };
 
   const handleResetTimeline = async () => {

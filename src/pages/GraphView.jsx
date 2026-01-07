@@ -13,6 +13,8 @@ import "./GraphView.css";
 import PipelineNode from "../components/graphs/PipelineNode";
 import AdminErrorBoundary from "../components/admin/AdminErrorBoundary";
 
+const MotionDiv = motion.div;
+
 const DEFAULT_PIPELINE = {
   nodes: [
     { id: "email_ingest", label: "Email Ingestion", type: "email_ingest" },
@@ -148,8 +150,6 @@ function GraphChat({ agentId, onProposedChange }) {
     </div>
   );
 }
-
-const nodeTypes = { pipeline: PipelineNode };
 
 export default function GraphView() {
   const { agentId: routeAgentId } = useParams();
@@ -306,24 +306,6 @@ export default function GraphView() {
     };
   }, [applyGraphEvent]);
 
-  useEffect(() => {
-    if (executionStatus?.status === "running" && resolvedAgentId) {
-      if (pollTimerRef.current) clearInterval(pollTimerRef.current);
-      pollTimerRef.current = setInterval(() => pollEvents(resolvedAgentId), 1500);
-    } else {
-      if (pollTimerRef.current) {
-        clearInterval(pollTimerRef.current);
-        pollTimerRef.current = null;
-      }
-    }
-    return () => {
-      if (pollTimerRef.current) {
-        clearInterval(pollTimerRef.current);
-        pollTimerRef.current = null;
-      }
-    };
-  }, [executionStatus, pollEvents, resolvedAgentId]);
-
   const pollEvents = useCallback(
     async (agentId) => {
       if (!agentId) return;
@@ -341,6 +323,24 @@ export default function GraphView() {
     },
     [applyGraphEvent]
   );
+
+  useEffect(() => {
+    if (executionStatus?.status === "running" && resolvedAgentId) {
+      if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+      pollTimerRef.current = setInterval(() => pollEvents(resolvedAgentId), 1500);
+    } else {
+      if (pollTimerRef.current) {
+        clearInterval(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+    }
+    return () => {
+      if (pollTimerRef.current) {
+        clearInterval(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+    };
+  }, [executionStatus, pollEvents, resolvedAgentId]);
 
   const executePipeline = async () => {
     if (loading) return;
@@ -456,7 +456,7 @@ export default function GraphView() {
           )}
 
           <AnimatePresence>
-            <motion.div
+            <MotionDiv
               key="reactflow"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -476,7 +476,7 @@ export default function GraphView() {
                 <MiniMap />
                 <Controls />
               </ReactFlow>
-            </motion.div>
+            </MotionDiv>
           </AnimatePresence>
         </div>
 

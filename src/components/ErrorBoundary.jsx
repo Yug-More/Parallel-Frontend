@@ -18,6 +18,17 @@ export default class ErrorBoundary extends Component {
   componentDidCatch(error, errorInfo) {
     console.error("[ErrorBoundary] Caught error:", error, errorInfo);
     this.setState({ errorInfo });
+
+    if (typeof window !== "undefined" && typeof window.__pushBootlog === "function") {
+      window.__pushBootlog({
+        tag: "error-boundary",
+        message: error?.message,
+        name: error?.name,
+        stack: error?.stack,
+        componentStack: errorInfo?.componentStack,
+      });
+      window.__bootlog?.dump?.("error-boundary", true);
+    }
     
     // Optional: Send to error reporting service
     if (typeof this.props.onError === "function") {
@@ -185,7 +196,6 @@ const styles = {
     transition: "all 0.2s ease",
   },
 };
-
 
 
 

@@ -24,6 +24,13 @@ export default defineConfig([
     },
     rules: {
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      'no-use-before-define': 'off',
+    },
+  },
+  {
+    files: ['src/pages/**/*.{js,jsx}', 'src/layouts/**/*.{js,jsx}', 'src/App.jsx', 'src/main.jsx'],
+    rules: {
+      'no-use-before-define': ['error', { functions: false, classes: true, variables: true }],
     },
   },
 ])

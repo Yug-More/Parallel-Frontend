@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { pushBootlog } from "./boot/bootlog";
 
 import LandingPage from "./pages/LandingPage";
 import AppLayout from "./layouts/AppLayout";
@@ -113,44 +115,79 @@ function OAuthAuthorizeRedirect() {
   return <Navigate to={`/vscode/connect${location.search || ""}`} replace />;
 }
 
+function RouterBootLogger() {
+  const location = useLocation();
+
+  useEffect(() => {
+    const tag = window.__bootlogRouterReady ? "route" : "router init";
+    window.__bootlogRouterReady = true;
+    pushBootlog({
+      tag,
+      path: location.pathname,
+      search: location.search,
+    });
+  }, [location.pathname, location.search]);
+
+  return null;
+}
+
 export default function App() {
+  const handleBoundaryError = (error, info) => {
+    pushBootlog({
+      tag: "error-boundary",
+      message: error?.message,
+      name: error?.name,
+      stack: error?.stack,
+      componentStack: info?.componentStack,
+    });
+    if (typeof window !== "undefined" && window.__bootlog?.dump) {
+      window.__bootlog.dump("error-boundary", true);
+    }
+  };
+
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* Landing Page */}
-        <Route path="/" element={<LandingPage />} />
+    <ErrorBoundary
+      message="App encountered an error. Please refresh."
+      onError={handleBoundaryError}
+    >
+      <BrowserRouter>
+        <RouterBootLogger />
+        <Routes>
+          {/* Landing Page */}
+          <Route path="/" element={<LandingPage />} />
 
-        {/* Handle /index.html too */}
-        <Route path="/index.html" element={<LandingPage />} />
+          {/* Handle /index.html too */}
+          <Route path="/index.html" element={<LandingPage />} />
 
-        {/* Join workspace flow */}
-        <Route path="/join-workspace" element={<JoinWorkspaceApp />} />
+          {/* Join workspace flow */}
+          <Route path="/join-workspace" element={<JoinWorkspaceApp />} />
 
-        {/* Admin Debug Dashboard (new tabbed interface) */}
-        <Route path="/admin/*" element={<AdminApp />} />
+          {/* Admin Debug Dashboard (new tabbed interface) */}
+          <Route path="/admin/*" element={<AdminApp />} />
 
-        {/* Legacy Admin org management */}
-        <Route path="/admin-legacy" element={<LegacyAdminApp />} />
+          {/* Legacy Admin org management */}
+          <Route path="/admin-legacy" element={<LegacyAdminApp />} />
 
-        {/* Settings / Integrations (standalone fallback; main is via /app) */}
-        <Route path="/settings" element={<Navigate to="/app/settings" replace />} />
+          {/* Settings / Integrations (standalone fallback; main is via /app) */}
+          <Route path="/settings" element={<Navigate to="/app/settings" replace />} />
 
-        {/* VS Code extension (direct entry) */}
-        <Route path="/vscode" element={<Navigate to="/app/vscode" replace />} />
-        <Route path="/ide" element={<Navigate to="/app/vscode" replace />} />
+          {/* VS Code extension (direct entry) */}
+          <Route path="/vscode" element={<Navigate to="/app/vscode" replace />} />
+          <Route path="/ide" element={<Navigate to="/app/vscode" replace />} />
 
-        {/* Experimental graph view */}
-        <Route path="/graphs/:agentId" element={<GraphView />} />
-        <Route path="/graphs" element={<GraphView />} />
+          {/* Experimental graph view */}
+          <Route path="/graphs/:agentId" element={<GraphView />} />
+          <Route path="/graphs" element={<GraphView />} />
 
-        {/* OAuth authorization flow for VS Code extension */}
-        <Route path="/vscode/connect" element={<OAuthApp />} />
-        <Route path="/oauth/authorize" element={<OAuthAuthorizeRedirect />} />
-        <Route path="/oauth/callback" element={<OAuthAuthorizeRedirect />} />
+          {/* OAuth authorization flow for VS Code extension */}
+          <Route path="/vscode/connect" element={<OAuthApp />} />
+          <Route path="/oauth/authorize" element={<OAuthAuthorizeRedirect />} />
+          <Route path="/oauth/callback" element={<OAuthAuthorizeRedirect />} />
 
-        {/* Entire app under /app */}
-        <Route path="/app/*" element={<DashboardApp />} />
-      </Routes>
-    </BrowserRouter>
+          {/* Entire app under /app */}
+          <Route path="/app/*" element={<DashboardApp />} />
+        </Routes>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }
