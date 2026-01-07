@@ -13,6 +13,7 @@
  */
 
 import { API_BASE_URL } from "../config";
+import { emitDebugStream } from "../components/admin/DebugStreamBus";
 
 /**
  * Generate unique request ID for tracking
@@ -69,12 +70,22 @@ async function adminFetch(url, options = {}) {
   let error = null;
   let requestIdHeader = null;
   let durationHeader = null;
+  let adminHeaders = {};
 
   try {
     response = await fetch(url, { ...config, signal: options.signal });
     status = response.status;
     requestIdHeader = response.headers.get("x-request-id");
     durationHeader = Number(response.headers.get("x-duration-ms")) || null;
+    adminHeaders = {
+      adminRequestId: response.headers.get("x-admin-request-id"),
+      adminDurationMs: Number(response.headers.get("x-admin-duration-ms")) || null,
+      adminRoute: response.headers.get("x-admin-route"),
+      adminHandler: response.headers.get("x-admin-handler"),
+      snapshotKey: response.headers.get("x-admin-snapshot-key"),
+      snapshotAge: response.headers.get("x-admin-snapshot-age"),
+      backendRevision: response.headers.get("x-admin-backend-revision"),
+    };
 
     const elapsed = Date.now() - startTime;
     console.log(`[AdminAPI] ⏱️  ${request_id} Response ${status} in ${elapsed}ms`);
@@ -197,11 +208,32 @@ async function adminFetch(url, options = {}) {
       timestamp: new Date().toISOString(),
       responseBody: body,
       legacy: !isEnvelope,
+      headers: adminHeaders,
     },
     request_id: resolvedRequestId,
     duration_ms: resolvedDuration,
     status,
+    headers: adminHeaders,
   };
+
+  const diagEvent = {
+    client_request_id: request_id,
+    endpoint: url,
+    status,
+    envelope_request_id: body?.request_id || null,
+    header_request_id: adminHeaders.adminRequestId || requestIdHeader,
+    backend_revision: adminHeaders.backendRevision,
+    handler: adminHeaders.adminHandler,
+    route: adminHeaders.adminRoute,
+    duration_ms: adminHeaders.adminDurationMs || resolvedDuration,
+    snapshot_key: adminHeaders.snapshotKey,
+    snapshot_age: adminHeaders.snapshotAge,
+    contract_ok: isEnvelope,
+    error_code: body?.error?.code ?? null,
+  };
+
+  console.info("[ADMIN_DIAG]", diagEvent);
+  emitDebugStream(diagEvent);
 
   console.log(`[AdminAPI] 📦 ${request_id} Returning normalized response:`, {
     success,

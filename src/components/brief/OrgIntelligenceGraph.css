@@ -405,18 +405,37 @@
 /* 3-Column Layout */
 .org-graph-shell-3col {
   display: grid;
-  grid-template-columns: 280px 1fr 320px;
-  gap: 0;
-  min-height: calc(100vh - 300px);
-  max-height: calc(100vh - 300px);
-  background: var(--bg-primary, #f9fafb);
+  grid-template-columns: 1fr 360px;
+  gap: 24px;
+  width: 100%;
+  max-width: 100%;
+  padding: 24px;
+  background: transparent;
 }
 
 .org-graph-page-wrapper {
   width: 100%;
-  height: 100%;
-  overflow-y: auto;
+  min-height: 100vh;
   overflow-x: hidden;
+  position: relative;
+}
+
+.org-graph-page-wrapper.sidebar-open::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(4px);
+  z-index: 999;
+  animation: fadeIn 0.3s;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* LEFT PANEL - Members List */
@@ -426,6 +445,53 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  position: fixed;
+  left: -240px;
+  top: 0;
+  height: 100vh;
+  width: 280px;
+  z-index: 1000;
+  transition: left 0.3s ease-out;
+  box-shadow: 2px 0 12px rgba(0, 0, 0, 0.15);
+}
+
+.org-members-panel.expanded {
+  left: 0;
+}
+
+.sidebar-toggle {
+  position: absolute;
+  right: -50px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 50px;
+  height: 60px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 12px;
+  color: #374151;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
+  transition: all 0.2s;
+}
+
+.sidebar-toggle:hover {
+  background: #f3f4f6;
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 999;
 }
 
 .org-members-panel .panel-header {
@@ -507,12 +573,14 @@
 .org-graph-center {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
   background: white;
 }
 
 .org-graph-canvas {
   flex: 1;
+  height: 700px;
+  width: 100%;
   position: relative;
   overflow: hidden;
 }
@@ -526,7 +594,7 @@
 
 /* Room Details Expanded View - Below 3-column layout */
 .room-details-expanded {
-  margin-top: 24px;
+  margin: 24px;
   background: white;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
@@ -585,7 +653,7 @@
 
 .room-details-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 2fr;
   gap: 24px;
 }
 
@@ -597,7 +665,7 @@
 }
 
 .details-section-wide {
-  grid-column: span 3;
+  grid-column: span 1;
 }
 
 .details-section h3 {
@@ -605,48 +673,6 @@
   font-size: 16px;
   font-weight: 600;
   color: #111827;
-}
-
-.goals-list,
-.challenges-list,
-.blockers-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.goal-item,
-.challenge-item,
-.blocker-item {
-  background: white;
-  padding: 12px;
-  border-radius: 6px;
-  border-left: 3px solid #3b82f6;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.challenge-item {
-  border-left-color: #f59e0b;
-}
-
-.blocker-item {
-  border-left-color: #ef4444;
-}
-
-.goal-text {
-  font-size: 14px;
-  color: #111827;
-  font-weight: 500;
-}
-
-.goal-deadline {
-  font-size: 12px;
-  color: #6b7280;
 }
 
 .empty-section {
@@ -680,6 +706,22 @@
   color: #9ca3af;
 }
 
+.stats-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.stats-grid .stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  background: white;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+}
+
 @media (max-width: 1400px) {
   .room-details-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -687,6 +729,10 @@
   
   .details-section-wide {
     grid-column: span 2;
+  }
+
+  .org-graph-shell-3col {
+    grid-template-columns: 1fr 320px;
   }
 }
 
@@ -698,6 +744,16 @@
   .details-section-wide {
     grid-column: span 1;
   }
+
+  .org-graph-shell-3col {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  .org-room-management {
+    position: static;
+    max-height: none;
+  }
 }
 
 /* RIGHT PANEL - Room Management */
@@ -706,14 +762,15 @@
   border-left: 1px solid #e5e7eb;
   display: flex;
   flex-direction: column;
+  max-height: 700px;
   overflow-y: auto;
+  position: sticky;
+  top: 24px;
 }
 
 .org-room-management .panel-header {
   padding: 20px;
   border-bottom: 1px solid #e5e7eb;
-  position: sticky;
-  top: 0;
   background: white;
   z-index: 10;
 }

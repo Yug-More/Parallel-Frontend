@@ -43,6 +43,14 @@ const CollaborationDebugDashboard = () => {
   const [auditResult, setAuditResult] = useState(null);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState(null);
+  const threads = Array.isArray(graphData?.threads) ? graphData.threads : [];
+  const signals = Array.isArray(graphData?.signals) ? graphData.signals : [];
+
+  useEffect(() => {
+    if (!selectedThread && threads.length > 0) {
+      setSelectedThread(threads[0]);
+    }
+  }, [threads, selectedThread]);
 
   useEffect(() => {
     if (selectedUsers.length > 0) {
@@ -569,36 +577,119 @@ const CollaborationDebugDashboard = () => {
             </div>
           )}
           {!graphError && !graphLoading && graphData && (
-            <div className="graph-shell" style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "12px" }}>
-              <div style={{ height: 520, border: "1px solid #e5e7eb", borderRadius: 8 }}>
-                <ReactFlow
-                  nodes={(graphData.nodes || []).map((n) => ({
-                    id: n.id,
-                    data: { label: n.label || n.id, type: n.type, meta: n.meta },
-                    position: { x: n.x || Math.random() * 200, y: n.y || Math.random() * 200 },
-                  }))}
-                  edges={(graphData.edges || []).map((e) => ({
-                    id: e.id || `${e.source}-${e.target}`,
-                    source: e.source,
-                    target: e.target,
-                    label: e.type,
-                  }))}
-                  onNodeClick={(_, node) => {
-                    setSelectedGraphNode(node);
-                    const thread = (graphData.threads || []).find((t) => t.chat_id === node.id);
-                    setSelectedThread(thread || null);
-                    const signal = (graphData.signals || []).find((s) => s.computed_hash === node.id || s.chat_id === node.id);
-                    setSelectedSignal(signal || null);
-                  }}
-                  fitView
-                >
-                  <Background />
-                  <MiniMap />
-                  <Controls />
-                </ReactFlow>
+            <>
+              <div className="graph-shell" style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "12px" }}>
+                <div style={{ height: 520, border: "1px solid #e5e7eb", borderRadius: 8 }}>
+                  <ReactFlow
+                    nodes={(graphData.nodes || []).map((n) => ({
+                      id: n.id,
+                      data: { label: n.label || n.id, type: n.type, meta: n.meta },
+                      position: { x: n.x || Math.random() * 200, y: n.y || Math.random() * 200 },
+                    }))}
+                    edges={(graphData.edges || []).map((e) => ({
+                      id: e.id || `${e.source}-${e.target}`,
+                      source: e.source,
+                      target: e.target,
+                      label: e.type,
+                    }))}
+                    onNodeClick={(_, node) => {
+                      setSelectedGraphNode(node);
+                      const thread = threads.find((t) => t.chat_id === node.id);
+                      setSelectedThread(thread || null);
+                      const signal = signals.find(
+                        (s) => s.computed_hash === node.id || s.chat_id === node.id
+                      );
+                      setSelectedSignal(signal || null);
+                    }}
+                    fitView
+                  >
+                    <Background />
+                    <MiniMap />
+                    <Controls />
+                  </ReactFlow>
+                </div>
+                <div className="info-box" style={{ maxHeight: 520, overflow: "auto" }}>{renderGraphInspector()}</div>
               </div>
-              <div className="info-box" style={{ maxHeight: 520, overflow: "auto" }}>{renderGraphInspector()}</div>
-            </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1.2fr 2fr", gap: 12, marginTop: 16 }}>
+                <div className="info-box" style={{ maxHeight: 320, overflow: "auto" }}>
+                  <div style={{ fontWeight: 700, marginBottom: 8 }}>Threads ({threads.length})</div>
+                  {threads.length === 0 && <div className="text-gray-500">No threads found</div>}
+                  {threads.map((t) => (
+                    <div
+                      key={t.chat_id}
+                      className={`stage-item-row ${selectedThread?.chat_id === t.chat_id ? "selected" : ""}`}
+                      onClick={() => {
+                        setSelectedThread(t);
+                        setSelectedSignal(null);
+                      }}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <div className="stage-item-main">
+                        <div className="stage-item-title">{t.participants?.join(", ") || t.chat_id}</div>
+                        <div className="stage-item-meta">
+                          <span>{t.message_count} msgs</span>
+                          <span>{t.last_activity}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="info-box" style={{ maxHeight: 320, overflow: "auto" }}>
+                  <div style={{ fontWeight: 700, marginBottom: 8 }}>Message Cascade</div>
+                  {selectedThread && Array.isArray(selectedThread.messages) && selectedThread.messages.length > 0 ? (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {selectedThread.messages.map((m) => (
+                        <div key={m.id} className="stage-item-row">
+                          <div className="stage-item-main">
+                            <div className="stage-item-title">
+                              {m.role}: {m.text_preview || "(no text)"}
+                            </div>
+                            <div className="stage-item-meta">
+                              <span>{m.from_email || ""}</span>
+                              <span>{m.ts || ""}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-gray-500">Select a thread to view cascade (works even if graph edges are empty)</div>
+                  )}
+                </div>
+              </div>
+
+              <div className="section" style={{ marginTop: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <h3>Signals ({signals.length})</h3>
+                  <button className="refresh-btn" onClick={() => setSelectedSignal(null)}>
+                    Clear selection
+                  </button>
+                </div>
+                {signals.length === 0 ? (
+                  <div className="empty-state">No signals found</div>
+                ) : (
+                  <div className="chats-grid">
+                    {signals.map((s) => (
+                      <div
+                        key={s.computed_hash}
+                        className="chat-box"
+                        onClick={() => setSelectedSignal(s)}
+                        style={{ cursor: "pointer" }}
+                      >
+                        <div className="chat-header">
+                          <span className="chat-participants">{s.type}</span>
+                          <span className="chat-count">{s.score ?? ""}</span>
+                        </div>
+                        <div className="chat-time">expected_send: {String(s.expected_send)}</div>
+                        <div className="chat-time">actually_sent: {String(s.actually_sent)}</div>
+                        <div className="chat-time">notification_id: {s.notification_id || "n/a"}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
           )}
           <div style={{ marginTop: 16 }}>
             <button className="refresh-btn" onClick={runAudit} disabled={auditLoading}>

@@ -220,6 +220,48 @@ const SystemOverviewDashboard = () => {
         </button>
       </div>
 
+      {systemData && (
+        <div className="section">
+          <h2>Daily Activity</h2>
+          {dailyActivity.length === 0 ? (
+            <div className="empty-state">No daily activity data</div>
+          ) : (
+            <>
+              <div className="activity-chart">
+                {dailyActivity.map((day, index) => {
+                  const heightPercentage = ((day.total || 0) / maxActivity) * 100;
+                  return (
+                    <div key={index} className="chart-bar-container">
+                      <div
+                        className="chart-bar"
+                        style={{ height: `${Math.max(heightPercentage, 2)}%` }}
+                        title={`${day.date}: ${day.total} total (${day.actions || 0} actions, ${day.messages || 0} messages)`}
+                      >
+                        <div
+                          className="chart-bar-actions"
+                          style={{ height: `${((day.actions || 0) / Math.max(day.total || 1, 1)) * 100}%` }}
+                        />
+                        <div
+                          className="chart-bar-messages"
+                          style={{ height: `${((day.messages || 0) / Math.max(day.total || 1, 1)) * 100}%` }}
+                        />
+                      </div>
+                      <div className="chart-label">
+                        {new Date(day.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="chart-legend">
+                <span><span className="legend-box actions"></span> Actions</span>
+                <span><span className="legend-box messages"></span> Messages</span>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       <div className="section">
         <h2>Activity Graph (Beta)</h2>
         <div className="debug-controls">

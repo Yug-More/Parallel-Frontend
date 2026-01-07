@@ -11,6 +11,8 @@ import { API_BASE_URL } from "../../config";
 import { adminPing, getAdminLogs, adminSelftest } from "../../api/adminApi";
 import "./AdminDashboard.css";
 import AdminErrorBoundary from "./AdminErrorBoundary";
+import { DebugStreamProvider } from "./DebugStreamContext";
+import DebugStreamPanel from "./DebugStreamPanel";
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -159,7 +161,8 @@ const AdminDashboard = () => {
   }
 
   return (
-    <div className="admin-dashboard">
+    <DebugStreamProvider>
+      <div className="admin-dashboard">
       <div className="admin-header">
         <div>
           <h1>Admin Debug Dashboard</h1>
@@ -261,6 +264,8 @@ const AdminDashboard = () => {
         ))}
       </div>
 
+      <DebugStreamPanel />
+
       <div className="admin-content">
         <AdminErrorBoundary>
           <Routes>
@@ -316,7 +321,8 @@ const AdminDashboard = () => {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </DebugStreamProvider>
   );
 };
 

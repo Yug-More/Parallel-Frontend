@@ -601,10 +601,12 @@ export default function OrgIntelligenceGraph() {
   }
 
   return (
-    <div className="org-graph-page-wrapper">
-    <div className="org-graph-shell-3col">
-      {/* LEFT PANEL - All Members */}
-      <div className="org-members-panel">
+    <div className={`org-graph-page-wrapper ${sidebarExpanded ? "sidebar-open" : ""}`}>
+      {/* LEFT PANEL - overlay */}
+      <div className={`org-members-panel ${sidebarExpanded ? "expanded" : ""}`}>
+        <button className="sidebar-toggle" onClick={() => setSidebarExpanded(!sidebarExpanded)}>
+          {sidebarExpanded ? "←" : "→"} Team
+        </button>
         <div className="panel-header">
           <h3>Team Members</h3>
           <span className="member-count">{allMembers.length} total</span>
@@ -644,410 +646,351 @@ export default function OrgIntelligenceGraph() {
         </div>
       </div>
 
-      {/* CENTER PANEL - Org Graph */}
-      <div className="org-graph-center">
-        <div className="org-graph-toolbar">
-          <div className="toolbar-left">
-            <input
-              className="org-search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search rooms..."
-            />
-            <select
-              className="org-select"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              {STATUS_ORDER.map((status) => (
-                <option key={status} value={status}>
-                  {status === "all" ? "All statuses" : status}
-                </option>
-              ))}
-            </select>
-            <select
-              className="org-select"
-              value={timeWindow}
-              onChange={(e) => setTimeWindow(e.target.value)}
-            >
-              <option value="24h">Last 24h</option>
-              <option value="7d">Last 7 days</option>
-              <option value="30d">Last 30 days</option>
-              <option value="90d">Last 90 days</option>
-            </select>
-          </div>
-          <div className="toolbar-right">
-            <label className="org-toggle">
-              <input
-                type="checkbox"
-                checked={showSentiment}
-                onChange={() => setShowSentiment((v) => !v)}
-              />
-              Sentiment
-            </label>
-            <label className="org-toggle">
-              <input
-                type="checkbox"
-                checked={showFires}
-                onChange={() => setShowFires((v) => !v)}
-              />
-              Fires
-            </label>
-            <label className="org-toggle">
-              <input
-                type="checkbox"
-                checked={showOverdue}
-                onChange={() => setShowOverdue((v) => !v)}
-              />
-              Overdue
-            </label>
-            <label className="org-toggle">
-              <input
-                type="checkbox"
-                checked={showLastActive}
-                onChange={() => setShowLastActive((v) => !v)}
-              />
-              Activity
-            </label>
-            <button
-              className="toolbar-btn toolbar-btn-create"
-              onClick={() => setShowCreateRoom(true)}
-            >
-              + New Room
-            </button>
-            <button className="toolbar-btn" onClick={handleRecenter}>
-              Recenter
-            </button>
-          </div>
-        </div>
+      {/* Backdrop when sidebar open */}
+      {sidebarExpanded && <div className="sidebar-backdrop" onClick={() => setSidebarExpanded(false)} />}
 
-        {/* Create Room Modal */}
-        {showCreateRoom && (
-          <div className="modal-overlay" onClick={() => setShowCreateRoom(false)}>
-            <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-              <h3>Create New Room</h3>
+      <div className="org-graph-shell-3col">
+        {/* CENTER PANEL - Org Graph */}
+        <div className="org-graph-center">
+          <div className="org-graph-toolbar">
+            <div className="toolbar-left">
               <input
-                type="text"
-                placeholder="Enter room name..."
-                value={newRoomName}
-                onChange={(e) => setNewRoomName(e.target.value)}
-                onKeyPress={(e) => {
-                  if (e.key === "Enter" && !creatingRoom) {
-                    createNewRoom();
-                  }
-                }}
-                className="room-name-input"
-                autoFocus
+                className="org-search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search rooms..."
               />
-              <div className="modal-actions">
-                <button
-                  onClick={() => setShowCreateRoom(false)}
-                  className="btn-cancel"
-                  disabled={creatingRoom}
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={createNewRoom}
-                  className="btn-create"
-                  disabled={creatingRoom || !newRoomName.trim()}
-                >
-                  {creatingRoom ? "Creating..." : "Create Room"}
-                </button>
-              </div>
+              <select
+                className="org-select"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                {STATUS_ORDER.map((status) => (
+                  <option key={status} value={status}>
+                    {status === "all" ? "All statuses" : status}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="org-select"
+                value={timeWindow}
+                onChange={(e) => setTimeWindow(e.target.value)}
+              >
+                <option value="24h">Last 24h</option>
+                <option value="7d">Last 7 days</option>
+                <option value="30d">Last 30 days</option>
+                <option value="90d">Last 90 days</option>
+              </select>
+            </div>
+            <div className="toolbar-right">
+              <label className="org-toggle">
+                <input
+                  type="checkbox"
+                  checked={showSentiment}
+                  onChange={() => setShowSentiment((v) => !v)}
+                />
+                Sentiment
+              </label>
+              <label className="org-toggle">
+                <input
+                  type="checkbox"
+                  checked={showFires}
+                  onChange={() => setShowFires((v) => !v)}
+                />
+                Fires
+              </label>
+              <label className="org-toggle">
+                <input
+                  type="checkbox"
+                  checked={showOverdue}
+                  onChange={() => setShowOverdue((v) => !v)}
+                />
+                Overdue
+              </label>
+              <label className="org-toggle">
+                <input
+                  type="checkbox"
+                  checked={showLastActive}
+                  onChange={() => setShowLastActive((v) => !v)}
+                />
+                Activity
+              </label>
+              <button
+                className="toolbar-btn toolbar-btn-create"
+                onClick={() => setShowCreateRoom(true)}
+              >
+                + New Room
+              </button>
+              <button className="toolbar-btn" onClick={handleRecenter}>
+                Recenter
+              </button>
             </div>
           </div>
-        )}
 
-        {/* Graph Canvas */}
-        <div className="org-graph-canvas" ref={canvasRef}>
-          {hoveredRoom && (
-            <div
-              className="org-node-tooltip"
-              style={{ left: hoverPos.x, top: hoverPos.y }}
-            >
-              <div className="tooltip-title">{hoveredRoom.name}</div>
-              <div className="tooltip-meta">
-                {hoveredRoom.status} • {hoveredRoom.memberCount} members
+          {/* Create Room Modal */}
+          {showCreateRoom && (
+            <div className="modal-overlay" onClick={() => setShowCreateRoom(false)}>
+              <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                <h3>Create New Room</h3>
+                <input
+                  type="text"
+                  placeholder="Enter room name..."
+                  value={newRoomName}
+                  onChange={(e) => setNewRoomName(e.target.value)}
+                  onKeyPress={(e) => {
+                    if (e.key === "Enter" && !creatingRoom) {
+                      createNewRoom();
+                    }
+                  }}
+                  className="room-name-input"
+                  autoFocus
+                />
+                <div className="modal-actions">
+                  <button
+                    onClick={() => setShowCreateRoom(false)}
+                    className="btn-cancel"
+                    disabled={creatingRoom}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={createNewRoom}
+                    className="btn-create"
+                    disabled={creatingRoom || !newRoomName.trim()}
+                  >
+                    {creatingRoom ? "Creating..." : "Create Room"}
+                  </button>
+                </div>
               </div>
             </div>
           )}
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            onInit={setRfInstance}
-            onNodeClick={(_, node) => {
-              const room = roomById.get(node.id);
-              setSelectedRoomId(node.id);
-              setSelectedRoomForEdit(room);
-              fetchRoomDetails(node.id);
-            }}
-            onNodeMouseEnter={handleNodeHover}
-            onNodeMouseLeave={() => setHoveredRoom(null)}
-            onPaneClick={() => {
-              setSelectedRoomId(null);
-              setSelectedRoomForEdit(null);
-              setRoomDetails(null);
-            }}
-            fitView
-            fitViewOptions={{ padding: 0.2 }}
-          >
-            <Background gap={24} color="rgba(148, 163, 184, 0.35)" />
-            <MiniMap
-              nodeColor={(node) => {
-                const status = node?.data?.status?.toLowerCase?.() || "healthy";
-                if (status === "critical") return "#ef4444";
-                if (status === "strained") return "#f59e0b";
-                return "#10b981";
-              }}
-              nodeStrokeWidth={2}
-              zoomable
-              pannable
-            />
-            <Controls />
-          </ReactFlow>
-      </div>
-    </div>
-    {/* RIGHT PANEL - Room Management */}
-    {selectedRoomForEdit && (
-      <div className="org-room-management">
-        <div className="panel-header">
-          <div>
-            <h3>{selectedRoomForEdit.name}</h3>
-            <span className={`status-badge ${selectedRoomForEdit.status.toLowerCase()}`}>
-              {selectedRoomForEdit.status}
-            </span>
-          </div>
-          <button
-            onClick={() => deleteRoom(selectedRoomForEdit.id, selectedRoomForEdit.name)}
-            className="btn-delete-room"
-            disabled={deletingRoom}
-            title="Delete this room"
-          >
-            {deletingRoom ? "Deleting..." : "🗑️ Delete Room"}
-          </button>
-        </div>
 
-        {/* Room Stats */}
-        <div className="room-stats">
-          <div className="stat-item">
-            <span className="stat-label">Members</span>
-            <span className="stat-value">{selectedRoomForEdit.memberCount || 0}</span>
-          </div>
-          <div className="stat-item">
-            <span className="stat-label">Conflicts</span>
-            <span className="stat-value">{selectedRoomForEdit.fires || 0}</span>
-          </div>
-          <div className="stat-item">
-            <span className="stat-label">Overdue</span>
-            <span className="stat-value">{selectedRoomForEdit.overdue || 0}</span>
-          </div>
-        </div>
-
-        {/* Current Members */}
-        <div className="room-section">
-          <h4>Current Members</h4>
-          <div className="room-members-list">
-            {selectedRoomForEdit.memberIds && selectedRoomForEdit.memberIds.length > 0 ? (
-              selectedRoomForEdit.memberIds.map((memberId) => {
-                const member = getMemberDetails(memberId);
-                if (!member) return null;
-
-                return (
-                  <div key={memberId} className="room-member-row">
-                    <div className="member-details">
-                      <span className="member-name">{member.name}</span>
-                      <span className="member-email">{member.email}</span>
-                    </div>
-                    <button
-                      onClick={() => removeMemberFromRoom(memberId, selectedRoomForEdit.id)}
-                      className="btn-remove"
-                      disabled={removingMember}
-                      title="Remove from room"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="empty-state">No members in this room</div>
+          {/* Graph Canvas */}
+          <div className="org-graph-canvas" ref={canvasRef}>
+            {hoveredRoom && (
+              <div
+                className="org-node-tooltip"
+                style={{ left: hoverPos.x, top: hoverPos.y }}
+              >
+                <div className="tooltip-title">{hoveredRoom.name}</div>
+                <div className="tooltip-meta">
+                  {hoveredRoom.status} • {hoveredRoom.memberCount} members
+                </div>
+              </div>
             )}
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              onInit={setRfInstance}
+              onNodeClick={(_, node) => {
+                const room = roomById.get(node.id);
+                setSelectedRoomId(node.id);
+                setSelectedRoomForEdit(room);
+                fetchRoomDetails(node.id);
+              }}
+              onNodeMouseEnter={handleNodeHover}
+              onNodeMouseLeave={() => setHoveredRoom(null)}
+              onPaneClick={() => {
+                setSelectedRoomId(null);
+                setSelectedRoomForEdit(null);
+                setRoomDetails(null);
+              }}
+              fitView
+              fitViewOptions={{ padding: 0.2 }}
+            >
+              <Background gap={24} color="rgba(148, 163, 184, 0.35)" />
+              <MiniMap
+                nodeColor={(node) => {
+                  const status = node?.data?.status?.toLowerCase?.() || "healthy";
+                  if (status === "critical") return "#ef4444";
+                  if (status === "strained") return "#f59e0b";
+                  return "#10b981";
+                }}
+                nodeStrokeWidth={2}
+                zoomable
+                pannable
+              />
+              <Controls />
+            </ReactFlow>
           </div>
         </div>
 
-        {/* Add Member */}
-        <div className="room-section">
-          <h4>Add Member</h4>
-          <select
-            onChange={(e) => {
-              if (e.target.value) {
-                addMemberToRoom(e.target.value, selectedRoomForEdit.id);
-                e.target.value = "";
-              }
-            }}
-            disabled={addingMember}
-            className="add-member-select"
-          >
-            <option value="">{addingMember ? "Adding..." : "Select member to add..."}</option>
-            {allMembers
-              .filter((m) => !selectedRoomForEdit.memberIds?.includes(m.id))
-              .map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name} ({m.email})
-                </option>
-              ))}
-          </select>
-        </div>
+        {/* RIGHT PANEL - Room Management */}
+        {selectedRoomForEdit && (
+          <div className="org-room-management">
+            <div className="panel-header">
+              <div>
+                <h3>{selectedRoomForEdit.name}</h3>
+                <span className={`status-badge ${selectedRoomForEdit.status.toLowerCase()}`}>
+                  {selectedRoomForEdit.status}
+                </span>
+              </div>
+              <button
+                onClick={() => deleteRoom(selectedRoomForEdit.id, selectedRoomForEdit.name)}
+                className="btn-delete-room"
+                disabled={deletingRoom}
+                title="Delete this room"
+              >
+                {deletingRoom ? "Deleting..." : "🗑️ Delete Room"}
+              </button>
+            </div>
 
-        {/* Related Rooms */}
-        {relatedRooms.length > 0 && (
-          <div className="room-section">
-            <h4>Related Rooms</h4>
-            <ul className="related-rooms-list">
-              {relatedRooms.map((room) => (
-                <li key={room.id} className="related-room-item">
-                  <span>{room.name}</span>
-                  <span className="overlap-badge">{room.overlap} shared</span>
-                </li>
-              ))}
-            </ul>
+            {/* Room Stats */}
+            <div className="room-stats">
+              <div className="stat-item">
+                <span className="stat-label">Members</span>
+                <span className="stat-value">{selectedRoomForEdit.memberCount || 0}</span>
+              </div>
+              <div className="stat-item">
+                <span className="stat-label">Conflicts</span>
+                <span className="stat-value">{selectedRoomForEdit.fires || 0}</span>
+              </div>
+              <div className="stat-item">
+                <span className="stat-label">Overdue</span>
+                <span className="stat-value">{selectedRoomForEdit.overdue || 0}</span>
+              </div>
+            </div>
+
+            {/* Current Members */}
+            <div className="room-section">
+              <h4>Current Members</h4>
+              <div className="room-members-list">
+                {selectedRoomForEdit.memberIds && selectedRoomForEdit.memberIds.length > 0 ? (
+                  selectedRoomForEdit.memberIds.map((memberId) => {
+                    const member = getMemberDetails(memberId);
+                    if (!member) return null;
+
+                    return (
+                      <div key={memberId} className="room-member-row">
+                        <div className="member-details">
+                          <span className="member-name">{member.name}</span>
+                          <span className="member-email">{member.email}</span>
+                        </div>
+                        <button
+                          onClick={() => removeMemberFromRoom(memberId, selectedRoomForEdit.id)}
+                          className="btn-remove"
+                          disabled={removingMember}
+                          title="Remove from room"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="empty-state">No members in this room</div>
+                )}
+              </div>
+            </div>
+
+            {/* Add Member */}
+            <div className="room-section">
+              <h4>Add Member</h4>
+              <select
+                onChange={(e) => {
+                  if (e.target.value) {
+                    addMemberToRoom(e.target.value, selectedRoomForEdit.id);
+                    e.target.value = "";
+                  }
+                }}
+                disabled={addingMember}
+                className="add-member-select"
+              >
+                <option value="">{addingMember ? "Adding..." : "Select member to add..."}</option>
+                {allMembers
+                  .filter((m) => !selectedRoomForEdit.memberIds?.includes(m.id))
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.email})
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            {/* Related Rooms */}
+            {relatedRooms.length > 0 && (
+              <div className="room-section">
+                <h4>Related Rooms</h4>
+                <ul className="related-rooms-list">
+                  {relatedRooms.map((room) => (
+                    <li key={room.id} className="related-room-item">
+                      <span>{room.name}</span>
+                      <span className="overlap-badge">{room.overlap} shared</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
       </div>
-    )}
-  </div>
 
-  {/* ROOM DETAILS VIEW - Below the 3-column layout */}
-  {selectedRoomForEdit && roomDetails && (
-    <div className="room-details-expanded">
-      <div className="room-details-header">
-        <h2>{selectedRoomForEdit.name} - Detailed View</h2>
-        <button
-          onClick={() => {
-            setSelectedRoomId(null);
-            setSelectedRoomForEdit(null);
-            setRoomDetails(null);
-          }}
-          className="close-details-btn"
-        >
-          Close Details
-        </button>
-      </div>
-
-      {loadingDetails ? (
-        <div className="details-loading">
-          <div className="loading-spinner">🔄</div>
-          <p>Loading room details...</p>
-        </div>
-      ) : (
-        <div className="room-details-grid">
-          <div className="details-section">
-            <h3>🎯 Daily Goals</h3>
-            {roomDetails.daily_goals && roomDetails.daily_goals.length > 0 ? (
-              <ul className="goals-list">
-                {roomDetails.daily_goals.map((goal, idx) => (
-                  <li key={idx} className="goal-item">
-                    <span className="goal-text">{goal.description || goal.title || goal.id}</span>
-                    {goal.deadline && (
-                      <span className="goal-deadline">Due: {new Date(goal.deadline).toLocaleString()}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="empty-section">No daily goals set</p>
-            )}
+      {/* ROOM DETAILS VIEW - Below */}
+      {selectedRoomForEdit && roomDetails && (
+        <div className="room-details-expanded">
+          <div className="room-details-header">
+            <h2>{selectedRoomForEdit.name} - Detailed View</h2>
+            <button
+              onClick={() => {
+                setSelectedRoomId(null);
+                setSelectedRoomForEdit(null);
+                setRoomDetails(null);
+              }}
+              className="close-details-btn"
+            >
+              Close Details
+            </button>
           </div>
 
-          <div className="details-section">
-            <h3>📅 Weekly Goals</h3>
-            {roomDetails.weekly_goals && roomDetails.weekly_goals.length > 0 ? (
-              <ul className="goals-list">
-                {roomDetails.weekly_goals.map((goal, idx) => (
-                  <li key={idx} className="goal-item">
-                    <span className="goal-text">{goal.description || goal.title || goal.id}</span>
-                    {goal.deadline && (
-                      <span className="goal-deadline">Due: {new Date(goal.deadline).toLocaleString()}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="empty-section">No weekly goals set</p>
-            )}
-          </div>
-
-          <div className="details-section">
-            <h3>🗓️ Monthly Objectives</h3>
-            {roomDetails.monthly_goals && roomDetails.monthly_goals.length > 0 ? (
-              <ul className="goals-list">
-                {roomDetails.monthly_goals.map((goal, idx) => (
-                  <li key={idx} className="goal-item">
-                    <span className="goal-text">{goal.description || goal.title || goal.id}</span>
-                    {goal.deadline && (
-                      <span className="goal-deadline">Due: {new Date(goal.deadline).toLocaleString()}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="empty-section">No monthly objectives set</p>
-            )}
-          </div>
-
-          <div className="details-section">
-            <h3>⚠️ Active Challenges</h3>
-            {roomDetails.active_challenges && roomDetails.active_challenges.length > 0 ? (
-              <ul className="challenges-list">
-                {roomDetails.active_challenges.map((challenge, idx) => (
-                  <li key={idx} className="challenge-item">
-                    {challenge.description || challenge.title}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="empty-section">No active challenges</p>
-            )}
-          </div>
-
-          <div className="details-section">
-            <h3>🚧 Blockers</h3>
-            {roomDetails.blockers && roomDetails.blockers.length > 0 ? (
-              <ul className="blockers-list">
-                {roomDetails.blockers.map((blocker, idx) => (
-                  <li key={idx} className="blocker-item">
-                    {blocker.description || blocker.title}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="empty-section">No blockers</p>
-            )}
-          </div>
-
-          <div className="details-section details-section-wide">
-            <h3>💬 Recent Activity</h3>
-            {roomDetails.recent_messages && roomDetails.recent_messages.length > 0 ? (
-              <div className="recent-messages">
-                {roomDetails.recent_messages.map((msg) => (
-                  <div key={msg.id} className="message-preview">
-                    <p className="message-content">{msg.content}</p>
-                    <span className="message-time">
-                      {msg.created_at ? new Date(msg.created_at).toLocaleString() : "Unknown time"}
+          {loadingDetails ? (
+            <div className="details-loading">
+              <div className="loading-spinner">🔄</div>
+              <p>Loading room details...</p>
+            </div>
+          ) : (
+            <div className="room-details-grid">
+              <div className="details-section">
+                <h3>📊 Room Stats</h3>
+                <div className="stats-grid">
+                  <div className="stat-item">
+                    <span className="stat-label">Members</span>
+                    <span className="stat-value">
+                      {roomDetails?.member_count ?? (selectedRoomForEdit.memberIds || []).length}
                     </span>
                   </div>
-                ))}
+                  <div className="stat-item">
+                    <span className="stat-label">Last Active</span>
+                    <span className="stat-value">
+                      {roomDetails?.last_active
+                        ? new Date(roomDetails.last_active).toLocaleDateString()
+                        : "Never"}
+                    </span>
+                  </div>
+                </div>
               </div>
-            ) : (
-              <p className="empty-section">No recent activity</p>
-            )}
-          </div>
+
+              <div className="details-section details-section-wide">
+                <h3>💬 Recent Activity</h3>
+                {roomDetails.recent_messages && roomDetails.recent_messages.length > 0 ? (
+                  <div className="recent-messages">
+                    {roomDetails.recent_messages.map((msg) => (
+                      <div key={msg.id} className="message-preview">
+                        <p className="message-content">{msg.content}</p>
+                        <span className="message-time">
+                          {msg.created_at ? new Date(msg.created_at).toLocaleString() : "Unknown time"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="empty-section">No recent activity</p>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
-  )}
-  </div>
   );
 }

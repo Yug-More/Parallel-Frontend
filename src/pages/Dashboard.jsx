@@ -5,7 +5,7 @@ import Sidebar from "../components/Sidebar";
 import ChatPanel from "../components/ChatPanel";
 import { GitTextEditorPanel } from "../features/ide/GitTextEditorPanel";
 import Manager from "./Manager";
-import { fetchTeam, getChatMessages, createChat, listAllChats, listAllChats as listAllChatsGlobal } from "../lib/tasksApi";
+import { fetchTeam, getChatMessages, createChat, listAllChats } from "../lib/tasksApi";
 import { API_BASE_URL } from "../config";
 import Timeline from "./Timeline";
 import SettingsPage from "./SettingsPage";
@@ -86,6 +86,7 @@ function IdeView() {
 
 export default function Dashboard({ user: propUser }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [liveLog, setLiveLog] = useState([]);
   const [chatStyle, setChatStyle] = useState("windowed"); // "windowed" | "glass" | "bare"
 
@@ -184,6 +185,7 @@ export default function Dashboard({ user: propUser }) {
     setChatLoadError(null);
     const delays = [0, 500, 1500];
     let lastErr = null;
+    let finalList = null;
     for (let i = 0; i < delays.length; i++) {
       if (delays[i] > 0) {
         await new Promise((r) => setTimeout(r, delays[i]));
@@ -191,9 +193,10 @@ export default function Dashboard({ user: propUser }) {
       try {
         logger.debug("📥 [LOAD CHATS RETRY] attempt", i + 1);
         const data = await listAllChats(workspaceId, { useGlobal: true });
-        const normalizedChats = data?.items || data?.chats || data || [];
+        const normalizedChats = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
         const mergedChats = mergeAssistantChat(normalizedChats);
-        setChats(mergedChats);
+        finalList = mergedChats;
+        chatsCountRef.current = mergedChats.length;
         lastErr = null;
         break;
       } catch (err) {
@@ -206,8 +209,37 @@ export default function Dashboard({ user: propUser }) {
         message: lastErr?.message || "Chats failed to load",
         request_id: lastErr?.request_id,
       });
+      return;
     }
-  }, [mergeAssistantChat, workspaceId]);
+    if (finalList) {
+      setChats(finalList);
+      const assistantId = assistantChat?.id || assistantChat?.chat_id;
+      const hasAssistant =
+        assistantId && finalList.some((c) => (c.id || c.chat_id) === assistantId);
+      const stored = localStorage.getItem(CHAT_STORAGE_KEY);
+      const storedValid = stored && finalList.some((c) => (c.id || c.chat_id) === stored);
+      if (chatId && finalList.some((c) => (c.id || c.chat_id) === chatId)) {
+        setSelectedChatId(chatId);
+        localStorage.setItem(CHAT_STORAGE_KEY, chatId);
+      } else if (!selectedChatId && finalList.length > 0) {
+        const nextId = storedValid
+          ? stored
+          : hasAssistant
+          ? assistantId
+          : finalList[0].id || finalList[0].chat_id;
+        if (nextId) {
+          setSelectedChatId(nextId);
+          localStorage.setItem(CHAT_STORAGE_KEY, nextId);
+          if (activeTool === "Chat" || location.pathname.includes(`/chat/${nextId}`)) {
+            setActiveTool("Chat");
+            if (!isSettings && !location.pathname.includes(`/chat/${nextId}`)) {
+              navigate(`/app/chat/${nextId}`);
+            }
+          }
+        }
+      }
+    }
+  }, [activeTool, assistantChat, chatId, isSettings, location.pathname, mergeAssistantChat, navigate, selectedChatId, workspaceId]);
 
   const createNewChat = useCallback(
     async (name) => {
@@ -640,7 +672,6 @@ export default function Dashboard({ user: propUser }) {
     localStorage.setItem("sidebarCollapsed", JSON.stringify(sidebarCollapsed));
   }, [sidebarCollapsed]);
 
-  const location = useLocation();
   const isSettings = location.pathname.startsWith("/app/settings");
   const isVscode = location.pathname.startsWith("/app/vscode");
 
@@ -731,58 +762,6 @@ export default function Dashboard({ user: propUser }) {
       setActiveTool("VS Code");
     }
   }, [activeTool, isVscode]);
-
-  useEffect(() => {
-    const fetchChats = async () => {
-      if (!workspaceId) return;
-
-      try {
-        const data = await listAllChats(workspaceId, { useGlobal: true });
-        const list = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
-        console.log("🧭 [LOAD CHATS 2] raw list length:", list.length, list.map((c) => c?.id || c?.chat_id));
-        const mergedList = mergeAssistantChat(list);
-        console.log("🧭 [LOAD CHATS 2] merged length:", mergedList.length, mergedList.map((c) => c?.id || c?.chat_id));
-        setChats(mergedList);
-        chatsCountRef.current = mergedList.length;
-        const assistantId = assistantChat?.id || assistantChat?.chat_id;
-        const hasAssistant =
-          assistantId &&
-          mergedList.some((c) => (c.id || c.chat_id) === assistantId);
-        const stored = localStorage.getItem(CHAT_STORAGE_KEY);
-        const storedValid =
-          stored && mergedList.some((c) => (c.id || c.chat_id) === stored);
-        // If URL has chatId, use that
-        if (chatId && mergedList.some((c) => (c.id || c.chat_id) === chatId)) {
-          setSelectedChatId(chatId);
-          localStorage.setItem(CHAT_STORAGE_KEY, chatId);
-          return;
-        }
-        if (!selectedChatId && mergedList.length > 0) {
-          const nextId = storedValid
-            ? stored
-            : hasAssistant
-              ? assistantId
-              : mergedList[0].id || mergedList[0].chat_id;
-          if (nextId) {
-            setSelectedChatId(nextId);
-            localStorage.setItem(CHAT_STORAGE_KEY, nextId);
-            if (
-              activeTool === "Chat" ||
-              location.pathname.includes(`/chat/${nextId}`)
-            ) {
-              setActiveTool("Chat");
-              if (!isSettings && !location.pathname.includes(`/chat/${nextId}`)) {
-                navigate(`/app/chat/${nextId}`);
-              }
-            }
-          }
-        }
-      } catch (err) {
-        console.error("Failed to fetch chats list", err);
-      }
-    };
-    fetchChats();
-  }, [activeTool, assistantChat, chatId, isSettings, location.pathname, mergeAssistantChat, navigate, selectedChatId, workspaceId]);
 
   const handleMessagesUpdate = useCallback(
     (chatIdFromChild, newMessages) => {
