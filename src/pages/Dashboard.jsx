@@ -116,6 +116,7 @@ export default function Dashboard({ user: propUser }) {
   const rightCollapseTimer = useRef(null);
   const rightScrollTimer = useRef(null);
   const messagesEffectInitial = useRef(true);
+  const assistantChatInitialized = useRef(false);
   const handleAutoRefreshHistory = useCallback(() => {
     setHistoryRefreshKey((k) => k + 1);
   }, []);
@@ -141,7 +142,7 @@ export default function Dashboard({ user: propUser }) {
   const [assistantChat, setAssistantChat] = useState(null);
 
   useEffect(() => {
-    if (assistantChat) return;
+    if (assistantChatInitialized.current) return;
     const cachedChatId = localStorage.getItem("assistantChatId");
     if (!cachedChatId) return;
     const cachedRoomId = localStorage.getItem("assistantRoomId");
@@ -151,7 +152,8 @@ export default function Dashboard({ user: propUser }) {
       name: "Parallel Assistant",
       room_id: cachedRoomId || null,
     });
-  }, [assistantChat]);
+    assistantChatInitialized.current = true;
+  }, []);
 
   useEffect(() => {
     logger.debug("🔍 [DASHBOARD STATE]", {
@@ -177,23 +179,20 @@ export default function Dashboard({ user: propUser }) {
     });
   }, [chats]);
 
-  const mergeAssistantChat = useCallback(
-    (list) => {
-      const normalized = Array.isArray(list) ? list : [];
-      const assistantId = assistantChat?.id || assistantChat?.chat_id;
-      if (!assistantId) return normalized;
-      const existing = normalized.find((chat) => (chat.id || chat.chat_id) === assistantId);
-      const assistantEntry = {
-        ...(existing || {}),
-        ...assistantChat,
-        id: assistantId,
-        chat_id: assistantId,
-        name: existing?.name || assistantChat?.name || "Parallel",
-      };
-      return [assistantEntry, ...normalized.filter((chat) => (chat.id || chat.chat_id) !== assistantId)];
-    },
-    [assistantChat]
-  );
+  // Helper function to merge assistant chat with regular chats (not memoized to avoid circular deps)
+  const mergeAssistantChatInline = (normalizedChats) => {
+    const assistantId = assistantChat?.id || assistantChat?.chat_id;
+    if (!assistantId) return normalizedChats;
+    const existing = normalizedChats.find((chat) => (chat.id || chat.chat_id) === assistantId);
+    const assistantEntry = {
+      ...(existing || {}),
+      ...assistantChat,
+      id: assistantId,
+      chat_id: assistantId,
+      name: existing?.name || assistantChat?.name || "Parallel",
+    };
+    return [assistantEntry, ...normalizedChats.filter((chat) => (chat.id || chat.chat_id) !== assistantId)];
+  };
 
   const loadChatsWithRetry = useCallback(async () => {
     if (!workspaceId) {
@@ -212,7 +211,7 @@ export default function Dashboard({ user: propUser }) {
         logger.debug("📥 [LOAD CHATS RETRY] attempt", i + 1);
         const data = await listAllChats(workspaceId, { useGlobal: true });
         const normalizedChats = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
-        const mergedChats = mergeAssistantChat(normalizedChats);
+        const mergedChats = mergeAssistantChatInline(normalizedChats);
         finalList = mergedChats;
         chatsCountRef.current = mergedChats.length;
         lastErr = null;
@@ -566,7 +565,8 @@ export default function Dashboard({ user: propUser }) {
     }
 
     loadMessagesForChat(selectedChatId);
-  }, [selectedChatId, loadMessagesForChat]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedChatId]);
 
   // Rooms are no longer user-facing; skip auto-select by room to avoid 403s
 
@@ -644,11 +644,14 @@ export default function Dashboard({ user: propUser }) {
   useEffect(() => {
     // No-op: room resolution disabled
     setLoadingRoom(false);
-  }, [user]);
+  }, []);
 
+  // Load chats when workspace or critical dependencies change
+  // Note: We don't depend on loadChatsWithRetry to avoid cascading re-renders
   useEffect(() => {
     loadChatsWithRetry();
-  }, [loadChatsWithRetry]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId, assistantChat]);
 
   const handleLogout = async () => {
     try {
