@@ -685,9 +685,11 @@ export async function askInChat(chatId, payload = {}, opts = {}) {
 
   const requestId = crypto.randomUUID();
   const controller = new AbortController();
-  const timeoutMs = opts.timeoutMs || 30000;
+  const envTimeout = Number(import.meta.env?.VITE_CHAT_TIMEOUT_MS);
+  const timeoutMs = Number.isFinite(envTimeout) && envTimeout > 0 ? envTimeout : (opts.timeoutMs || 20000);
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const start = Date.now();
+  const clientRequestId = `web-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
 
   try {
     const res = await fetch(url, {
@@ -696,6 +698,7 @@ export async function askInChat(chatId, payload = {}, opts = {}) {
       headers: {
         "Content-Type": "application/json",
         "X-Request-Id": requestId,
+        "X-Client-Request-Id": clientRequestId,
         ...(opts.headers || {}),
       },
       body: JSON.stringify({
@@ -707,13 +710,18 @@ export async function askInChat(chatId, payload = {}, opts = {}) {
 
     clearTimeout(timeout);
 
-    console.info("[ChatSend] start", {
-      route: "/api/chats/{id}/ask",
-      status: res.status,
-      request_id: requestId,
-      echoed_request_id: res.headers.get("X-Request-Id"),
-      elapsed_ms: Date.now() - start,
-    });
+    const serverRequestId = res.headers.get("X-Request-Id");
+
+    console.info(
+      JSON.stringify({
+        at: "ChatSend",
+        client_request_id: clientRequestId,
+        server_request_id: serverRequestId || requestId,
+        chat_id: chatId,
+        status: res.status,
+        elapsed_ms: Date.now() - start,
+      })
+    );
 
     const contentType = res.headers.get("content-type") || "";
     if (!res.ok) {
@@ -738,23 +746,57 @@ export async function askInChat(chatId, payload = {}, opts = {}) {
         contentType,
         bodyPreview: (bodyText || "").slice(0, 500),
         request_id: requestId,
-        echoed_request_id: res.headers.get("X-Request-Id"),
+        echoed_request_id: serverRequestId,
+        client_request_id: clientRequestId,
       });
 
-      throw new Error(`Ask failed (${res.status}): ${bodyText || res.statusText}`);
+      const error = new Error(`Ask failed (${res.status}): ${bodyText || res.statusText}`);
+      error.diagnostics = {
+        classification: "HTTP_ERROR",
+        status: res.status,
+        statusText: res.statusText,
+        contentType,
+        bodyPreview: (bodyText || "").slice(0, 300),
+        client_request_id: clientRequestId,
+        server_request_id: serverRequestId || requestId,
+        elapsed_ms: Date.now() - start,
+      };
+      throw error;
     }
 
     if (contentType.includes("application/json")) {
-      return await res.json();
+      const data = await res.json();
+      return {
+        data,
+        diagnostics: {
+          classification: "OK",
+          status: res.status,
+          contentType,
+          client_request_id: clientRequestId,
+          server_request_id: serverRequestId || requestId,
+          elapsed_ms: Date.now() - start,
+        },
+      };
     }
 
     const text = await res.text().catch(() => "");
-    return { message: text || "No response", context_preview: null };
+    return {
+      data: { message: text || "No response", context_preview: null },
+      diagnostics: {
+        classification: "NON_JSON",
+        status: res.status,
+        contentType,
+        bodyPreview: (text || "").slice(0, 300),
+        client_request_id: clientRequestId,
+        server_request_id: serverRequestId || requestId,
+        elapsed_ms: Date.now() - start,
+      },
+    };
   } catch (err) {
     clearTimeout(timeout);
     const isAbort = err?.name === "AbortError";
-    console.error("[ChatSend] Error sending message", {
-      request_id: requestId,
+    const diag = {
+      classification: isAbort ? "TIMEOUT" : err?.name === "TypeError" ? "NETWORK_OR_CORS" : "FETCH_ERROR",
       url,
       method: "POST",
       credentials: "include",
@@ -767,12 +809,13 @@ export async function askInChat(chatId, payload = {}, opts = {}) {
       timeoutMs,
       elapsedMs: Date.now() - start,
       isAbort,
-    });
-    if (isAbort) {
-      throw new Error(`Ask timeout after ${timeoutMs}ms`);
-    }
-    console.error("[ChatSend] Error sending message:", err);
-    throw err;
+      client_request_id: clientRequestId,
+      server_request_id: requestId,
+    };
+    console.error("[ChatSend] Error sending message", diag);
+    const wrapped = new Error(err?.message || "Request failed");
+    wrapped.diagnostics = diag;
+    throw wrapped;
   }
 }
 
@@ -895,5 +938,406 @@ export async function fetchBriefHistory({ action = "all", limit = 50 } = {}) {
   } catch (err) {
     console.error("Failed to fetch brief history:", err);
     throw err;
+  }
+}
+
+// ---- Extension tasks ----
+function makeClientRequestId() {
+  return `web-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+}
+
+export async function sendExtensionTask(payload = {}) {
+  const url = `${API_BASE_URL}/api/v1/extension/send-task`;
+  const reqId = makeClientRequestId();
+  const res = await fetch(url, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Client-Request-Id": reqId,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const ct = res.headers.get("content-type") || "";
+  const serverReqId = res.headers.get("X-Request-Id");
+  const baseDiag = {
+    client_request_id: reqId,
+    server_request_id: serverReqId,
+    status: res.status,
+  };
+
+  if (!res.ok) {
+    let bodyText = "";
+    try {
+      bodyText = await res.text();
+    } catch {
+      // ignore
+    }
+    const err = new Error(`Send-task failed (${res.status})`);
+    err.diagnostics = { ...baseDiag, body: bodyText };
+    throw err;
+  }
+
+  if (ct.includes("application/json")) {
+    const data = await res.json();
+    return { data, diagnostics: baseDiag };
+  }
+  const text = await res.text().catch(() => "");
+  return { data: { message: text }, diagnostics: baseDiag };
+}
+
+export async function listExtensionClients() {
+  const url = `${API_BASE_URL}/api/v1/extension/clients`;
+  const res = await fetch(url, { credentials: "include" });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Failed to list extension clients (${res.status}): ${text}`);
+  }
+  return res.json();
+}
+
+// Dispatch chat (e.g., VS Code mode)
+export async function dispatchChat(chatId, payload = {}) {
+  if (!chatId) throw new Error("chatId is required for dispatchChat");
+  const url = `${API_BASE_URL}/api/chats/${chatId}/dispatch`;
+  const reqId = makeClientRequestId();
+
+  const res = await fetch(url, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Client-Request-Id": reqId,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const ct = res.headers.get("content-type") || "";
+  const serverReqId = res.headers.get("X-Request-Id");
+  const diagnostics = {
+    client_request_id: reqId,
+    server_request_id: serverReqId,
+    status: res.status,
+  };
+
+  if (!res.ok) {
+    let body = "";
+    try {
+      body = await res.text();
+    } catch {
+      // ignore
+    }
+    const err = new Error(`Dispatch failed (${res.status})`);
+    err.diagnostics = { ...diagnostics, body };
+    throw err;
+  }
+
+  if (ct.includes("application/json")) {
+    const data = await res.json();
+    return { data, diagnostics };
+  }
+  const text = await res.text().catch(() => "");
+  return { data: { message: text }, diagnostics };
+}
+
+export async function getTaskStatus(taskId) {
+  const url = `${API_BASE_URL}/api/v1/extension/tasks/${taskId}`;
+  const res = await fetch(url, { credentials: "include" });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    const err = new Error(`Task status failed (${res.status})`);
+    err.diagnostics = { status: res.status, body: text };
+    throw err;
+  }
+  return res.json();
+}
+
+// Alias for clarity in VS Code dispatch flow
+export const getExtensionTask = getTaskStatus;
+
+/**
+ * Get recent code activity events for a repository
+ * Used to enrich context_brief when dispatching VS Code tasks
+ *
+ * @param {string} repo_id - Repository ID to fetch events for
+ * @param {number} minutes - Time window in minutes (default: 60)
+ * @returns {Promise<Array>} Array of code event objects
+ */
+export async function getRecentCodeEvents(repo_id, minutes = 60) {
+  if (!repo_id) {
+    throw new Error("repo_id is required for getRecentCodeEvents");
+  }
+
+  const params = new URLSearchParams();
+  params.set("repo_id", repo_id);
+  params.set("minutes", minutes.toString());
+
+  const url = `${API_BASE_URL}/api/v1/code-events/recent?${params.toString()}`;
+
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      credentials: "include",
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      const err = new Error(`Failed to fetch code events (${res.status})`);
+      err.diagnostics = { status: res.status, body: text };
+      throw err;
+    }
+
+    const data = await res.json();
+    // Return events array, limiting to 10 most recent
+    const events = data?.events || data?.items || data || [];
+    return Array.isArray(events) ? events.slice(0, 10) : [];
+  } catch (err) {
+    console.error("[CodeEvents] Failed to fetch recent events:", err);
+    // Return empty array on error so dispatch can continue
+    return [];
+  }
+}
+
+/**
+ * Get conflict-prone code events (events where multiple users edited same systems)
+ * Returns matching events (overlap), not aggregated conflict objects
+ *
+ * @param {string} repo_id - Repository ID to fetch conflicts for
+ * @param {Array<string>} systems - Optional array of system names to check
+ * @returns {Promise<Array>} Array of overlapping code event objects
+ */
+export async function getConflictCodeEvents(repo_id, systems = []) {
+  if (!repo_id) {
+    throw new Error("repo_id is required for getConflictCodeEvents");
+  }
+
+  const params = new URLSearchParams();
+  params.set("repo_id", repo_id);
+  if (Array.isArray(systems) && systems.length > 0) {
+    systems.forEach(sys => params.append("systems", sys));
+  }
+
+  const url = `${API_BASE_URL}/api/v1/code-events/conflicts?${params.toString()}`;
+
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      credentials: "include",
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      const err = new Error(`Failed to fetch conflict events (${res.status})`);
+      err.diagnostics = { status: res.status, body: text };
+      throw err;
+    }
+
+    const data = await res.json();
+    // Return conflicts array
+    const conflicts = data?.conflicts || data?.items || data || [];
+    return Array.isArray(conflicts) ? conflicts : [];
+  } catch (err) {
+    console.error("[CodeEvents] Failed to fetch conflict events:", err);
+    // Return empty array on error so dispatch can continue
+    return [];
+  }
+}
+
+/**
+ * Get code event updates with flexible filtering
+ * Used by extension agents or future UI panels
+ *
+ * @param {string} repo_id - Repository ID to fetch updates for
+ * @param {Object} opts - Optional filters
+ * @param {string} opts.since - ISO timestamp to fetch events after
+ * @param {number} opts.limit - Max number of events to return
+ * @param {Array<string>} opts.focus_systems - Filter by system names
+ * @param {Array<string>} opts.focus_files - Filter by file paths
+ * @param {Array<string>} opts.focus_impacts - Filter by impact types
+ * @returns {Promise<Array>} Array of code event update objects
+ */
+export async function getCodeEventUpdates(repo_id, opts = {}) {
+  if (!repo_id) {
+    throw new Error("repo_id is required for getCodeEventUpdates");
+  }
+
+  const params = new URLSearchParams();
+  params.set("repo_id", repo_id);
+
+  if (opts.since) params.set("since", opts.since);
+  if (opts.limit) params.set("limit", opts.limit.toString());
+
+  // Use comma-separated encoding for array filters
+  if (opts.focus_systems && opts.focus_systems.length > 0) {
+    params.set("focus_systems", opts.focus_systems.join(","));
+  }
+  if (opts.focus_files && opts.focus_files.length > 0) {
+    params.set("focus_files", opts.focus_files.join(","));
+  }
+  if (opts.focus_impacts && opts.focus_impacts.length > 0) {
+    params.set("focus_impacts", opts.focus_impacts.join(","));
+  }
+
+  const url = `${API_BASE_URL}/api/v1/code-events/updates?${params.toString()}`;
+
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      credentials: "include",
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      const err = new Error(`Failed to fetch code event updates (${res.status})`);
+      err.diagnostics = { status: res.status, body: text };
+      throw err;
+    }
+
+    const data = await res.json();
+    const events = data?.events ?? [];
+    return Array.isArray(events) ? events : [];
+  } catch (err) {
+    console.error("[CodeEvents] Failed to fetch code event updates:", err);
+    return [];
+  }
+}
+
+/**
+ * Fetch the stored cursor for code events (last seen marker)
+ * Returns null on failure to avoid blocking UI flows.
+ */
+export async function getCodeEventCursor(repo_id, cursor_name = "code_events") {
+  if (!repo_id) {
+    console.warn("[CodeEvents] repo_id is required for getCodeEventCursor");
+    return null;
+  }
+
+  const params = new URLSearchParams();
+  params.set("repo_id", repo_id);
+  if (cursor_name) params.set("cursor_name", cursor_name);
+
+  const url = `${API_BASE_URL}/api/v1/code-events/cursor?${params.toString()}`;
+
+  try {
+    const res = await fetch(url, { method: "GET", credentials: "include" });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.error(
+        `[CodeEvents] Failed to fetch cursor (${res.status})`,
+        text
+      );
+      return null;
+    }
+    const data = await res.json().catch(() => null);
+    return data;
+  } catch (err) {
+    console.error("[CodeEvents] Error fetching cursor:", err);
+    return null;
+  }
+}
+
+/**
+ * Persist a cursor marker for code events.
+ * Accepts either last_seen_event_id or last_seen_at.
+ */
+export async function setCodeEventCursor({
+  repo_id,
+  cursor_name = "code_events",
+  last_seen_at,
+  last_seen_event_id,
+} = {}) {
+  if (!repo_id) {
+    console.warn("[CodeEvents] repo_id is required for setCodeEventCursor");
+    return null;
+  }
+
+  const url = `${API_BASE_URL}/api/v1/code-events/cursor`;
+  const payload = {
+    repo_id,
+    cursor_name,
+  };
+
+  if (last_seen_event_id) payload.last_seen_event_id = last_seen_event_id;
+  if (last_seen_at) payload.last_seen_at = last_seen_at;
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.error(
+        `[CodeEvents] Failed to set cursor (${res.status})`,
+        text
+      );
+      return null;
+    }
+
+    const data = await res.json().catch(() => null);
+    return data;
+  } catch (err) {
+    console.error("[CodeEvents] Error setting cursor:", err);
+    return null;
+  }
+}
+
+/**
+ * Get code event updates since the stored cursor.
+ * Returns { events, cursor } with safe defaults.
+ */
+export async function getUpdatesSinceCursor(
+  repo_id,
+  opts = {}
+) {
+  if (!repo_id) {
+    console.warn("[CodeEvents] repo_id is required for getUpdatesSinceCursor");
+    return { events: [], cursor: null };
+  }
+
+  const params = new URLSearchParams();
+  params.set("repo_id", repo_id);
+
+  const cursor_name = opts.cursor_name || "code_events";
+  if (cursor_name) params.set("cursor_name", cursor_name);
+  if (opts.limit) params.set("limit", String(opts.limit));
+
+  if (Array.isArray(opts.focus_systems) && opts.focus_systems.length > 0) {
+    params.set("focus_systems", opts.focus_systems.join(","));
+  }
+  if (Array.isArray(opts.focus_files) && opts.focus_files.length > 0) {
+    params.set("focus_files", opts.focus_files.join(","));
+  }
+  if (Array.isArray(opts.focus_impacts) && opts.focus_impacts.length > 0) {
+    params.set("focus_impacts", opts.focus_impacts.join(","));
+  }
+
+  const url = `${API_BASE_URL}/api/v1/code-events/updates-since-cursor?${params.toString()}`;
+
+  try {
+    const res = await fetch(url, { method: "GET", credentials: "include" });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.error(
+        `[CodeEvents] Failed to fetch updates since cursor (${res.status})`,
+        text
+      );
+      return { events: [], cursor: null };
+    }
+
+    const data = await res.json().catch(() => ({}));
+    const events = Array.isArray(data?.events)
+      ? data.events
+      : Array.isArray(data?.items)
+      ? data.items
+      : [];
+    return { events, cursor: data?.cursor || null };
+  } catch (err) {
+    console.error("[CodeEvents] Error fetching updates since cursor:", err);
+    return { events: [], cursor: null };
   }
 }
