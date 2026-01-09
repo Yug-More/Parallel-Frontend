@@ -174,3 +174,6 @@ Test on:
 - The frontend forwards to the backend authorize endpoint and does not mint tokens
 - Connected Apps uses `/api/oauth/apps` (or legacy `/api/v1/oauth/*`) for revoke/list
 
+
+
+

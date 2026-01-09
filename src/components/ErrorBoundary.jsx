@@ -196,8 +196,3 @@ const styles = {
     transition: "all 0.2s ease",
   },
 };
-
-
-
-
-
