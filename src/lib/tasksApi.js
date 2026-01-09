@@ -683,26 +683,65 @@ export async function askInChat(chatId, payload = {}, opts = {}) {
     }
   }
 
+  const requestId = crypto.randomUUID();
+  const controller = new AbortController();
+  const timeoutMs = opts.timeoutMs || 30000;
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const start = Date.now();
+
   try {
     const res = await fetch(url, {
       method: "POST",
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
+        "X-Request-Id": requestId,
         ...(opts.headers || {}),
       },
       body: JSON.stringify({
         ...payload,
         include_context_preview: opts.includeContextPreview === false ? false : true,
       }),
+      signal: controller.signal,
     });
 
-    console.info("[ChatSend] route=/api/chats/{id}/ask include_context_preview=true status=", res.status);
+    clearTimeout(timeout);
+
+    console.info("[ChatSend] start", {
+      route: "/api/chats/{id}/ask",
+      status: res.status,
+      request_id: requestId,
+      echoed_request_id: res.headers.get("X-Request-Id"),
+      elapsed_ms: Date.now() - start,
+    });
 
     const contentType = res.headers.get("content-type") || "";
     if (!res.ok) {
-      const fallback = await res.text().catch(() => "");
-      throw new Error(`Ask failed (${res.status}): ${fallback}`);
+      let bodyText = "";
+      try {
+        if (contentType.includes("application/json")) {
+          const errJson = await res.json();
+          bodyText = JSON.stringify(errJson);
+          if (errJson?.request_id) {
+            console.error("[ChatSend] backend request_id", errJson.request_id);
+          }
+        } else {
+          bodyText = await res.text();
+        }
+      } catch {
+        // ignore parse errors
+      }
+
+      console.error("[ChatSend] Non-OK response", {
+        status: res.status,
+        statusText: res.statusText,
+        contentType,
+        bodyPreview: (bodyText || "").slice(0, 500),
+        request_id: requestId,
+        echoed_request_id: res.headers.get("X-Request-Id"),
+      });
+
+      throw new Error(`Ask failed (${res.status}): ${bodyText || res.statusText}`);
     }
 
     if (contentType.includes("application/json")) {
@@ -712,6 +751,26 @@ export async function askInChat(chatId, payload = {}, opts = {}) {
     const text = await res.text().catch(() => "");
     return { message: text || "No response", context_preview: null };
   } catch (err) {
+    clearTimeout(timeout);
+    const isAbort = err?.name === "AbortError";
+    console.error("[ChatSend] Error sending message", {
+      request_id: requestId,
+      url,
+      method: "POST",
+      credentials: "include",
+      origin: typeof window !== "undefined" ? window.location.origin : "unknown",
+      userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "unknown",
+      online: typeof navigator !== "undefined" ? navigator.onLine : "unknown",
+      errorName: err?.name,
+      errorMessage: err?.message,
+      stack: err?.stack,
+      timeoutMs,
+      elapsedMs: Date.now() - start,
+      isAbort,
+    });
+    if (isAbort) {
+      throw new Error(`Ask timeout after ${timeoutMs}ms`);
+    }
     console.error("[ChatSend] Error sending message:", err);
     throw err;
   }

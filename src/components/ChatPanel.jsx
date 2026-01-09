@@ -40,6 +40,7 @@ export default function ChatPanel({
     (import.meta.env?.DEV && localStorage.getItem(previewToggleKey) !== "0") ||
     localStorage.getItem(previewToggleKey) === "1";
   const [previewEnabled, setPreviewEnabled] = useState(defaultPreviewEnabled);
+  const [sendError, setSendError] = useState(null);
   const [input, setInput] = useState("");
   const [status, setStatus] = useState("");
   const [roomError, setRoomError] = useState("");
@@ -476,8 +477,10 @@ export default function ChatPanel({
       }
       
       setStatus("");
+      setSendError(null);
     } catch (err) {
       setStatus(`Error: ${err?.message || "Request failed"}`);
+      setSendError(err?.message || "Request failed");
       setMessagesAndNotify((prev) => [
         ...prev,
         { sender: "ai", text: "Something went wrong. Try again." },
@@ -514,6 +517,11 @@ export default function ChatPanel({
               <span></span>
               <span></span>
             </span>
+          </div>
+        )}
+        {sendError && (
+          <div className="status-bubble error">
+            <span>Send failed ({sendError}) — check console/network</span>
           </div>
         )}
       </div>
