@@ -81,6 +81,15 @@ export default function ChatPanel({
   const [newUpdatesCount, setNewUpdatesCount] = useState(0);
   const [expandedResults, setExpandedResults] = useState({});
   const [lastUpdateFilters, setLastUpdateFilters] = useState(null);
+  const [autoSurfaceUpdates, setAutoSurfaceUpdates] = useState(
+    localStorage.getItem("CHAT_AUTO_UPDATES") === "1"
+  );
+  const [patchMode, setPatchMode] = useState(false);
+  const [patchDiff, setPatchDiff] = useState("");
+  const [patchBaseSha, setPatchBaseSha] = useState("");
+  const [patchError, setPatchError] = useState("");
+  const [smokeResult, setSmokeResult] = useState(null);
+  const [smokeRunning, setSmokeRunning] = useState(false);
   const conflictHintTimeoutRef = useRef(null);
   const pollIntervalsRef = useRef({});
 
@@ -161,6 +170,161 @@ export default function ChatPanel({
     }
     ragTimeoutRef.current = setTimeout(() => setRagInfo(null), 3000);
   }, []);
+
+  const sendPatch = useCallback(async () => {
+    if (sendMode !== "vscode") return;
+    const diff = patchDiff || "";
+    const maxBytes = 200 * 1024; // 200KB guard
+    if (new Blob([diff]).size > maxBytes) {
+      setPatchError("Patch is too large (over 200KB). Please trim before sending.");
+      return;
+    }
+    if (!diff.trim()) {
+      setPatchError("Paste a unified diff before sending.");
+      return;
+    }
+    setPatchError("");
+    setStatus("Sending patch to VS Code agent...");
+    const targetChatId = chatId || roomId;
+    try {
+      const { data, diagnostics } = await dispatchChat(targetChatId, {
+        mode: "vscode",
+        content: input?.trim() || "Apply this patch",
+        repo_id: selectedRepoId || undefined,
+        task_type: "APPLY_PATCH",
+        patch: {
+          format: "unified_diff",
+          diff,
+          base_sha: patchBaseSha || undefined,
+        },
+      });
+      setLastDiagnostics(diagnostics || null);
+
+      if (data?.error_code === "REPO_REQUIRED") {
+        const clients = await listExtensionClients().catch(() => []);
+        setRepoOptions(Array.isArray(clients) ? clients : clients?.items || []);
+        setExtensionBanner("Select a repo to send patch to VS Code agent.");
+        setStatus("");
+        setSendError("Repo required");
+        return;
+      }
+
+      if (data?.error_code === "EXTENSION_OFFLINE") {
+        setExtensionBanner("VS Code agent offline — open VS Code to connect.");
+        setStatus("");
+        setSendError("Agent offline");
+        return;
+      }
+
+      const taskId = data?.task_id || data?.id || "pending";
+      const clientMsgId = `vscode-patch-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+      setMessagesAndNotify((prev) => [
+        ...prev,
+        {
+          id: clientMsgId,
+          sender: "ai",
+          text: `Patch sent to VS Code agent — status: pending (task_id=${taskId})`,
+          role: "assistant",
+          vscodeTask: {
+            task_id: taskId,
+            status: "pending",
+            created_at: new Date().toISOString(),
+            task_type: "APPLY_PATCH",
+          },
+        },
+      ]);
+
+      setStatus("");
+      setSendError(null);
+      setPatchMode(false);
+      setPatchDiff("");
+      setPatchBaseSha("");
+
+      if (taskId && taskId !== "pending") {
+        pollTaskStatus(taskId, clientMsgId);
+      }
+    } catch (err) {
+      setLastDiagnostics(err?.diagnostics || null);
+      setStatus(`Error: ${err?.message || "Request failed"}`);
+      setSendError(err?.message || "Request failed");
+    }
+  }, [
+    sendMode,
+    patchDiff,
+    patchBaseSha,
+    chatId,
+    roomId,
+    selectedRepoId,
+    input,
+    dispatchChat,
+    listExtensionClients,
+    setMessagesAndNotify,
+    pollTaskStatus,
+  ]);
+
+  const runSmokeTest = useCallback(async () => {
+    const repoId = getActiveRepoId();
+    setSmokeRunning(true);
+    setSmokeResult(null);
+
+    const makeReqId = () => `web-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+    const logResult = (label, res, reqId) => {
+      const serverReqId = res.headers.get("X-Request-Id");
+      console.info("[SmokeTest]", {
+        step: label,
+        status: res.status,
+        ok: res.ok,
+        client_request_id: reqId,
+        server_request_id: serverReqId,
+      });
+      return serverReqId;
+    };
+
+    try {
+      // 1) cursor
+      const cursorReqId = makeReqId();
+      const cursorUrl = new URL(`${API_BASE_URL}/api/v1/code-events/cursor`);
+      if (repoId) cursorUrl.searchParams.set("repo_id", repoId);
+      const cursorRes = await fetch(cursorUrl.toString(), {
+        method: "GET",
+        credentials: "include",
+        headers: { "X-Client-Request-Id": cursorReqId },
+      });
+      logResult("cursor", cursorRes, cursorReqId);
+      if (!cursorRes.ok) throw new Error("cursor");
+
+      // 2) updates-since-cursor
+      const updatesReqId = makeReqId();
+      const updatesUrl = new URL(`${API_BASE_URL}/api/v1/code-events/updates-since-cursor`);
+      if (repoId) updatesUrl.searchParams.set("repo_id", repoId);
+      updatesUrl.searchParams.set("limit", "1");
+      const updatesRes = await fetch(updatesUrl.toString(), {
+        method: "GET",
+        credentials: "include",
+        headers: { "X-Client-Request-Id": updatesReqId },
+      });
+      logResult("updates-since-cursor", updatesRes, updatesReqId);
+      if (!updatesRes.ok) throw new Error("updates-since-cursor");
+
+      // 3) extension clients if VS Code mode
+      if (sendMode === "vscode") {
+        const clientsReqId = makeReqId();
+        const clientsRes = await fetch(`${API_BASE_URL}/api/v1/extension/clients`, {
+          credentials: "include",
+          headers: { "X-Client-Request-Id": clientsReqId },
+        });
+        logResult("extension-clients", clientsRes, clientsReqId);
+        if (!clientsRes.ok) throw new Error("extension-clients");
+      }
+
+      setSmokeResult({ ok: true, message: "Smoke test OK" });
+    } catch (err) {
+      setSmokeResult({ ok: false, message: `Smoke test failed: ${err.message || "unknown"}` });
+    } finally {
+      setSmokeRunning(false);
+    }
+  }, [getActiveRepoId, sendMode]);
 
   const formatRelativeTime = (timestamp) => {
     if (!timestamp) return "recently";
@@ -918,22 +1082,45 @@ export default function ChatPanel({
             clearInterval(pollInterval);
             delete pollIntervalsRef.current[messageId];
 
-            if (isTerminal && diagnosticsMode && sendMode === "vscode") {
+            if (
+              isTerminal &&
+              sendMode === "vscode" &&
+              (diagnosticsMode || autoSurfaceUpdates)
+            ) {
               const repoId = getActiveRepoId();
               if (repoId) {
                 try {
-      const focus = extractFocusFilters();
-      const { events } = await getUpdatesSinceCursor(repoId, {
-        limit: 5,
-        focus_systems: focus.focus_systems,
-        focus_impacts: focus.focus_impacts,
-        focus_files: focus.focus_files,
-      });
-      if (Array.isArray(events) && events.length > 0) {
-        setNewUpdatesCount(events.length);
-      }
-    } catch (err) {
-      logger.debug("[CodeEvents] Background updates check skipped", err);
+                  const focus = extractFocusFilters();
+                  const { events } = await getUpdatesSinceCursor(repoId, {
+                    limit: 5,
+                    focus_systems: focus.focus_systems,
+                    focus_impacts: focus.focus_impacts,
+                    focus_files: focus.focus_files,
+                  });
+                  if (Array.isArray(events) && events.length > 0) {
+                    setNewUpdatesCount(events.length);
+                    const topEvents = events.slice(0, 3);
+                    setMessagesAndNotify(
+                      (prev) => [
+                        ...prev,
+                        {
+                          id: `updates-${Date.now()}`,
+                          sender: "ai",
+                          role: "assistant",
+                          text: "FYI — relevant updates since you last checked:",
+                          updateNote: {
+                            events: topEvents,
+                            repo_id: repoId,
+                            last_seen_event_id:
+                              topEvents[0]?.id || topEvents[0]?.event_id,
+                          },
+                        },
+                      ],
+                      false
+                    );
+                  }
+                } catch (err) {
+                  logger.debug("[CodeEvents] Background updates check skipped", err);
                 }
               }
             }
@@ -965,7 +1152,17 @@ export default function ChatPanel({
       // Cleanup on unmount
       return () => clearInterval(pollInterval);
     },
-    [setMessagesAndNotify, diagnosticsMode, sendMode, selectedRepoId, repoOptions, getUpdatesSinceCursor, getActiveRepoId]
+    [
+      setMessagesAndNotify,
+      diagnosticsMode,
+      sendMode,
+      selectedRepoId,
+      repoOptions,
+      getUpdatesSinceCursor,
+      getActiveRepoId,
+      extractFocusFilters,
+      autoSurfaceUpdates,
+    ]
   );
 
   return (
@@ -973,8 +1170,71 @@ export default function ChatPanel({
       <div className="chat-scroll">
         {messages.map((m, i) => {
           const key = m.id || i;
+          if (m.updateNote && m.updateNote.events) {
+            const events = m.updateNote.events;
+            const top = events[0] || {};
+            const handleMarkSeen = async () => {
+              const repoId = m.updateNote.repo_id;
+              if (!repoId) return;
+              const lastId = m.updateNote.last_seen_event_id || top.id || top.event_id;
+              try {
+                await setCodeEventCursor({
+                  repo_id: repoId,
+                  last_seen_event_id: lastId,
+                  last_seen_at: top.created_at || top.timestamp || new Date().toISOString(),
+                });
+                setNewUpdatesCount(0);
+              } catch (err) {
+                logger.warn("[CodeEvents] Mark seen failed", err);
+              }
+            };
+            return (
+              <div
+                key={key}
+                className="chat-bubble ai"
+                style={{ borderLeft: "4px solid #0f766e", background: "#ecfeff" }}
+              >
+                <div className="bubble-content">
+                  <div style={{ fontWeight: 600 }}>FYI — relevant updates since you last checked:</div>
+                  <ul style={{ margin: "8px 0", paddingLeft: 16 }}>
+                    {events.slice(0, 3).map((ev, idx2) => (
+                      <li key={ev.id || ev.event_id || idx2} style={{ marginBottom: 4 }}>
+                        <div style={{ fontWeight: 500 }}>
+                          {ev.summary || ev.title || "Update"}
+                        </div>
+                        <div style={{ fontSize: 12, color: "#0f172a" }}>
+                          {(ev.impact_tags || []).slice(0, 3).join(", ")}
+                          {(ev.impact_tags || []).length > 0 ? " · " : ""}
+                          {ev.user_name || ev.user_id || "someone"} ·{" "}
+                          {formatRelativeTime(ev.created_at || ev.timestamp)}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    onClick={handleMarkSeen}
+                    style={{
+                      border: "1px solid #99f6e4",
+                      background: "#ccfbf1",
+                      padding: "6px 10px",
+                      borderRadius: 8,
+                      fontSize: 12,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Mark seen
+                  </button>
+                </div>
+              </div>
+            );
+          }
           if (m.vscodeTask) {
             const task = m.vscodeTask;
+            const patchResult =
+              task.task_type === "APPLY_PATCH" && task.result && typeof task.result === "object"
+                ? task.result
+                : null;
             const resultPreview =
               typeof task.result === "string"
                 ? task.result
@@ -1001,6 +1261,38 @@ export default function ChatPanel({
                     {task.status || "unknown"}
                     {task.updated_at && ` · ${formatRelativeTime(task.updated_at)}`}
                   </div>
+                  {patchResult && (
+                    <div
+                      style={{
+                        marginTop: 8,
+                        padding: "8px 10px",
+                        background: "#ecfeff",
+                        border: "1px solid #bae6fd",
+                        borderRadius: 8,
+                        color: "#075985",
+                        fontSize: 13,
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 4,
+                      }}
+                    >
+                      <div>
+                        Applied:{" "}
+                        {patchResult.applied === false ? "❌ Not applied" : "✅ Applied"}
+                      </div>
+                      {Array.isArray(patchResult.files_changed) &&
+                        patchResult.files_changed.length > 0 && (
+                          <div>
+                            Files: {patchResult.files_changed.slice(0, 5).join(", ")}
+                            {patchResult.files_changed.length > 5 ? " …" : ""}
+                          </div>
+                        )}
+                      {patchResult.head_sha_after && (
+                        <div>New SHA: {patchResult.head_sha_after}</div>
+                      )}
+                      {patchResult.summary && <div>Summary: {patchResult.summary}</div>}
+                    </div>
+                  )}
                   {task.error && (
                     <div
                       style={{
@@ -1153,6 +1445,18 @@ export default function ChatPanel({
           </button>
         </div>
       )}
+      {smokeResult && (
+        <div
+          className="status-bubble"
+          style={{
+            background: smokeResult.ok ? "#ecfdf3" : "#fef2f2",
+            borderColor: smokeResult.ok ? "#4ade80" : "#fca5a5",
+            color: smokeResult.ok ? "#166534" : "#991b1b",
+          }}
+        >
+          <span>{smokeResult.message}</span>
+        </div>
+      )}
 
       {diagnosticsMode && lastDiagnostics && (
         <div className="diagnostics-panel">
@@ -1240,6 +1544,60 @@ export default function ChatPanel({
             />
             Diagnostics mode
           </label>
+          {sendMode === "vscode" && (
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+              <input
+                type="checkbox"
+                checked={autoSurfaceUpdates}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setAutoSurfaceUpdates(next);
+                  try {
+                    localStorage.setItem("CHAT_AUTO_UPDATES", next ? "1" : "0");
+                  } catch {
+                    // ignore
+                  }
+                }}
+              />
+              Auto-surface updates
+            </label>
+          )}
+          {diagnosticsMode && (
+            <button
+              type="button"
+              onClick={runSmokeTest}
+              disabled={smokeRunning}
+              style={{
+                border: "1px solid #e5e7eb",
+                background: smokeRunning ? "#f8fafc" : "#fff",
+                padding: "6px 10px",
+                borderRadius: 8,
+                cursor: smokeRunning ? "wait" : "pointer",
+                fontSize: 12,
+              }}
+            >
+              {smokeRunning ? "Smoke…" : "Smoke test"}
+            </button>
+          )}
+          {sendMode === "vscode" && (
+            <button
+              type="button"
+              onClick={() => {
+                setPatchMode((v) => !v);
+                setPatchError("");
+              }}
+              style={{
+                border: "1px solid #e5e7eb",
+                background: patchMode ? "#eef2ff" : "#fff",
+                padding: "6px 10px",
+                borderRadius: 8,
+                cursor: "pointer",
+                fontSize: 12,
+              }}
+            >
+              {patchMode ? "Close patch" : "Patch"}
+            </button>
+          )}
         </div>
 
         {sendMode === "vscode" && (
@@ -1271,6 +1629,73 @@ export default function ChatPanel({
               >
                 New updates available ({newUpdatesCount})
               </span>
+            )}
+          </div>
+        )}
+
+        {sendMode === "vscode" && patchMode && (
+          <div
+            style={{
+              width: "100%",
+              marginBottom: 10,
+              padding: "12px",
+              border: "1px solid #e5e7eb",
+              borderRadius: 10,
+              background: "#f8fafc",
+              display: "flex",
+              flexDirection: "column",
+              gap: 8,
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <strong>Apply patch (VS Code agent)</strong>
+              <span style={{ fontSize: 12, color: "#475569" }}>Unified diff · max 200KB</span>
+            </div>
+            <textarea
+              value={patchDiff}
+              onChange={(e) => setPatchDiff(e.target.value)}
+              placeholder="Paste unified diff here..."
+              style={{
+                width: "100%",
+                minHeight: 140,
+                fontFamily: "monospace",
+                fontSize: 12,
+                padding: 10,
+                borderRadius: 8,
+                border: "1px solid #e2e8f0",
+                background: "#fff",
+              }}
+            />
+            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+              <input
+                value={patchBaseSha}
+                onChange={(e) => setPatchBaseSha(e.target.value)}
+                placeholder="Base commit SHA (optional)"
+                style={{
+                  flex: "1 1 220px",
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  border: "1px solid #e2e8f0",
+                  fontSize: 12,
+                }}
+              />
+              <button
+                type="button"
+                onClick={sendPatch}
+                style={{
+                  border: "1px solid #e5e7eb",
+                  background: "#fff",
+                  padding: "8px 12px",
+                  borderRadius: 8,
+                  fontSize: 12,
+                  cursor: "pointer",
+                }}
+              >
+                Send patch
+              </button>
+            </div>
+            {patchError && (
+              <div style={{ color: "#b91c1c", fontSize: 13 }}>{patchError}</div>
             )}
           </div>
         )}
