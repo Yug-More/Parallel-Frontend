@@ -11,6 +11,7 @@ import {
   getTaskStatus,
   getUpdatesSinceCursor,
   setCodeEventCursor,
+  sendExtensionNotify,
 } from "../lib/tasksApi";
 import { searchRAG, formatRAGContext } from "../api/ragApi";
 import { shouldUseRAG, getRAGTriggerReason } from "../utils/ragTriggers";
@@ -171,161 +172,6 @@ export default function ChatPanel({
     ragTimeoutRef.current = setTimeout(() => setRagInfo(null), 3000);
   }, []);
 
-  const sendPatch = useCallback(async () => {
-    if (sendMode !== "vscode") return;
-    const diff = patchDiff || "";
-    const maxBytes = 200 * 1024; // 200KB guard
-    if (new Blob([diff]).size > maxBytes) {
-      setPatchError("Patch is too large (over 200KB). Please trim before sending.");
-      return;
-    }
-    if (!diff.trim()) {
-      setPatchError("Paste a unified diff before sending.");
-      return;
-    }
-    setPatchError("");
-    setStatus("Sending patch to VS Code agent...");
-    const targetChatId = chatId || roomId;
-    try {
-      const { data, diagnostics } = await dispatchChat(targetChatId, {
-        mode: "vscode",
-        content: input?.trim() || "Apply this patch",
-        repo_id: selectedRepoId || undefined,
-        task_type: "APPLY_PATCH",
-        patch: {
-          format: "unified_diff",
-          diff,
-          base_sha: patchBaseSha || undefined,
-        },
-      });
-      setLastDiagnostics(diagnostics || null);
-
-      if (data?.error_code === "REPO_REQUIRED") {
-        const clients = await listExtensionClients().catch(() => []);
-        setRepoOptions(Array.isArray(clients) ? clients : clients?.items || []);
-        setExtensionBanner("Select a repo to send patch to VS Code agent.");
-        setStatus("");
-        setSendError("Repo required");
-        return;
-      }
-
-      if (data?.error_code === "EXTENSION_OFFLINE") {
-        setExtensionBanner("VS Code agent offline — open VS Code to connect.");
-        setStatus("");
-        setSendError("Agent offline");
-        return;
-      }
-
-      const taskId = data?.task_id || data?.id || "pending";
-      const clientMsgId = `vscode-patch-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-
-      setMessagesAndNotify((prev) => [
-        ...prev,
-        {
-          id: clientMsgId,
-          sender: "ai",
-          text: `Patch sent to VS Code agent — status: pending (task_id=${taskId})`,
-          role: "assistant",
-          vscodeTask: {
-            task_id: taskId,
-            status: "pending",
-            created_at: new Date().toISOString(),
-            task_type: "APPLY_PATCH",
-          },
-        },
-      ]);
-
-      setStatus("");
-      setSendError(null);
-      setPatchMode(false);
-      setPatchDiff("");
-      setPatchBaseSha("");
-
-      if (taskId && taskId !== "pending") {
-        pollTaskStatus(taskId, clientMsgId);
-      }
-    } catch (err) {
-      setLastDiagnostics(err?.diagnostics || null);
-      setStatus(`Error: ${err?.message || "Request failed"}`);
-      setSendError(err?.message || "Request failed");
-    }
-  }, [
-    sendMode,
-    patchDiff,
-    patchBaseSha,
-    chatId,
-    roomId,
-    selectedRepoId,
-    input,
-    dispatchChat,
-    listExtensionClients,
-    setMessagesAndNotify,
-    pollTaskStatus,
-  ]);
-
-  const runSmokeTest = useCallback(async () => {
-    const repoId = getActiveRepoId();
-    setSmokeRunning(true);
-    setSmokeResult(null);
-
-    const makeReqId = () => `web-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
-    const logResult = (label, res, reqId) => {
-      const serverReqId = res.headers.get("X-Request-Id");
-      console.info("[SmokeTest]", {
-        step: label,
-        status: res.status,
-        ok: res.ok,
-        client_request_id: reqId,
-        server_request_id: serverReqId,
-      });
-      return serverReqId;
-    };
-
-    try {
-      // 1) cursor
-      const cursorReqId = makeReqId();
-      const cursorUrl = new URL(`${API_BASE_URL}/api/v1/code-events/cursor`);
-      if (repoId) cursorUrl.searchParams.set("repo_id", repoId);
-      const cursorRes = await fetch(cursorUrl.toString(), {
-        method: "GET",
-        credentials: "include",
-        headers: { "X-Client-Request-Id": cursorReqId },
-      });
-      logResult("cursor", cursorRes, cursorReqId);
-      if (!cursorRes.ok) throw new Error("cursor");
-
-      // 2) updates-since-cursor
-      const updatesReqId = makeReqId();
-      const updatesUrl = new URL(`${API_BASE_URL}/api/v1/code-events/updates-since-cursor`);
-      if (repoId) updatesUrl.searchParams.set("repo_id", repoId);
-      updatesUrl.searchParams.set("limit", "1");
-      const updatesRes = await fetch(updatesUrl.toString(), {
-        method: "GET",
-        credentials: "include",
-        headers: { "X-Client-Request-Id": updatesReqId },
-      });
-      logResult("updates-since-cursor", updatesRes, updatesReqId);
-      if (!updatesRes.ok) throw new Error("updates-since-cursor");
-
-      // 3) extension clients if VS Code mode
-      if (sendMode === "vscode") {
-        const clientsReqId = makeReqId();
-        const clientsRes = await fetch(`${API_BASE_URL}/api/v1/extension/clients`, {
-          credentials: "include",
-          headers: { "X-Client-Request-Id": clientsReqId },
-        });
-        logResult("extension-clients", clientsRes, clientsReqId);
-        if (!clientsRes.ok) throw new Error("extension-clients");
-      }
-
-      setSmokeResult({ ok: true, message: "Smoke test OK" });
-    } catch (err) {
-      setSmokeResult({ ok: false, message: `Smoke test failed: ${err.message || "unknown"}` });
-    } finally {
-      setSmokeRunning(false);
-    }
-  }, [getActiveRepoId, sendMode]);
-
   const formatRelativeTime = (timestamp) => {
     if (!timestamp) return "recently";
     const date = new Date(timestamp);
@@ -457,6 +303,365 @@ export default function ChatPanel({
     };
   }, [messages]);
 
+  const setMessagesAndNotify = useCallback(
+    (updater, notify = true) => {
+      setMessages((prev) => {
+        const nextValue = typeof updater === "function" ? updater(prev) : updater;
+        const next = nextValue ?? [];
+        if (notify && typeof onMessagesUpdate === "function") {
+          if (onMessagesUpdate.length >= 2) {
+            onMessagesUpdate(chatId, next);
+          } else {
+            onMessagesUpdate(next);
+          }
+        }
+        return next;
+      });
+    },
+    [chatId, onMessagesUpdate]
+  );
+
+  const pollTaskStatus = useCallback(
+    (taskId, messageId, repoIdHint = null) => {
+      let pollCount = 0;
+      const maxPolls = 30; // 60 seconds at 2s intervals
+
+      const pollInterval = setInterval(async () => {
+        pollCount++;
+
+        try {
+          const taskData = await getTaskStatus(taskId);
+          const taskStatus = taskData?.status || "unknown";
+          if (!repoIdHint && taskData?.repo_id) {
+            repoIdHint = taskData.repo_id;
+          }
+          const isTerminal = ["done", "error", "failed", "cancelled"].includes(taskStatus);
+
+          // Update the message in place
+          setMessagesAndNotify(
+            (prev) =>
+              prev.map((msg) => {
+                if (msg.id !== messageId) return msg;
+
+                let statusText = `Sent to VS Code agent — status: ${taskStatus}`;
+
+                if (isTerminal) {
+                  if (taskStatus === "done" && taskData?.result) {
+                    statusText = `✓ Task completed`;
+                  } else if (taskStatus === "error" || taskStatus === "failed") {
+                    const errorMsg = taskData?.error || taskData?.result || "Task failed";
+                    statusText = `✗ Task failed: ${errorMsg}`;
+                  } else if (taskStatus === "cancelled") {
+                    statusText = `⊘ Task cancelled`;
+                  }
+                }
+
+                return {
+                  ...msg,
+                  text: statusText,
+                  vscodeTask: {
+                    ...msg.vscodeTask,
+                    status: taskStatus,
+                    result: taskData?.result,
+                    error: taskData?.error,
+                    error_code: taskData?.error_code,
+                    updated_at: new Date().toISOString(),
+                  },
+                };
+              }),
+            false
+          );
+
+          // Stop polling if terminal or max attempts reached
+          if (isTerminal || pollCount >= maxPolls) {
+            clearInterval(pollInterval);
+            delete pollIntervalsRef.current[messageId];
+
+            if (
+              isTerminal &&
+              sendMode === "vscode" &&
+              (diagnosticsMode || autoSurfaceUpdates)
+            ) {
+              const repoId =
+                repoIdHint ||
+                getActiveRepoId();
+              if (repoId) {
+                try {
+                  const focus = extractFocusFilters();
+                  const { events } = await getUpdatesSinceCursor(repoId, {
+                    limit: 5,
+                    focus_systems: focus.focus_systems,
+                    focus_impacts: focus.focus_impacts,
+                    focus_files: focus.focus_files,
+                  });
+                  if (Array.isArray(events) && events.length > 0) {
+                    setNewUpdatesCount(events.length);
+                    const topEvents = events.slice(0, 3);
+
+                    // Notify extension (deduped) without blocking UI
+                    try {
+                      const newestId = topEvents[0]?.id || topEvents[0]?.event_id;
+                      const cursorKey = repoId
+                        ? `EXT_NOTIFY_CURSOR:${repoId}`
+                        : "EXT_NOTIFY_CURSOR:default";
+                      const lastCursor = localStorage.getItem(cursorKey);
+                      if (newestId && lastCursor !== newestId) {
+                        const summaryImpacts = (focus.focus_impacts || []).join(", ");
+                        const { ok, error_code } = await sendExtensionNotify(
+                          {
+                            severity: "info",
+                            title: "Heads up: recent changes",
+                            message: `${topEvents.length} relevant updates since you last checked${
+                              summaryImpacts ? ` (${summaryImpacts})` : ""
+                            }. Open ParallelOS for details.`,
+                            events: topEvents.map((ev) => ({
+                              id: ev.id || ev.event_id,
+                              summary: ev.summary || ev.title,
+                              user_name: ev.user_name,
+                              user_id: ev.user_id,
+                              impact_tags: ev.impact_tags,
+                              systems_touched: ev.systems_touched,
+                              created_at: ev.created_at || ev.timestamp,
+                            })),
+                            source: "web_autosurface",
+                            chat_id: chatId || undefined,
+                          },
+                          repoId
+                        );
+                        if (ok) {
+                          localStorage.setItem(cursorKey, newestId);
+                        } else if (diagnosticsMode) {
+                          console.info("[ExtensionNotify] skipped", { error_code, repoId });
+                        }
+                      }
+                    } catch (err) {
+                      if (diagnosticsMode) {
+                        console.debug("[ExtensionNotify] failed", err);
+                      }
+                    }
+
+                    setMessagesAndNotify(
+                      (prev) => [
+                        ...prev,
+                        {
+                          id: `updates-${Date.now()}`,
+                          sender: "ai",
+                          role: "assistant",
+                          text: "FYI — relevant updates since you last checked:",
+                          updateNote: {
+                            events: topEvents,
+                            repo_id: repoId,
+                            last_seen_event_id:
+                              topEvents[0]?.id || topEvents[0]?.event_id,
+                          },
+                        },
+                      ],
+                      false
+                    );
+                  }
+                } catch (err) {
+                  logger.debug("[CodeEvents] Background updates check skipped", err);
+                }
+              }
+            }
+          }
+        } catch (err) {
+          logger.error("[TaskPoll] Failed to fetch task status:", err);
+
+          // Stop polling on error after a few retries
+          if (pollCount >= 5) {
+            clearInterval(pollInterval);
+            delete pollIntervalsRef.current[messageId];
+            setMessagesAndNotify(
+              (prev) =>
+                prev.map((msg) => {
+                  if (msg.id !== messageId) return msg;
+                  return {
+                    ...msg,
+                    text: `⚠️ Lost connection to VS Code agent (task: ${taskId})`,
+                  };
+                }),
+              false
+            );
+          }
+        }
+      }, 2000); // Poll every 2 seconds
+
+      pollIntervalsRef.current[messageId] = pollInterval;
+
+      // Cleanup on unmount
+      return () => clearInterval(pollInterval);
+    },
+    [
+      setMessagesAndNotify,
+      diagnosticsMode,
+      sendMode,
+      selectedRepoId,
+      repoOptions,
+      getUpdatesSinceCursor,
+      getActiveRepoId,
+      extractFocusFilters,
+      autoSurfaceUpdates,
+      chatId,
+    ]
+  );
+
+  const sendPatch = useCallback(async () => {
+    if (sendMode !== "vscode") return;
+    const diff = patchDiff || "";
+    const maxBytes = 200 * 1024; // 200KB guard
+    if (new Blob([diff]).size > maxBytes) {
+      setPatchError("Patch is too large (over 200KB). Please trim before sending.");
+      return;
+    }
+    if (!diff.trim()) {
+      setPatchError("Paste a unified diff before sending.");
+      return;
+    }
+    setPatchError("");
+    setStatus("Sending patch to VS Code agent...");
+    const targetChatId = chatId || roomId;
+    try {
+      const { data, diagnostics } = await dispatchChat(targetChatId, {
+        mode: "vscode",
+        content: input?.trim() || "Apply this patch",
+        repo_id: selectedRepoId || undefined,
+        task_type: "APPLY_PATCH",
+        patch: {
+          format: "unified_diff",
+          diff,
+          base_sha: patchBaseSha || undefined,
+        },
+      });
+      setLastDiagnostics(diagnostics || null);
+
+      if (data?.error_code === "REPO_REQUIRED") {
+        const clients = await listExtensionClients().catch(() => []);
+        setRepoOptions(Array.isArray(clients) ? clients : clients?.items || []);
+        setExtensionBanner("Select a repo to send patch to VS Code agent.");
+        setStatus("");
+        setSendError("Repo required");
+        return;
+      }
+
+      if (data?.error_code === "EXTENSION_OFFLINE") {
+        setExtensionBanner("VS Code agent offline — open VS Code to connect.");
+        setStatus("");
+        setSendError("Agent offline");
+        return;
+      }
+
+      const taskId = data?.task_id || data?.id || "pending";
+      const clientMsgId = `vscode-patch-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+          setMessagesAndNotify((prev) => [
+            ...prev,
+            {
+              id: clientMsgId,
+              sender: "ai",
+              text: `Patch sent to VS Code agent — status: pending (task_id=${taskId})`,
+              role: "assistant",
+              vscodeTask: {
+                task_id: taskId,
+                status: "pending",
+                created_at: new Date().toISOString(),
+                task_type: "APPLY_PATCH",
+                repo_id: selectedRepoId || undefined,
+              },
+            },
+          ]);
+
+      setStatus("");
+      setSendError(null);
+      setPatchMode(false);
+      setPatchDiff("");
+      setPatchBaseSha("");
+
+      if (taskId && taskId !== "pending") {
+        pollTaskStatus(taskId, clientMsgId, selectedRepoId || undefined);
+      }
+    } catch (err) {
+      setLastDiagnostics(err?.diagnostics || null);
+      setStatus(`Error: ${err?.message || "Request failed"}`);
+      setSendError(err?.message || "Request failed");
+    }
+  }, [
+    sendMode,
+    patchDiff,
+    patchBaseSha,
+    chatId,
+    roomId,
+    selectedRepoId,
+    input,
+    dispatchChat,
+    listExtensionClients,
+    setMessagesAndNotify,
+    pollTaskStatus,
+  ]);
+
+  const runSmokeTest = useCallback(async () => {
+    const repoId = getActiveRepoId();
+    setSmokeRunning(true);
+    setSmokeResult(null);
+
+    const makeReqId = () => `web-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+    const logResult = (label, res, reqId) => {
+      const serverReqId = res.headers.get("X-Request-Id");
+      console.info("[SmokeTest]", {
+        step: label,
+        status: res.status,
+        ok: res.ok,
+        client_request_id: reqId,
+        server_request_id: serverReqId,
+      });
+      return serverReqId;
+    };
+
+    try {
+      // 1) cursor
+      const cursorReqId = makeReqId();
+      const cursorUrl = new URL(`${API_BASE_URL}/api/v1/code-events/cursor`);
+      if (repoId) cursorUrl.searchParams.set("repo_id", repoId);
+      const cursorRes = await fetch(cursorUrl.toString(), {
+        method: "GET",
+        credentials: "include",
+        headers: { "X-Client-Request-Id": cursorReqId },
+      });
+      logResult("cursor", cursorRes, cursorReqId);
+      if (!cursorRes.ok) throw new Error("cursor");
+
+      // 2) updates-since-cursor
+      const updatesReqId = makeReqId();
+      const updatesUrl = new URL(`${API_BASE_URL}/api/v1/code-events/updates-since-cursor`);
+      if (repoId) updatesUrl.searchParams.set("repo_id", repoId);
+      updatesUrl.searchParams.set("limit", "1");
+      const updatesRes = await fetch(updatesUrl.toString(), {
+        method: "GET",
+        credentials: "include",
+        headers: { "X-Client-Request-Id": updatesReqId },
+      });
+      logResult("updates-since-cursor", updatesRes, updatesReqId);
+      if (!updatesRes.ok) throw new Error("updates-since-cursor");
+
+      // 3) extension clients if VS Code mode
+      if (sendMode === "vscode") {
+        const clientsReqId = makeReqId();
+        const clientsRes = await fetch(`${API_BASE_URL}/api/v1/extension/clients`, {
+          credentials: "include",
+          headers: { "X-Client-Request-Id": clientsReqId },
+        });
+        logResult("extension-clients", clientsRes, clientsReqId);
+        if (!clientsRes.ok) throw new Error("extension-clients");
+      }
+
+      setSmokeResult({ ok: true, message: "Smoke test OK" });
+    } catch (err) {
+      setSmokeResult({ ok: false, message: `Smoke test failed: ${err.message || "unknown"}` });
+    } finally {
+      setSmokeRunning(false);
+    }
+  }, [getActiveRepoId, sendMode]);
+
   const handleCheckUpdates = useCallback(async () => {
     if (sendMode !== "vscode") return;
     const repoId = getActiveRepoId();
@@ -527,24 +732,6 @@ export default function ChatPanel({
   //
   //   return () => clearTimeout(timer);
   // }, [chatId, roomId, user]);
-
-  const setMessagesAndNotify = useCallback(
-    (updater, notify = true) => {
-      setMessages((prev) => {
-        const nextValue = typeof updater === "function" ? updater(prev) : updater;
-        const next = nextValue ?? [];
-        if (notify && typeof onMessagesUpdate === "function") {
-          if (onMessagesUpdate.length >= 2) {
-            onMessagesUpdate(chatId, next);
-          } else {
-            onMessagesUpdate(next);
-          }
-        }
-        return next;
-      });
-    },
-    [chatId, onMessagesUpdate]
-  );
 
   // Fetch user's agent ID on mount
   useEffect(() => {
@@ -925,6 +1112,7 @@ export default function ChatPanel({
                 task_id: taskId,
                 status: "pending",
                 created_at: new Date().toISOString(),
+                repo_id: selectedRepoId || undefined,
               },
             },
           ]);
@@ -934,7 +1122,7 @@ export default function ChatPanel({
 
           // Start polling task status
           if (taskId && taskId !== "pending") {
-            pollTaskStatus(taskId, clientMsgId);
+            pollTaskStatus(taskId, clientMsgId, selectedRepoId || undefined);
           }
         } catch (err) {
           setLastDiagnostics(err?.diagnostics || null);
@@ -1027,143 +1215,6 @@ export default function ChatPanel({
     e.preventDefault();
     send();
   };
-
-  // Poll VS Code task status and update message bubble
-  const pollTaskStatus = useCallback(
-    (taskId, messageId) => {
-      let pollCount = 0;
-      const maxPolls = 30; // 60 seconds at 2s intervals
-
-      const pollInterval = setInterval(async () => {
-        pollCount++;
-
-        try {
-          const taskData = await getTaskStatus(taskId);
-          const taskStatus = taskData?.status || "unknown";
-          const isTerminal = ["done", "error", "failed", "cancelled"].includes(taskStatus);
-
-          // Update the message in place
-          setMessagesAndNotify(
-            (prev) =>
-              prev.map((msg) => {
-                if (msg.id !== messageId) return msg;
-
-                let statusText = `Sent to VS Code agent — status: ${taskStatus}`;
-
-                if (isTerminal) {
-                  if (taskStatus === "done" && taskData?.result) {
-                    statusText = `✓ Task completed`;
-                  } else if (taskStatus === "error" || taskStatus === "failed") {
-                    const errorMsg = taskData?.error || taskData?.result || "Task failed";
-                    statusText = `✗ Task failed: ${errorMsg}`;
-                  } else if (taskStatus === "cancelled") {
-                    statusText = `⊘ Task cancelled`;
-                  }
-                }
-
-                return {
-                  ...msg,
-                  text: statusText,
-                  vscodeTask: {
-                    ...msg.vscodeTask,
-                    status: taskStatus,
-                    result: taskData?.result,
-                    error: taskData?.error,
-                    error_code: taskData?.error_code,
-                    updated_at: new Date().toISOString(),
-                  },
-                };
-              }),
-            false
-          );
-
-          // Stop polling if terminal or max attempts reached
-          if (isTerminal || pollCount >= maxPolls) {
-            clearInterval(pollInterval);
-            delete pollIntervalsRef.current[messageId];
-
-            if (
-              isTerminal &&
-              sendMode === "vscode" &&
-              (diagnosticsMode || autoSurfaceUpdates)
-            ) {
-              const repoId = getActiveRepoId();
-              if (repoId) {
-                try {
-                  const focus = extractFocusFilters();
-                  const { events } = await getUpdatesSinceCursor(repoId, {
-                    limit: 5,
-                    focus_systems: focus.focus_systems,
-                    focus_impacts: focus.focus_impacts,
-                    focus_files: focus.focus_files,
-                  });
-                  if (Array.isArray(events) && events.length > 0) {
-                    setNewUpdatesCount(events.length);
-                    const topEvents = events.slice(0, 3);
-                    setMessagesAndNotify(
-                      (prev) => [
-                        ...prev,
-                        {
-                          id: `updates-${Date.now()}`,
-                          sender: "ai",
-                          role: "assistant",
-                          text: "FYI — relevant updates since you last checked:",
-                          updateNote: {
-                            events: topEvents,
-                            repo_id: repoId,
-                            last_seen_event_id:
-                              topEvents[0]?.id || topEvents[0]?.event_id,
-                          },
-                        },
-                      ],
-                      false
-                    );
-                  }
-                } catch (err) {
-                  logger.debug("[CodeEvents] Background updates check skipped", err);
-                }
-              }
-            }
-          }
-        } catch (err) {
-          logger.error("[TaskPoll] Failed to fetch task status:", err);
-
-          // Stop polling on error after a few retries
-          if (pollCount >= 5) {
-            clearInterval(pollInterval);
-            delete pollIntervalsRef.current[messageId];
-            setMessagesAndNotify(
-              (prev) =>
-                prev.map((msg) => {
-                  if (msg.id !== messageId) return msg;
-                  return {
-                    ...msg,
-                    text: `⚠️ Lost connection to VS Code agent (task: ${taskId})`,
-                  };
-                }),
-              false
-            );
-          }
-        }
-      }, 2000); // Poll every 2 seconds
-
-      pollIntervalsRef.current[messageId] = pollInterval;
-
-      // Cleanup on unmount
-      return () => clearInterval(pollInterval);
-    },
-    [
-      setMessagesAndNotify,
-      diagnosticsMode,
-      sendMode,
-      selectedRepoId,
-      repoOptions,
-      getUpdatesSinceCursor,
-      getActiveRepoId,
-      extractFocusFilters,
-      autoSurfaceUpdates,
-    ]
-  );
 
   return (
     <div className="chat-wrapper">

@@ -1057,6 +1057,72 @@ export async function getTaskStatus(taskId) {
 export const getExtensionTask = getTaskStatus;
 
 /**
+ * Send a lightweight notification task to the VS Code extension.
+ * Returns { ok, data?, error_code?, diagnostics? } without throwing.
+ */
+export async function sendExtensionNotify(payload = {}, repo_id = null) {
+  const url = `${API_BASE_URL}/api/v1/extension/send-task`;
+  const reqId = makeClientRequestId();
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Client-Request-Id": reqId,
+      },
+      body: JSON.stringify({
+        task_type: "NOTIFY",
+        repo_id: repo_id || undefined,
+        payload,
+      }),
+    });
+
+    const serverReqId = res.headers.get("X-Request-Id");
+    const diagnostics = {
+      client_request_id: reqId,
+      server_request_id: serverReqId,
+      status: res.status,
+    };
+
+    if (!res.ok) {
+      let body = "";
+      try {
+        body = await res.text();
+      } catch {
+        // ignore
+      }
+      return {
+        ok: false,
+        error_code: "HTTP_ERROR",
+        diagnostics: { ...diagnostics, body },
+      };
+    }
+
+    let data = null;
+    const ct = res.headers.get("content-type") || "";
+    if (ct.includes("application/json")) {
+      data = await res.json().catch(() => null);
+    } else {
+      data = { message: await res.text().catch(() => "") };
+    }
+
+    if (data?.error_code) {
+      return { ok: false, error_code: data.error_code, diagnostics, data };
+    }
+
+    return { ok: true, data, diagnostics };
+  } catch (err) {
+    return {
+      ok: false,
+      error_code: err?.message || "UNKNOWN",
+      diagnostics: { client_request_id: reqId },
+    };
+  }
+}
+
+/**
  * Get recent code activity events for a repository
  * Used to enrich context_brief when dispatching VS Code tasks
  *
