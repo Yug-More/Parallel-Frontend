@@ -64,6 +64,11 @@ export default function NotificationBanner({ user, onRequestSummary }) {
   }
 
   const { total, urgentCount } = notificationData;
+  const hasConflict = Array.isArray(notificationData.notifications)
+    ? notificationData.notifications.some(
+        (n) => n.type === "conflict_semantic" || n.type === "conflict_file"
+      )
+    : false;
 
   return (
     <div className="notification-banner-container">
@@ -87,6 +92,12 @@ export default function NotificationBanner({ user, onRequestSummary }) {
               <span className="notification-count">
                 {urgentCount} urgent
               </span>
+            </div>
+          )}
+          {hasConflict && (
+            <div className="notification-badge notification-badge-urgent">
+              <span className="notification-icon">🧠</span>
+              <span className="notification-count">Conflicts detected</span>
             </div>
           )}
         </div>

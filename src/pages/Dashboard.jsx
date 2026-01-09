@@ -125,7 +125,6 @@ export default function Dashboard({ user: propUser }) {
   const [dragging, setDragging] = useState(false);
   const rightCollapseTimer = useRef(null);
   const messagesEffectInitial = useRef(true);
-  const assistantChatInitialized = useRef(false);
 
   // Activity / team / inbox
   const [activityLog, setActivityLog] = useState([]);
@@ -145,26 +144,11 @@ export default function Dashboard({ user: propUser }) {
   const CHAT_STORAGE_KEY = "selectedChatId";
   const [chats, setChats] = useState([]);
   const [chatLoadError, setChatLoadError] = useState(null);
-  const [assistantChat, setAssistantChat] = useState(null);
   const [experimentalChats, setExperimentalChats] = useState([]);
   const lastExperimentalWorkspaceRef = useRef(null);
 
   const handleAutoRefreshHistory = useCallback(() => {
     setHistoryRefreshKey((k) => k + 1);
-  }, []);
-
-  useEffect(() => {
-    if (assistantChatInitialized.current) return;
-    const cachedChatId = localStorage.getItem("assistantChatId");
-    if (!cachedChatId) return;
-    const cachedRoomId = localStorage.getItem("assistantRoomId");
-    setAssistantChat({
-      id: cachedChatId,
-      chat_id: cachedChatId,
-      name: "Parallel Assistant",
-      room_id: cachedRoomId || null,
-    });
-    assistantChatInitialized.current = true;
   }, []);
 
   useEffect(() => {
@@ -208,24 +192,8 @@ export default function Dashboard({ user: propUser }) {
         logger.debug("📥 [LOAD CHATS RETRY] attempt", i + 1);
         const data = await listAllChats(workspaceId, { useGlobal: true });
         const normalizedChats = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
-
-        // Inline merge logic to avoid initialization order issues
-        const assistantId = assistantChat?.id || assistantChat?.chat_id;
-        let mergedChats = normalizedChats;
-        if (assistantId) {
-          const existing = normalizedChats.find((chat) => (chat.id || chat.chat_id) === assistantId);
-          const assistantEntry = {
-            ...(existing || {}),
-            ...assistantChat,
-            id: assistantId,
-            chat_id: assistantId,
-            name: existing?.name || assistantChat?.name || "Parallel",
-          };
-          mergedChats = [assistantEntry, ...normalizedChats.filter((chat) => (chat.id || chat.chat_id) !== assistantId)];
-        }
-
-        finalList = mergedChats;
-        chatsCountRef.current = mergedChats.length;
+        finalList = normalizedChats;
+        chatsCountRef.current = normalizedChats.length;
         lastErr = null;
         break;
       } catch (err) {
@@ -242,9 +210,6 @@ export default function Dashboard({ user: propUser }) {
     }
     if (finalList) {
       setChats(finalList);
-      const assistantId = assistantChat?.id || assistantChat?.chat_id;
-      const hasAssistant =
-        assistantId && finalList.some((c) => (c.id || c.chat_id) === assistantId);
       const stored = localStorage.getItem(CHAT_STORAGE_KEY);
       const storedValid = stored && finalList.some((c) => (c.id || c.chat_id) === stored);
       if (chatId && finalList.some((c) => (c.id || c.chat_id) === chatId)) {
@@ -253,8 +218,6 @@ export default function Dashboard({ user: propUser }) {
       } else if (!selectedChatId && finalList.length > 0) {
         const nextId = storedValid
           ? stored
-          : hasAssistant
-          ? assistantId
           : finalList[0].id || finalList[0].chat_id;
         if (nextId) {
           setSelectedChatId(nextId);
@@ -270,7 +233,6 @@ export default function Dashboard({ user: propUser }) {
     }
   }, [
     activeTool,
-    assistantChat,
     chatId,
     isSettings,
     location.pathname,
@@ -345,75 +307,6 @@ export default function Dashboard({ user: propUser }) {
 
     navigate("/graphs");
   }, [navigate]);
-
-  useEffect(() => {
-    if (!user?.id) return;
-
-    const loadAssistantChat = async () => {
-      try {
-        logger.debug("[Dashboard] Loading PA chat...");
-
-        const response = await fetch(`${API_BASE_URL}/api/assistant/chat`, {
-          credentials: "include",
-        });
-
-        logger.debug("[Dashboard] PA response status:", response.status);
-
-        const text = await response.text();
-        logger.debug("[Dashboard] PA raw response:", text);
-
-        let data;
-        try {
-          data = JSON.parse(text);
-          logger.debug("[Dashboard] PA parsed data:", data);
-        } catch (err) {
-          logger.error("[Dashboard] PA JSON parse error:", err);
-          return;
-        }
-
-        const payload =
-          data?.chat ||
-          data?.assistant_chat ||
-          data?.personal_chat ||
-          data?.data ||
-          data;
-        const chatId =
-          payload?.chat_id ||
-          payload?.id ||
-          payload?.chatId ||
-          data?.chat_id ||
-          data?.id;
-        const roomId =
-          payload?.room_id ||
-          payload?.roomId ||
-          data?.room_id ||
-          data?.roomId ||
-          data?.room?.id ||
-          data?.room?.room_id;
-
-        if (!chatId) {
-          logger.error("[Dashboard] ❌ No chat_id in response!", data);
-          return;
-        }
-
-        setAssistantChat({
-          id: chatId,
-          chat_id: chatId,
-          name: data?.chat_name || data?.name || "Parallel Assistant",
-          room_id: roomId,
-        });
-        localStorage.setItem("assistantChatId", chatId);
-        if (roomId) {
-          localStorage.setItem("assistantRoomId", roomId);
-        }
-
-        logger.debug("[Dashboard] ✅ PA chat set:", chatId);
-      } catch (err) {
-        logger.error("[Dashboard] PA error:", err);
-      }
-    };
-    loadAssistantChat();
-  }, [user?.id]);
 
   useEffect(() => {
     if (!workspaceId) {
@@ -740,7 +633,7 @@ export default function Dashboard({ user: propUser }) {
   useEffect(() => {
     loadChatsWithRetry();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId, assistantChat]);
+  }, [workspaceId]);
 
   const handleLogout = async () => {
     try {
@@ -794,12 +687,14 @@ export default function Dashboard({ user: propUser }) {
       return;
     }
     if (label === "Chat") {
-      const assistantId = assistantChat?.id || assistantChat?.chat_id;
       setActiveTool("Chat");
-      if (!selectedChatId && assistantId) {
-        setSelectedChatId(assistantId);
-        localStorage.setItem(CHAT_STORAGE_KEY, assistantId);
-        navigate(`/app/chat/${assistantId}`);
+      if (!selectedChatId && chats.length > 0) {
+        const firstId = chats[0]?.id || chats[0]?.chat_id;
+        if (firstId) {
+          setSelectedChatId(firstId);
+          localStorage.setItem(CHAT_STORAGE_KEY, firstId);
+          navigate(`/app/chat/${firstId}`);
+        }
       }
       if (isSettings) {
         navigate("/app");

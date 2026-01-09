@@ -14,6 +14,9 @@ const parseTimestamp = (value) => {
 
 function getNotificationIcon(type) {
   switch (type) {
+    case "conflict_semantic":
+    case "conflict_file":
+      return "⚠️";
     case "reminder":
     case "meeting_reminder":
       return "📅";
@@ -30,6 +33,9 @@ function getNotificationIcon(type) {
 
 function getNotificationColor(type) {
   switch (type) {
+    case "conflict_semantic":
+    case "conflict_file":
+      return "#fee2e2";
     case "reminder":
     case "meeting_reminder":
       return "#fef3c7";
@@ -46,7 +52,11 @@ function getNotificationColor(type) {
 
 function formatTitle(notif, currentUserName) {
   const fromUser = notif.data?.from_user || notif.data?.actor_name || notif.from_user;
+  const sourceType = notif.type || notif.data?.source_type;
   switch (notif.type) {
+    case "conflict_semantic":
+    case "conflict_file":
+      return "⚠️ Conflict detected";
     case "reminder":
     case "meeting_reminder":
       if (fromUser && fromUser === currentUserName) {
@@ -69,6 +79,7 @@ function formatTitle(notif, currentUserName) {
 
 function formatBody(notif, currentUserName) {
   const fromUser = notif.data?.from_user || notif.data?.actor_name || notif.from_user;
+  const relatedUser = notif.data?.related_user_id ? `User ${notif.data.related_user_id}` : "A teammate";
   const rawMessage =
     (typeof notif.message === "string" && notif.message) ||
     (typeof notif.body === "string" && notif.body) ||
@@ -80,6 +91,9 @@ function formatBody(notif, currentUserName) {
   cleanMessage = cleanMessage.replace(/^Reminder:\s*/i, "");
   if (fromUser && fromUser === currentUserName && notif.type === "reminder") {
     return cleanMessage;
+  }
+  if (notif.type === "conflict_semantic" || notif.type === "conflict_file") {
+    return `${relatedUser} is editing a similar item. ${cleanMessage}`;
   }
   return cleanMessage;
 }
@@ -141,22 +155,24 @@ function NotificationCard({ notification, onMarkRead, currentUserName }) {
   const createdAt = notification.created_at || notification.timestamp;
   const room = notification.data?.room || notification.data?.room_name || notification.room;
   const notificationId = notification.id || notification.notification_id;
+  const isConflict = type === "conflict_semantic" || type === "conflict_file";
 
   return (
     <div className={`notification-card ${isRead ? "read" : "unread"}`}>
       <div className="notification-icon" style={{ background: color }}>
         {icon}
       </div>
-      <div className="notification-content">
-        <div className="notification-title">{title}</div>
-        <div className="notification-body">{body}</div>
-        <div className="notification-meta">
-          <span className="notification-time">
-            {formatRelativeTime(createdAt)}
-          </span>
-          {room && <span className="notification-room">{room}</span>}
+        <div className="notification-content">
+          <div className="notification-title">{title}</div>
+          <div className="notification-body">{body}</div>
+          <div className="notification-meta">
+            {isConflict && <span className="notification-badge">Conflict</span>}
+            <span className="notification-time">
+              {formatRelativeTime(createdAt)}
+            </span>
+            {room && <span className="notification-room">{room}</span>}
+          </div>
         </div>
-      </div>
       {!isRead && notificationId && (
         <button
           className="notification-mark-read"
@@ -174,6 +190,7 @@ function NotificationCard({ notification, onMarkRead, currentUserName }) {
 export default function NotificationsPanel({ user = null }) {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [conflictsOnly, setConflictsOnly] = useState(false);
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -217,8 +234,15 @@ export default function NotificationsPanel({ user = null }) {
   }, [notifications]);
 
   const grouped = useMemo(
-    () => groupNotificationsByDate(sortedNotifications),
-    [sortedNotifications]
+    () => {
+      const base = conflictsOnly
+        ? sortedNotifications.filter(
+            (n) => n.type === "conflict_semantic" || n.type === "conflict_file"
+          )
+        : sortedNotifications;
+      return groupNotificationsByDate(base);
+    },
+    [sortedNotifications, conflictsOnly]
   );
 
   const currentUserName = user?.name || user?.email || null;
@@ -237,6 +261,14 @@ export default function NotificationsPanel({ user = null }) {
     <div className="notifications-panel notifications-view">
       <div className="notifications-header">
         <h2>Notifications</h2>
+        <label className="conflict-toggle">
+          <input
+            type="checkbox"
+            checked={conflictsOnly}
+            onChange={(e) => setConflictsOnly(e.target.checked)}
+          />
+          Conflicts only
+        </label>
       </div>
       <div className="notifications-container">
         {!hasNotifications ? (

@@ -3,11 +3,12 @@ import "./ChatPanel.css";
 import ChatBubble from "./ChatBubble";
 import NotificationBanner from "./NotificationBanner";
 import { API_BASE_URL } from "../config";
-import { getUserAgent } from "../lib/tasksApi";
+import { getUserAgent, askInChat } from "../lib/tasksApi";
 import { searchRAG, formatRAGContext } from "../api/ragApi";
 import { shouldUseRAG, getRAGTriggerReason } from "../utils/ragTriggers";
 import { logger } from "../utils/logger";
 import { getUnreadCount } from "../api/notificationApi";
+import ContextUsedDrawer from "./ContextUsedDrawer";
 
 export default function ChatPanel({
   user,
@@ -32,6 +33,13 @@ export default function ChatPanel({
   );
   
   const [messages, setMessages] = useState([]);
+  const [contextByMsgId, setContextByMsgId] = useState({});
+  const [selectedPreviewMsgId, setSelectedPreviewMsgId] = useState(null);
+  const previewToggleKey = "DEBUG_CONTEXT_PREVIEW";
+  const defaultPreviewEnabled =
+    (import.meta.env?.DEV && localStorage.getItem(previewToggleKey) !== "0") ||
+    localStorage.getItem(previewToggleKey) === "1";
+  const [previewEnabled, setPreviewEnabled] = useState(defaultPreviewEnabled);
   const [input, setInput] = useState("");
   const [status, setStatus] = useState("");
   const [roomError, setRoomError] = useState("");
@@ -408,68 +416,25 @@ export default function ChatPanel({
         : currentInput;
 
       setStatus("Sending to backend...");
-      const target = chatId
-        ? `${API_BASE_URL}/api/chats/${chatId}/ask`
-        : `${API_BASE_URL}/api/rooms/${roomId}/ask`;
-      let body;
-      let headers = {};
+      const targetChatId = chatId || roomId;
+      const payload = {
+        user_id: user.id,
+        user_name: user.name,
+        content: messageContent,
+        chat_id: chatId || undefined,
+        room_id: roomId || undefined,
+        mode: "team",
+      };
 
+      // Note: file uploads are not supported in askInChat; keep existing logic if needed later
       if (currentFiles.length > 0) {
-        const formData = new FormData();
-        formData.append("content", messageContent);
-        formData.append("user_id", user.id);
-        formData.append("user_name", user.name);
-        formData.append("mode", "team");
-        if (chatId) formData.append("chat_id", chatId);
-        if (roomId) formData.append("room_id", roomId);
-
-        currentFiles.forEach((file, index) => {
-          formData.append(`file_${index}`, file);
-        });
-        formData.append("file_count", currentFiles.length.toString());
-
-        body = formData;
-      } else {
-        headers = { "Content-Type": "application/json" };
-        body = JSON.stringify({
-          user_id: user.id,
-          user_name: user.name,
-          content: messageContent,
-          chat_id: chatId || undefined,
-          room_id: roomId || undefined,
-          mode: "team",
-        });
+        logger.error("[ChatSend] File uploads not supported in askInChat path");
+        throw new Error("File uploads not supported in ask");
       }
 
-      const res = await fetch(target, {
-        method: "POST",
-        headers,
-        credentials: "include",
-        body,
+      const data = await askInChat(targetChatId, payload, {
+        includeContextPreview: previewEnabled,
       });
-
-      if (!res.ok) {
-        const detail = await res.json().catch(() => ({}));
-        const msg = detail?.detail || `Request failed (${res.status})`;
-        logger.error("Ask failed", res.status, msg);
-        
-        // DEV MODE: If 401 (not authenticated), show a mock response
-        if (res.status === 401 || msg === "Not authenticated") {
-          logger.debug("[Chat] DEV MODE: Using mock AI response");
-          const mockResponse = {
-            sender: "ai",
-            text: `[DEV MODE] I received your message: "${trimmedInput}"\n\nThe backend requires authentication to process real requests. In production, I would analyze your query and provide helpful responses.`,
-            role: "assistant",
-          };
-          setMessagesAndNotify((prev) => [...prev, mockResponse], true);
-          setStatus("");
-          return;
-        }
-        
-        throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
-      }
-
-      const data = await res.json();
 
       // Backend returns full conversation including user message + assistant response
       // We've already added user message optimistically, so just add assistant response
@@ -484,15 +449,24 @@ export default function ChatPanel({
       
       if (serverMessages.length > 0) {
         const lastAssistant = serverMessages[serverMessages.length - 1];
+        const clientMsgId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
         const assistantMsg = { 
           sender: "ai", 
           text: lastAssistant.content, 
           role: "assistant",
+          id: clientMsgId,
           metadata: usedRAG ? { usedRAG: true } : undefined,
         };
         
         // notify=true updates Dashboard so it doesn't need to refetch
         setMessagesAndNotify((prev) => [...prev, assistantMsg], true);
+        if (data?.context_preview) {
+          setContextByMsgId((prev) => ({
+            ...prev,
+            [clientMsgId]: data.context_preview,
+          }));
+          setSelectedPreviewMsgId(clientMsgId);
+        }
       } else {
         // Fallback if no assistant message
         setMessagesAndNotify((prev) => [
@@ -544,6 +518,20 @@ export default function ChatPanel({
         )}
       </div>
 
+      <ContextUsedDrawer
+        preview={selectedPreviewMsgId ? contextByMsgId[selectedPreviewMsgId] : null}
+        disabled={!previewEnabled}
+        assistantMessages={messages
+          .map((m, idx) => ({
+            id: m.id || `${idx}`,
+            snippet: (m.text || "").slice(0, 40) || "Assistant response",
+            role: m.role,
+          }))
+          .filter((m) => m.role === "assistant")}
+        selectedMessageId={selectedPreviewMsgId}
+        onSelectMessage={(id) => setSelectedPreviewMsgId(id)}
+      />
+
       {/* Notification Banner - shows above input but outside sticky container */}
       <NotificationBanner
         user={user}
@@ -551,6 +539,25 @@ export default function ChatPanel({
       />
 
       <form className="input-container" onSubmit={handleSubmit}>
+
+        <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "flex-end", marginBottom: 6, gap: 8 }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+            <input
+              type="checkbox"
+              checked={previewEnabled}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setPreviewEnabled(next);
+                try {
+                  localStorage.setItem(previewToggleKey, next ? "1" : "0");
+                } catch {
+                  // ignore
+                }
+              }}
+            />
+            Include context preview
+          </label>
+        </div>
 
         {teamUpdatesCount > 0 && (
           <div

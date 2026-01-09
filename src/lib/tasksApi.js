@@ -669,6 +669,54 @@ export async function getChatMessages(chatId) {
   }
 }
 
+/**
+ * Send a message to a chat
+ * Always posts to /api/chats/{chatId}/ask with context preview flag
+ */
+export async function askInChat(chatId, payload = {}, opts = {}) {
+  if (!chatId) throw new Error("chatId is required for askInChat");
+  const url = `${API_BASE_URL}/api/chats/${chatId}/ask`;
+
+  if (import.meta.env?.DEV) {
+    if (url.includes("/api/rooms/") || url.includes("/messages") || url.includes("/api/v1/chats/")) {
+      console.error("[ChatSend] Unexpected legacy send route", url);
+    }
+  }
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(opts.headers || {}),
+      },
+      body: JSON.stringify({
+        ...payload,
+        include_context_preview: opts.includeContextPreview === false ? false : true,
+      }),
+    });
+
+    console.info("[ChatSend] route=/api/chats/{id}/ask include_context_preview=true status=", res.status);
+
+    const contentType = res.headers.get("content-type") || "";
+    if (!res.ok) {
+      const fallback = await res.text().catch(() => "");
+      throw new Error(`Ask failed (${res.status}): ${fallback}`);
+    }
+
+    if (contentType.includes("application/json")) {
+      return await res.json();
+    }
+
+    const text = await res.text().catch(() => "");
+    return { message: text || "No response", context_preview: null };
+  } catch (err) {
+    console.error("[ChatSend] Error sending message:", err);
+    throw err;
+  }
+}
+
 // Resolve the agent for a given user (auto-creates if missing)
 export async function getUserAgent(userId) {
   logger.debug("[API] getUserAgent:", userId);
