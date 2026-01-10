@@ -70,7 +70,7 @@ export default function ChatPanel({
   const lastChatIdRef = useRef(null);
   const messagesInitialized = useRef(false);
   const sendModeKeyPrefix = "CHAT_SEND_MODE:";
-  const [sendMode, setSendMode] = useState("site"); // "site" | "vscode"
+  const [sendMode, setSendMode] = useState("site"); // "site" | "agent" | "patch"
   const [repoOptions, setRepoOptions] = useState([]);
   const [selectedRepoId, setSelectedRepoId] = useState(null);
   const [extensionBanner, setExtensionBanner] = useState("");
@@ -85,9 +85,9 @@ export default function ChatPanel({
   const [autoSurfaceUpdates, setAutoSurfaceUpdates] = useState(
     localStorage.getItem("CHAT_AUTO_UPDATES") === "1"
   );
-  const [patchMode, setPatchMode] = useState(false);
   const [patchDiff, setPatchDiff] = useState("");
   const [patchBaseSha, setPatchBaseSha] = useState("");
+  const [patchFiles, setPatchFiles] = useState("");
   const [patchError, setPatchError] = useState("");
   const [smokeResult, setSmokeResult] = useState(null);
   const [smokeRunning, setSmokeRunning] = useState(false);
@@ -104,8 +104,10 @@ export default function ChatPanel({
   useEffect(() => {
     const key = `${sendModeKeyPrefix}${chatId || "default"}`;
     const stored = localStorage.getItem(key);
-    if (stored === "vscode") {
-      setSendMode("vscode");
+    if (stored === "patch") {
+      setSendMode("patch");
+    } else if (stored === "vscode" || stored === "agent") {
+      setSendMode("agent");
     } else {
       setSendMode("site");
     }
@@ -113,7 +115,7 @@ export default function ChatPanel({
 
   useEffect(() => {
     let cancelled = false;
-    if (sendMode !== "vscode" || repoOptions.length > 0) return;
+    if (sendMode === "site" || repoOptions.length > 0) return;
 
     (async () => {
       try {
@@ -377,11 +379,7 @@ export default function ChatPanel({
             clearInterval(pollInterval);
             delete pollIntervalsRef.current[messageId];
 
-            if (
-              isTerminal &&
-              sendMode === "vscode" &&
-              (diagnosticsMode || autoSurfaceUpdates)
-            ) {
+            if (isTerminal && (diagnosticsMode || autoSurfaceUpdates)) {
               const repoId =
                 repoIdHint ||
                 getActiveRepoId();
@@ -495,19 +493,17 @@ export default function ChatPanel({
     [
       setMessagesAndNotify,
       diagnosticsMode,
-      sendMode,
-      selectedRepoId,
-      repoOptions,
       getUpdatesSinceCursor,
       getActiveRepoId,
       extractFocusFilters,
       autoSurfaceUpdates,
       chatId,
+      sendExtensionNotify,
     ]
   );
 
   const sendPatch = useCallback(async () => {
-    if (sendMode !== "vscode") return;
+    if (sendMode !== "patch") return;
     const diff = patchDiff || "";
     const maxBytes = 200 * 1024; // 200KB guard
     if (new Blob([diff]).size > maxBytes) {
@@ -521,6 +517,10 @@ export default function ChatPanel({
     setPatchError("");
     setStatus("Sending patch to VS Code agent...");
     const targetChatId = chatId || roomId;
+    const files = patchFiles
+      .split(",")
+      .map((f) => f.trim())
+      .filter(Boolean);
     try {
       const { data, diagnostics } = await dispatchChat(targetChatId, {
         mode: "vscode",
@@ -531,6 +531,7 @@ export default function ChatPanel({
           format: "unified_diff",
           diff,
           base_sha: patchBaseSha || undefined,
+          files: files.length > 0 ? files : undefined,
         },
       });
       setLastDiagnostics(diagnostics || null);
@@ -573,9 +574,9 @@ export default function ChatPanel({
 
       setStatus("");
       setSendError(null);
-      setPatchMode(false);
       setPatchDiff("");
       setPatchBaseSha("");
+      setPatchFiles("");
 
       if (taskId && taskId !== "pending") {
         pollTaskStatus(taskId, clientMsgId, selectedRepoId || undefined);
@@ -589,6 +590,7 @@ export default function ChatPanel({
     sendMode,
     patchDiff,
     patchBaseSha,
+    patchFiles,
     chatId,
     roomId,
     selectedRepoId,
@@ -643,8 +645,8 @@ export default function ChatPanel({
       logResult("updates-since-cursor", updatesRes, updatesReqId);
       if (!updatesRes.ok) throw new Error("updates-since-cursor");
 
-      // 3) extension clients if VS Code mode
-      if (sendMode === "vscode") {
+      // 3) extension clients if agent/patch mode
+      if (sendMode !== "site") {
         const clientsReqId = makeReqId();
         const clientsRes = await fetch(`${API_BASE_URL}/api/v1/extension/clients`, {
           credentials: "include",
@@ -663,7 +665,7 @@ export default function ChatPanel({
   }, [getActiveRepoId, sendMode]);
 
   const handleCheckUpdates = useCallback(async () => {
-    if (sendMode !== "vscode") return;
+    if (sendMode === "site") return;
     const repoId = getActiveRepoId();
     if (!repoId) {
       setCodeUpdatesError("Select a repo to check code updates.");
@@ -1029,9 +1031,10 @@ export default function ChatPanel({
         ? `${ragContext}\n\n<user_query>\n${currentInput}\n</user_query>`
         : currentInput;
 
-      setStatus(sendMode === "vscode" ? "Sending to VS Code agent..." : "Sending to backend...");
+      const isAgentMode = sendMode === "agent";
+      setStatus(isAgentMode ? "Sending to VS Code agent..." : "Sending to backend...");
       const targetChatId = chatId || roomId;
-      if (sendMode === "vscode") {
+      if (isAgentMode) {
         // Use dispatchChat instead of sendExtensionTask
         try {
           const { data, diagnostics } = await dispatchChat(targetChatId, {
@@ -1213,6 +1216,10 @@ export default function ChatPanel({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (sendMode === "patch") {
+      sendPatch();
+      return;
+    }
     send();
   };
 
@@ -1532,24 +1539,46 @@ export default function ChatPanel({
       <form className="input-container" onSubmit={handleSubmit}>
 
         <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "flex-end", marginBottom: 6, gap: 8, flexWrap: "wrap" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
-            <input
-              type="checkbox"
-              checked={sendMode === "vscode"}
-              onChange={(e) => {
-                const nextMode = e.target.checked ? "vscode" : "site";
-                setSendMode(nextMode);
-                const key = `${sendModeKeyPrefix}${chatId || "default"}`;
-                try {
-                  localStorage.setItem(key, nextMode);
-                } catch {
-                  // ignore
-                }
-              }}
-            />
-            VS Code
-          </label>
-          {sendMode === "vscode" && repoOptions.length > 0 && (
+          <div
+            style={{
+              display: "inline-flex",
+              border: "1px solid #e5e7eb",
+              borderRadius: 8,
+              overflow: "hidden",
+            }}
+          >
+            {[
+              { value: "site", label: "Site" },
+              { value: "agent", label: "Agent (VS Code)" },
+              { value: "patch", label: "Patch" },
+            ].map((mode) => (
+              <button
+                key={mode.value}
+                type="button"
+                onClick={() => {
+                  setSendMode(mode.value);
+                  setPatchError("");
+                  const key = `${sendModeKeyPrefix}${chatId || "default"}`;
+                  try {
+                    localStorage.setItem(key, mode.value);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                style={{
+                  padding: "6px 10px",
+                  fontSize: 12,
+                  border: "none",
+                  background: sendMode === mode.value ? "#eef2ff" : "#fff",
+                  color: sendMode === mode.value ? "#3730a3" : "#111827",
+                  cursor: "pointer",
+                }}
+              >
+                {mode.label}
+              </button>
+            ))}
+          </div>
+          {sendMode !== "site" && repoOptions.length > 0 && (
             <select
               value={selectedRepoId || ""}
               onChange={(e) => setSelectedRepoId(e.target.value || null)}
@@ -1595,7 +1624,7 @@ export default function ChatPanel({
             />
             Diagnostics mode
           </label>
-          {sendMode === "vscode" && (
+          {sendMode !== "site" && (
             <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
               <input
                 type="checkbox"
@@ -1630,28 +1659,9 @@ export default function ChatPanel({
               {smokeRunning ? "Smoke…" : "Smoke test"}
             </button>
           )}
-          {sendMode === "vscode" && (
-            <button
-              type="button"
-              onClick={() => {
-                setPatchMode((v) => !v);
-                setPatchError("");
-              }}
-              style={{
-                border: "1px solid #e5e7eb",
-                background: patchMode ? "#eef2ff" : "#fff",
-                padding: "6px 10px",
-                borderRadius: 8,
-                cursor: "pointer",
-                fontSize: 12,
-              }}
-            >
-              {patchMode ? "Close patch" : "Patch"}
-            </button>
-          )}
         </div>
 
-        {sendMode === "vscode" && (
+        {sendMode !== "site" && (
           <div style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
             <button
               type="button"
@@ -1684,7 +1694,7 @@ export default function ChatPanel({
           </div>
         )}
 
-        {sendMode === "vscode" && patchMode && (
+        {sendMode === "patch" && (
           <div
             style={{
               width: "100%",
@@ -1730,6 +1740,18 @@ export default function ChatPanel({
                   fontSize: 12,
                 }}
               />
+              <input
+                value={patchFiles}
+                onChange={(e) => setPatchFiles(e.target.value)}
+                placeholder="Files (optional, comma-separated)"
+                style={{
+                  flex: "1 1 220px",
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  border: "1px solid #e2e8f0",
+                  fontSize: 12,
+                }}
+              />
               <button
                 type="button"
                 onClick={sendPatch}
@@ -1751,7 +1773,7 @@ export default function ChatPanel({
           </div>
         )}
 
-        {sendMode === "vscode" && codeUpdatesVisible && (
+        {sendMode !== "site" && codeUpdatesVisible && (
           <div
             style={{
               width: "100%",
